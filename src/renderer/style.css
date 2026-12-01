@@ -1,0 +1,22 @@
+:root {
+  font-family: Inter, "Segoe UI", sans-serif;
+  color: #252629;
+  background: #f7f7f5;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+}

@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Проверки Spektr на Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Проверить состав репозитория
+        run: npm run check:files
+      - name: Установить зависимости
+        run: npm ci --no-audit
+      - name: Проверить зависимости
+        run: npm audit
+      - name: Проверить правила Git
+        run: npm test
+      - name: Собрать приложение
+        run: npm run build
+      - name: Открыть стартовое окно
+        run: npm run test:desktop

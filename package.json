@@ -1,0 +1,58 @@
+{
+  "name": "spektr",
+  "productName": "Spektr",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Каркас настольного приложения на Electron и Vue.",
+  "author": "greedval-us",
+  "type": "module",
+  "main": "src/main/index.js",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node scripts/runElectron.mjs --dev",
+    "start": "npm run build && npm run start:built",
+    "start:built": "node scripts/runElectron.mjs",
+    "build": "vite build",
+    "test": "node --test tests/repository.test.js",
+    "test:desktop": "node tests/desktop/startup.mjs",
+    "check:files": "node scripts/checkRepositoryFiles.mjs",
+    "check": "npm run check:files && npm test && npm run build && npm run test:desktop",
+    "pack:win": "npm run build && electron-builder --win --x64 --dir --publish never",
+    "build:win": "npm run build && electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.1",
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "vite": "7.3.7",
+    "vue": "3.5.44"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.1": "11.0.1"
+  },
+  "build": {
+    "appId": "com.greedval.spektr",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/main/**/*.js",
+      "src/shared/**/*.js",
+      "build/renderer/**/*"
+    ],
+    "win": {
+      "target": ["nsis", "portable"],
+      "signExecutable": false
+    },
+    "nsis": {
+      "artifactName": "Spektr-Setup-${version}-x64.${ext}"
+    },
+    "portable": {
+      "artifactName": "Spektr-${version}-x64.${ext}"
+    }
+  }
+}
