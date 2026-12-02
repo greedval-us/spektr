@@ -1,0 +1,29 @@
+.database-location {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 10px;
+}
+
+.database-icon {
+  flex: none;
+  padding: 6px;
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.database-location > div { min-inline-size: 0; }
+.database-name { margin: 0; font-size: var(--type-label); font-weight: 600; overflow-wrap: anywhere; }
+.database-path { overflow-wrap: anywhere; user-select: all; }
+.database-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.database-error { margin-block-start: .75rem; color: light-dark(#a02b28, #ffaca4); }
+
+.database-preferences { container: database / inline-size; }
+@container database (max-width: 17rem) {
+  .database-location { gap: 6px; margin-block: 6px; }
+  .database-icon { width: 24px; height: 24px; padding: 4px; }
+  .database-actions { gap: 4px; }
+  .database-actions .action-button { padding-inline: 6px; }
+  .database-action-object { display: none; }
+}

@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { createSettingsStore } from '../src/main/settings/store.js';
+import { registerSettingsIpc } from '../src/main/settings/ipc.js';
+
+const defaults = {
+  theme: 'system', hidden: false, fontFamily: 'system', fontSize: 'standard', palette: 'blue',
+};
+
+function profile(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'spektr-settings-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  return { dir, file: join(dir, 'settings.json') };
+}
+
+test('a fresh profile starts with system colours and an expanded, visible menu', t => {
+  assert.deepEqual(createSettingsStore(profile(t).dir).read(), defaults);
+});
+
+test('bad JSON and non-object files recover when the user saves a setting', t => {
+  const { dir, file } = profile(t);
+  for (const contents of ['{broken', 'null', '[]', '42']) {
+    writeFileSync(file, contents);
+    const store = createSettingsStore(dir);
+    assert.deepEqual(store.read(), defaults);
+    store.set('hidden', true);
+    assert.deepEqual(createSettingsStore(dir).read(), { ...defaults, hidden: true });
+  }
+});
+
+test('older profiles keep their theme and visibility when compact mode is retired', t => {
+  const { dir, file } = profile(t);
+  writeFileSync(file, JSON.stringify({ theme: 'dark', hidden: true, collapsed: true }));
+  const store = createSettingsStore(dir);
+  assert.deepEqual(store.read(), { ...defaults, theme: 'dark', hidden: true });
+  assert.deepEqual(store.set('hidden', false), { ...defaults, theme: 'dark' });
+});
+
+test('file fields are validated independently', t => {
+  const { dir, file } = profile(t);
+  writeFileSync(file, JSON.stringify({ theme: 'unknown', hidden: true }));
+  assert.deepEqual(createSettingsStore(dir).read(), { ...defaults, hidden: true });
+  writeFileSync(file, JSON.stringify({ theme: 'dark', hidden: 'true', collapsed: 1 }));
+  assert.deepEqual(createSettingsStore(dir).read(), { ...defaults, theme: 'dark' });
+});
+
+test('editing the menu preserves a theme value introduced by a newer version', t => {
+  const { dir, file } = profile(t);
+  writeFileSync(file, JSON.stringify({ theme: 'sepia' }));
+  const store = createSettingsStore(dir);
+  assert.deepEqual(store.set('hidden', true), { ...defaults, hidden: true });
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).theme, 'sepia');
+});
+
+test('successive changes survive restart while preserving unrelated fields on disk', t => {
+  const { dir, file } = profile(t);
+  writeFileSync(file, JSON.stringify({ future: { enabled: true } }));
+  const store = createSettingsStore(dir);
+  store.set('theme', 'light');
+  store.set('hidden', true);
+  const saved = store.set('theme', 'dark');
+  assert.deepEqual(saved, { ...defaults, theme: 'dark', hidden: true });
+  assert.deepEqual(createSettingsStore(dir).read(), saved);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).future, { enabled: true });
+  assert.deepEqual(store.set('hidden', false), { ...defaults, theme: 'dark' });
+});
+
+test('appearance choices persist independently and unknown values fall back per field', t => {
+  const { dir, file } = profile(t);
+  const store = createSettingsStore(dir);
+  store.set('fontFamily', 'georgia');
+  store.set('fontSize', 'large');
+  store.set('palette', 'teal');
+  const saved = { ...defaults, fontFamily: 'georgia', fontSize: 'large', palette: 'teal' };
+  assert.deepEqual(createSettingsStore(dir).read(), saved);
+  writeFileSync(file, JSON.stringify({ ...saved, palette: 'future-palette', fontSize: 16 }));
+  assert.deepEqual(store.read(), { ...defaults, fontFamily: 'georgia' });
+  store.set('fontFamily', 'arial');
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).palette, 'future-palette');
+});
+
+test('unsupported settings and invalid types cannot overwrite the file', t => {
+  const { dir, file } = profile(t);
+  const store = createSettingsStore(dir);
+  store.set('theme', 'dark');
+  const previous = readFileSync(file, 'utf8');
+  for (const [key, value] of [
+    ['theme', 'blue'], ['theme', null], ['collapsed', true], ['hidden', 0], ['other', true],
+    ['fontSize', 32], ['fontFamily', 'external'], ['palette', '#000'], ['databasePath', 'file'],
+    ['constructor', 'blue'], ['__proto__', true],
+  ]) {
+    assert.throws(() => store.set(key, value));
+  }
+  assert.equal(readFileSync(file, 'utf8'), previous);
+});
+
+test('an unwritable profile reports the failure and allows retry after repair', t => {
+  const dir = join(profile(t).dir, 'profile');
+  writeFileSync(dir, 'This file occupies the profile path.');
+  const store = createSettingsStore(dir);
+  assert.throws(() => store.set('theme', 'light'));
+  rmSync(dir);
+  assert.deepEqual(store.set('theme', 'light'), { ...defaults, theme: 'light' });
+  assert.deepEqual(createSettingsStore(dir).read(), { ...defaults, theme: 'light' });
+});
+
+test('only the current window and its own top-level app document can access settings', t => {
+  const rendererUrl = 'file:///app/build/renderer/index.html';
+  const mainFrame = { url: rendererUrl };
+  const contents = { mainFrame, isDestroyed: () => false };
+  const event = { sender: contents, senderFrame: mainFrame };
+  const handlers = new Map();
+  const nativeTheme = { themeSource: 'system' };
+  const store = createSettingsStore(profile(t).dir);
+  registerSettingsIpc({
+    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
+    getContents: () => contents, rendererUrl, store, nativeTheme,
+  });
+  const read = handlers.get('spektr:settings:read');
+  const set = handlers.get('spektr:settings:set');
+  assert.deepEqual(read(event), defaults);
+  assert.deepEqual(set(event, 'theme', 'dark'), { ...defaults, theme: 'dark' });
+  assert.equal(nativeTheme.themeSource, 'dark');
+  for (const other of [
+    { ...event, sender: {} }, { ...event, senderFrame: { url: rendererUrl } },
+    { ...event, senderFrame: null },
+  ]) {
+    assert.throws(() => read(other));
+    assert.throws(() => set(other, 'theme', 'light'));
+  }
+  mainFrame.url = 'file:///app/other.html';
+  assert.throws(() => read(event));
+  assert.throws(() => set(event, 'theme', 'light'));
+  assert.equal(nativeTheme.themeSource, 'dark');
+  assert.equal(store.read().theme, 'dark');
+});

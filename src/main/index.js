@@ -1,7 +1,11 @@
-import { app, BrowserWindow, dialog } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEV_SERVER_URL } from '../shared/runtime.js';
+import { registerDatabaseIpc } from './database/ipc.js';
+import { createDatabaseStore } from './database/store.js';
+import { registerSettingsIpc } from './settings/ipc.js';
+import { createSettingsStore } from './settings/store.js';
 
 app.setName('Spektr');
 app.setAppUserModelId('com.greedval.spektr');
@@ -9,16 +13,13 @@ app.commandLine.appendSwitch('lang', 'ru');
 
 let mainWindow;
 
-async function openMainWindow() {
+async function openMainWindow(rendererUrl) {
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
     return;
   }
 
-  const rendererUrl = !app.isPackaged && process.env.SPEKTR_DEV === '1'
-    ? DEV_SERVER_URL
-    : pathToFileURL(join(app.getAppPath(), 'build', 'renderer', 'index.html')).href;
   const window = new BrowserWindow({
     title: app.getName(),
     width: 1000,
@@ -26,8 +27,9 @@ async function openMainWindow() {
     minWidth: 360,
     minHeight: 280,
     show: false,
-    backgroundColor: '#f7f7f5',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1c1f' : '#f6f6f8',
     webPreferences: {
+      preload: join(import.meta.dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -60,14 +62,34 @@ function reportStartupError(error) {
   app.exit(1);
 }
 
-if (app.requestSingleInstanceLock()) {
-  const showWindow = () => app.whenReady().then(openMainWindow).catch(reportStartupError);
+function start() {
+  const rendererUrl = !app.isPackaged && process.env.SPEKTR_DEV === '1'
+    ? DEV_SERVER_URL
+    : pathToFileURL(join(app.getAppPath(), 'build', 'renderer', 'index.html')).href;
+  const store = createSettingsStore(app.getPath('userData'));
+  try {
+    nativeTheme.themeSource = store.read().theme;
+  } catch (error) {
+    console.error('Не удалось прочитать тему Spektr', error);
+  }
+  registerSettingsIpc({
+    ipcMain, getContents: () => mainWindow?.webContents, rendererUrl, store, nativeTheme,
+  });
+  registerDatabaseIpc({
+    ipcMain, rendererUrl, getWindow: () => mainWindow, dialog,
+    store: createDatabaseStore(app.getPath('userData')),
+  });
+  const showWindow = () => openMainWindow(rendererUrl).catch(reportStartupError);
   app.on('second-instance', showWindow);
   app.on('activate', showWindow);
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
-  showWindow();
+  return openMainWindow(rendererUrl);
+}
+
+if (app.requestSingleInstanceLock()) {
+  app.whenReady().then(start).catch(reportStartupError);
 } else {
   app.quit();
 }

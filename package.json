@@ -16,7 +16,7 @@
     "start": "npm run build && npm run start:built",
     "start:built": "node scripts/runElectron.mjs",
     "build": "vite build",
-    "test": "node --test tests/repository.test.js",
+    "test": "node --test tests/*.test.js",
     "test:desktop": "node tests/desktop/startup.mjs",
     "check:files": "node scripts/checkRepositoryFiles.mjs",
     "check": "npm run check:files && npm test && npm run build && npm run test:desktop",
@@ -41,6 +41,7 @@
     },
     "files": [
       "src/main/**/*.js",
+      "src/main/preload.cjs",
       "src/shared/**/*.js",
       "build/renderer/**/*"
     ],
