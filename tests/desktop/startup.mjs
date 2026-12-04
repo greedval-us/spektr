@@ -28,7 +28,7 @@ try {
     assert.equal(result.status, 0, `${launch}\n${output}`);
     assert.match(output, /SPEKTR_WINDOW_READY/);
   }
-  console.log('Electron проверил навигацию, сохранение оформления и восстановление выбранной базы.');
+  console.log('Electron проверил навигацию, оформление, базу данных и повторное открытие карты без сети.');
 } finally {
   rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

@@ -8,6 +8,12 @@ async function requestDatabase(channel) {
   return result.state;
 }
 
+async function requestMap(action, ...args) {
+  const result = await ipcRenderer.invoke('spektr:map:' + action, ...args);
+  if (result.error) throw new Error(result.error);
+  return result.value;
+}
+
 if (process.isMainFrame) {
   contextBridge.exposeInMainWorld('spektrSettings', {
     read: () => ipcRenderer.invoke('spektr:settings:read'),
@@ -17,5 +23,18 @@ if (process.isMainFrame) {
     read: () => requestDatabase('spektr:database:read'),
     open: () => requestDatabase('spektr:database:open'),
     create: () => requestDatabase('spektr:database:create'),
+  });
+  contextBridge.exposeInMainWorld('spektrMap', {
+    tile: (region, key) => requestMap('tile', region, key),
+    list: () => requestMap('list'),
+    download: area => requestMap('download', area),
+    cancel: () => requestMap('cancel'),
+    remove: id => requestMap('remove', id),
+    openCredits: id => requestMap('credits', id),
+    onProgress: callback => {
+      const listener = (_event, progress) => callback(progress);
+      ipcRenderer.on('spektr:map:progress', listener);
+      return () => ipcRenderer.removeListener('spektr:map:progress', listener);
+    },
   });
 }

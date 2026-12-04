@@ -1,9 +1,12 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEV_SERVER_URL } from '../shared/runtime.js';
 import { registerDatabaseIpc } from './database/ipc.js';
 import { createDatabaseStore } from './database/store.js';
+import { registerMapIpc } from './map/ipc.js';
+import { createMapTileFetcher } from './map/provider.js';
+import { createMapRegionStore } from './map/regions.js';
 import { registerSettingsIpc } from './settings/ipc.js';
 import { createSettingsStore } from './settings/store.js';
 
@@ -78,6 +81,12 @@ function start() {
   registerDatabaseIpc({
     ipcMain, rendererUrl, getWindow: () => mainWindow, dialog,
     store: createDatabaseStore(app.getPath('userData')),
+  });
+  const fetchTile = createMapTileFetcher(`Spektr/${app.getVersion()} (https://github.com/greedval-us/spektr)`);
+  registerMapIpc({
+    ipcMain, rendererUrl, getContents: () => mainWindow?.webContents, fetchTile,
+    store: createMapRegionStore(app.getPath('userData'), { fetchTile }),
+    openExternal: url => shell.openExternal(url),
   });
   const showWindow = () => openMainWindow(rendererUrl).catch(reportStartupError);
   app.on('second-instance', showWindow);

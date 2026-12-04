@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { app, dialog } from 'electron';
 import { checkAppearance, savedAppearance } from './appearance.mjs';
 import { checkDatabase, databasePaths, installDialogFixture } from './database.mjs';
+import { checkMap, installMapFixture } from './map.mjs';
 import { checkSettingsLayout, visibleChoice } from './settingsLayout.mjs';
 
 const profile = app.commandLine.getSwitchValue('user-data-dir');
@@ -13,6 +14,7 @@ const fixtureDirectory = app.commandLine.getSwitchValue('test-databases');
 assert.ok(fixtureDirectory, 'Для теста требуется отдельный каталог баз.');
 const dialogs = installDialogFixture(dialog);
 const launch = app.commandLine.getSwitchValue('test-launch');
+const mapRequests = installMapFixture(launch === 'initial');
 
 async function checkWindow(window) {
   const { webContents } = window;
@@ -152,6 +154,7 @@ async function checkWindow(window) {
     await checkSidebar(false);
     await checkAppearance(ui, true);
     await checkDatabase(ui, dialogs, databasePaths(fixtureDirectory), launch);
+    if (launch === 'restart') await checkMap(ui, launch, mapRequests);
     return;
   }
 
@@ -200,6 +203,7 @@ async function checkWindow(window) {
     await checkTheme(theme);
   }
   await checkDatabase(ui, dialogs, databasePaths(fixtureDirectory), launch);
+  await checkMap(ui, launch, mapRequests);
 
   for (const [width, height] of [desktopSize, [700, 600], [360, 600]]) {
     await resizeTo(width, height);
