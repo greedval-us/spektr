@@ -1,0 +1,108 @@
+export const groupTabs = [
+  { id: 'queue', label: 'Очередь' },
+  { id: 'import', label: 'Добавить списком' },
+];
+
+const targetStatuses = {
+  pending: 'В очереди',
+  assigned: 'Назначена сессия',
+  joining: 'Вступление начато',
+  awaiting_approval: 'Заявка ожидает одобрения',
+  joined: 'Сессия вступила',
+  left: 'Сессия вышла',
+  already_member: 'Уже состоит',
+  failed: 'Не удалось вступить',
+  needs_invite: 'Нужна ссылка-приглашение',
+  removing: 'Ожидает удаления',
+  remove_failed: 'Не удалось удалить',
+};
+
+export const targetStatusLabel = status => targetStatuses[status] ?? 'Статус неизвестен';
+
+const failureReasons = {
+  invalid_link: 'Ссылка недействительна',
+  expired_invite: 'Срок приглашения истёк или ссылка отозвана',
+  payment_required: 'Для вступления нужна платная подписка в Telegram',
+  group_full: 'В группе достигнут лимит участников',
+  not_a_group: 'Ссылка ведёт не на группу или канал',
+  session_unauthorized: 'Нужно снова авторизовать сессию в Telegram',
+  account_frozen: 'Telegram ограничил действия аккаунта',
+  restricted: 'Доступ ограничен',
+  capacity: 'Достигнут лимит участников или подписок',
+  telegram_wait: 'Временная пауза Telegram',
+  temporary: 'Временный сбой',
+  failed: 'Попытка завершилась ошибкой',
+};
+
+const removalFailureReasons = {
+  owner: 'Для выхода передайте права владельца в Telegram',
+  restricted: 'Telegram запретил выход',
+  identity_conflict: 'Изменился аккаунт сессии',
+  failed: 'Сессии не удалось выйти из чата',
+};
+
+export function targetFailureLabel(reason, status) {
+  const labels = status === 'remove_failed' ? removalFailureReasons : failureReasons;
+  return Object.hasOwn(labels, reason) ? labels[reason] : '';
+}
+
+export const queueText = {
+  title: 'Очередь групп и каналов',
+  empty: 'Очередь пуста.',
+  loading: 'Загружаем очередь…',
+  checking: 'Проверяем подключение…',
+  participationHint: 'Автовступление выключено.',
+  refreshError: 'Не удалось обновить очередь. Повторим попытку автоматически.',
+  session: 'Сессия',
+  addInvite: 'Добавить ссылку',
+  chatId: id => 'ID в Telegram · ' + id,
+  page: number => 'Страница ' + number,
+  navigation: 'Страницы очереди',
+  previous: 'Назад',
+  next: 'Далее',
+  retry: 'Повторить',
+  groupInfo: 'Группа или канал',
+  status: 'Статус',
+  reason: 'Причина',
+  attemptCount: 'Число попыток',
+  retryLeave: 'Повторить удаление',
+  remove: 'Удалить',
+  leave: 'Выйти',
+  actionFor: (action, name) => action + ' · ' + name,
+  attempts: count => 'Попыток — ' + count,
+  nextAttempt: 'Следующая попытка',
+  nextCheck: 'Следующая проверка',
+  checkIssue: 'Ошибка проверки',
+  checkFailures: count => 'Ошибок проверки — ' + count,
+  checkCount: 'Ошибок проверки',
+  approvalHint: 'Заявка отправлена. Сервер проверит, одобрил ли её администратор.',
+  invalidResult: 'Не удалось проверить результат. Обновите список.',
+  confirmTitle: name => 'Удалить «' + name + '»?',
+  confirmLeave: (name, account) => 'Выйти из «' + name + '» в сессии «' + account + '»?',
+  cancelTarget: 'Сервер уберёт запись из очереди и отменит новые попытки вступления.',
+  cancelAndLeave: account => 'Сервер уберёт запись из очереди. Если сессия «' + account + '» состоит в этом чате, она выйдет из него.',
+  leaveEffect: 'Сервер выполнит выход, когда сессия будет подключена. Ход удаления можно посмотреть в очереди.',
+  removed: 'Запись удалена.',
+  removing: 'Удаление запланировано. Статус можно посмотреть в очереди.',
+  remove_failed: 'Не удалось выйти из чата. Проверьте права сессии и повторите удаление в очереди.',
+  retryAccepted: 'Запрос на повторное вступление принят.',
+  retryScheduled: 'Ожидает повтора',
+  owner: 'Для выхода передайте права владельца в Telegram.',
+};
+
+export const importText = {
+  title: 'Ссылки на группы и каналы',
+  hint: 'По одной ссылке, @имени или хешу приглашения на строку.',
+  example: '@group_name\nhttps://t.me/+AbCdEf_12345\n+AbCdEf_67890',
+  submitting: 'Добавляем…',
+  submit: 'Добавить в очередь',
+  showQueue: 'Перейти в очередь',
+  summary({ accepted, duplicates, remaining }) {
+    const parts = ['Принято — ' + accepted + '.'];
+    if (duplicates) parts.push('Повторы — ' + duplicates + '.');
+    if (remaining.length) parts.push('Осталось — ' + remaining.length + '.');
+    return parts.join(' ');
+  },
+  failures: count => 'Строки с ошибками (' + count + ')',
+  failure: ({ line, reference, message }) => 'Строка ' + line + ' — ' + reference + '. ' + message,
+};

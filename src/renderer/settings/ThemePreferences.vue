@@ -1,6 +1,7 @@
 <script setup>
 import ThemePreview from './ThemePreview.vue';
-import { THEMES } from '../../shared/preferences.js';
+import { THEMES } from '../../shared/config/preferences.js';
+import { appearanceText } from '../resources/settings.js';
 
 defineProps({
   theme: { type: String, required: true },
@@ -12,9 +13,9 @@ const emit = defineEmits(['update:theme']);
 <template>
   <section class="surface-panel appearance-panel" aria-labelledby="theme-title">
     <ThemePreview :theme="theme" />
-    <h2 id="theme-title" class="appearance-title">Тема</h2>
+    <h2 id="theme-title" class="appearance-title">{{ appearanceText.theme }}</h2>
     <p id="theme-hint" class="field-hint appearance-hint">
-      Системная тема следует за Windows.
+      {{ appearanceText.systemThemeHint }}
     </p>
     <select
       id="theme-choice"

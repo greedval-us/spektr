@@ -1,0 +1,76 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import { useSessionTargetsStore } from '../stores/sessionTargets.js';
+import { formatSyncedAt, membershipDetailsText as text, membershipText, publicChatLink } from '../resources/sessions.js';
+import { queueText } from '../resources/targets.js';
+import TargetDeleteDialog from './TargetDeleteDialog.vue';
+
+const props = defineProps({ accountName: { type: String, required: true } });
+const emit = defineEmits(['back', 'removed']);
+const store = useSessionTargetsStore();
+const title = ref(null);
+const confirming = ref(false);
+const isOwner = computed(() => store.details?.source === 'live' && store.details?.role === 'owner');
+const chat = computed(() => store.details?.membership ?? store.selectedChat);
+const fields = computed(() => {
+  const info = store.details;
+  const rows = [
+    [text.id, chat.value.chatId],
+    [text.access, chat.value.username ? text.public : text.private],
+  ];
+  if (chat.value.username) rows.push([text.username, '@' + chat.value.username]);
+  if (info) {
+    rows.push([text.participants, info.participantCount ?? text.unavailable], [text.role, text.roles[info.role] ?? text.unavailable]);
+    if (typeof info.forum === 'boolean') rows.push([text.forum, info.forum ? text.yes : text.no]);
+    if (typeof info.verified === 'boolean') rows.push([text.verified, info.verified ? text.yes : text.no]);
+  }
+  return rows;
+});
+onMounted(() => title.value?.focus());
+
+function removed(result) {
+  confirming.value = false;
+  emit('removed', result);
+}
+</script>
+
+<template>
+  <section class="membership-detail" :data-membership-detail="chat.chatId" :aria-label="chat.title">
+    <div class="membership-detail-actions">
+      <button type="button" class="ui-button membership-back" data-membership-back @click="$emit('back')">
+        <span class="disclosure-chevron" aria-hidden="true"></span>{{ text.back }}
+      </button>
+      <button type="button" class="ui-button action-button" :data-membership-leave="chat.chatId"
+        :disabled="isOwner" :title="isOwner ? queueText.owner : undefined" aria-haspopup="dialog"
+        @click="confirming = true">{{ queueText.leave }}</button>
+    </div>
+    <p v-if="isOwner" class="field-hint">{{ queueText.owner }}</p>
+    <p class="field-hint">{{ chat.kind === 'channel' ? membershipText.channel : membershipText.group }}</p>
+    <h3 ref="title" tabindex="-1">{{ chat.title }}</h3>
+    <p v-if="store.detailsLoading" class="field-hint" role="status">{{ text.loading }}</p>
+    <div v-if="store.detailsError" class="detail-failure">
+      <p class="field-hint server-error" role="alert">{{ store.detailsError }}</p>
+      <button data-membership-retry class="ui-button action-button" type="button"
+        @click="store.openDetails(props.accountName, store.selectedChat)">{{ text.retry }}</button>
+    </div>
+    <dl class="membership-fields">
+      <div v-for="[label, value] in fields" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+      <div v-if="chat.username">
+        <dt><label for="membership-link">{{ text.link }}</label></dt>
+        <dd><input id="membership-link" type="text" :value="publicChatLink(chat.username)" readonly
+          @focus="$event.target.select()" /></dd>
+      </div>
+      <div v-if="store.details" class="membership-description">
+        <dt>{{ text.description }}</dt>
+        <dd>{{ (store.details.description ?? text.unavailable) || text.noDescription }}</dd>
+      </div>
+    </dl>
+    <p v-if="store.details" class="membership-source field-hint" :data-membership-source="store.details.source">
+      {{ text.source[store.details.source] }}<template v-if="store.details.updatedAt">
+        · <time :datetime="store.details.updatedAt">{{ formatSyncedAt(store.details.updatedAt) }}</time>
+      </template>
+    </p>
+    <TargetDeleteDialog v-if="confirming" :name="chat.title" :account-name="accountName"
+      :request="{ accountName, chatId: chat.chatId }" @close="confirming = false" @complete="removed" />
+  </section>
+</template>

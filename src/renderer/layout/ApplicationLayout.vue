@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import AppSidebar from './AppSidebar.vue';
 
 const props = defineProps({
@@ -11,12 +11,15 @@ const emit = defineEmits(['navigate', 'update:collapsed']);
 const content = ref(null);
 const menuLabel = computed(() => props.collapsed ? 'Развернуть меню' : 'Свернуть меню');
 
-async function navigate(page) {
-  const changed = page !== props.page;
-  emit('navigate', page);
+watch(() => props.page, async () => {
   await nextTick();
-  if (changed) content.value?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  content.value?.focus({ preventScroll: true });
+  content.value?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  if (!content.value?.contains(document.activeElement)) content.value?.focus({ preventScroll: true });
+});
+
+function navigate(page) {
+  if (page === props.page) content.value?.focus({ preventScroll: true });
+  emit('navigate', page);
 }
 </script>
 

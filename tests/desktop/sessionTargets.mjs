@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+
+export async function checkSessionTargets({ click, settle, evaluate, resizeTo, pressEscape }, targets, detailRequests) {
+  const row = id => targets.find(target => target.id === id);
+  Object.assign(row('2'), { accountName: 'archive', status: 'joined' });
+  Object.assign(row('3'), { accountName: 'archive', status: 'assigned' });
+  Object.assign(row('5'), { accountName: 'desktop', status: 'failed' });
+  for (const target of targets.filter(target => Number(target.id) >= 34)) {
+    Object.assign(target, { accountName: 'desktop', status: 'assigned' });
+  }
+  row('59').status = 'joining';
+  row('58').status = 'awaiting_approval';
+
+  // These Telegram memberships were never added to the server's join queue.
+  const readIds = () => evaluate(() => [...document.querySelectorAll('[data-session-target-id]')]
+    .map(item => item.dataset.sessionTargetId));
+  const waitForId = id => settle(value => !!document.querySelector('[data-session-target-id="' + value + '"]'), id);
+  const count = name => evaluate(name => document.querySelector('[data-session-row="' + name + '"] [data-session-count]').textContent, name);
+  const state = name => evaluate(name => document.querySelector('[data-session-row="' + name + '"] [data-session-state]').textContent.trim(), name);
+  const close = async name => {
+    await click('[data-session-targets-close]');
+    await settle(name => !document.querySelector('dialog[open]') &&
+      document.activeElement.dataset.sessionTargetsToggle === name, name);
+  };
+  assert.match(await count('desktop'), /\b26\b/);
+  assert.match(await count('empty'), /\b0\b/);
+  assert.match(await count('unsynced'), /нет данных/i);
+  assert.equal(await state('desktop'), 'Активна');
+  assert.equal(await state('archive'), 'Неактивна');
+  await resizeTo(1000, 680);
+  const buttonPositions = await evaluate(() => [...document.querySelectorAll('[data-session-targets-toggle]')]
+    .map(button => Math.round(button.getBoundingClientRect().left)));
+  assert.equal(new Set(buttonPositions).size, 1);
+  await evaluate(() => document.querySelector('[data-session-targets-toggle="desktop"]').focus());
+  await click('[data-session-targets-toggle="desktop"]');
+  await waitForId('-1001');
+  assert.equal(await evaluate(() => document.querySelector('dialog[data-session-targets]').matches(':modal')), true);
+  assert.deepEqual(detailRequests, []);
+  assert.equal((await readIds()).length, 6);
+  assert.match(await evaluate(() => document.querySelector('[data-session-target-id="-1001"]').innerText), /Группа до подключения 0/);
+  await click('[data-session-page="next"]');
+  await waitForId('-1007');
+  assert.deepEqual(await readIds(), ['-1007', '-1008', '-1009', '-1010', '-1011', '-1012']);
+  await click('[data-session-page="previous"]');
+  await waitForId('-1001');
+  await click('[data-membership-open="-1001"]');
+  await settle(() => document.querySelector('[data-membership-detail="-1001"]')?.innerText.includes('Читаем и обсуждаем книги'));
+  const details = await evaluate(() => document.querySelector('[data-membership-detail="-1001"]').innerText);
+  assert.match(details, /-1001/);
+  assert.match(details, /132/);
+  assert.match(details, /администратор/i);
+  assert.deepEqual(detailRequests, [{ accountName: 'desktop', chatId: '-1001' }]);
+  await resizeTo(360, 600);
+  assert.equal(await evaluate(() => {
+    const dialog = document.querySelector('dialog[open]');
+    return dialog.scrollWidth <= dialog.clientWidth && dialog.getBoundingClientRect().right <= innerWidth;
+  }), true);
+  await click('[data-membership-back]');
+  await waitForId('-1001');
+  await settle(() => document.querySelectorAll('[data-session-target-id]').length === 3);
+  assert.equal(await evaluate(() => {
+    const list = document.querySelector('.membership-overview');
+    return list.scrollHeight <= list.clientHeight && list.scrollWidth <= list.clientWidth;
+  }), true);
+  await click('[data-membership-open="-1002"]');
+  await settle(() => !!document.querySelector('[data-membership-leave="-1002"]'));
+  await click('[data-membership-leave="-1002"]');
+  await settle(() => document.querySelector('dialog[data-target-confirm]')?.innerText.includes('desktop') &&
+    document.activeElement.matches('[data-target-confirm-cancel]'));
+  await pressEscape();
+  await settle(() => !document.querySelector('dialog[data-target-confirm]') &&
+    document.querySelector('dialog[data-session-targets]')?.matches(':modal'));
+  await click('[data-membership-leave="-1002"]');
+  await click('[data-target-confirm-submit]');
+  await settle(() => !document.querySelector('[data-membership-detail], [data-session-target-id="-1002"]')
+    && !!document.querySelector('[data-session-target-id="-1004"]'));
+  await click('[data-session-refresh]');
+  await settle(() => document.querySelector('[data-session-target-id="-1001"]')?.innerText.includes('Новое имя группы'));
+  await click('#session-desktop-tab-waiting');
+  await waitForId('59');
+  assert.deepEqual(await readIds(), ['59', '58', '57']);
+  await click('[data-session-page="next"]');
+  await waitForId('56');
+  assert.deepEqual(await readIds(), ['56', '55', '54']);
+  await click('[data-session-page="previous"]');
+  await waitForId('59');
+  assert.equal(await evaluate(() => {
+    const main = document.querySelector('main');
+    return main.scrollWidth <= main.clientWidth;
+  }), true);
+
+  // A saved, offline account can read its own records without connecting.
+  pressEscape();
+  await settle(() => !document.querySelector('dialog[open]') && document.activeElement.dataset.sessionTargetsToggle === 'desktop');
+  await evaluate(() => document.querySelector('[data-session-targets-toggle="archive"]').focus());
+  await click('[data-session-targets-toggle="archive"]');
+  await waitForId('-202');
+  assert.deepEqual(await readIds(), ['-202']);
+  assert.match(await evaluate(() => document.querySelector('[data-session-target-id="-202"]').innerText), /@archive_news/);
+  assert.ok(await evaluate(() => document.querySelector('[data-membership-sync-state="offline"] time')?.dateTime));
+  await click('[data-membership-open="-202"]');
+  await settle(() => document.querySelector('[data-membership-detail="-202"]')?.innerText.includes('Выпуски из архива.'));
+  assert.equal(await evaluate(() => document.querySelector('#membership-link').value), 'https://t.me/archive_news');
+  assert.ok(await evaluate(() => document.querySelector('[data-membership-source="cached"] time')?.dateTime));
+  await click('[data-membership-back]');
+  await waitForId('-202');
+  await click('#session-archive-tab-waiting');
+  await waitForId('3');
+  assert.deepEqual(await readIds(), ['3']);
+  row('3').status = 'joined';
+  await click('[data-session-refresh]');
+  await settle(() => !document.querySelector('[data-session-target-id="3"]') &&
+    !document.querySelector('[data-session-refresh]').disabled);
+  assert.deepEqual(await readIds(), []);
+  await click('#session-archive-tab-joined');
+  await waitForId('-202');
+  assert.deepEqual(await readIds(), ['-202']);
+  await close('archive');
+  await evaluate(() => document.querySelector('[data-session-targets-toggle="unsynced"]').focus());
+  await click('[data-session-targets-toggle="unsynced"]');
+  await settle(() => document.querySelector('[data-membership-sync-state="offline"]')?.innerText.includes('Подключите сессию'));
+  assert.deepEqual(await readIds(), []);
+  await close('unsynced');
+}

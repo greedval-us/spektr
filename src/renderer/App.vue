@@ -1,30 +1,80 @@
 <script setup>
-import { defineAsyncComponent, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import ApplicationLayout from './layout/ApplicationLayout.vue';
+import { pages, settingsTabs } from './resources/navigation.js';
+import { connectionText } from './resources/settings.js';
 import SettingsView from './settings/SettingsView.vue';
-import { useSettings } from './settings/useSettings.js';
+import { useConnectionStore } from './stores/connection.js';
+import { usePreferencesStore } from './stores/preferences.js';
+import GroupsView from './workspace/GroupsView.vue';
+import SessionsView from './workspace/SessionsView.vue';
+import { useWorkspaceScope } from './workspace/useWorkspaceScope.js';
 
-const WorkspaceView = defineAsyncComponent(() => import('./workspace/WorkspaceView.vue'));
-const page = ref('settings');
-const { settings, setPreference, error } = useSettings();
+const preferences = usePreferencesStore();
+const connection = useConnectionStore();
+const workspaceKey = useWorkspaceScope(() => connection.access);
+const page = ref(pages.sessions.id);
+const settingsTab = ref(settingsTabs.general.id);
+const groupsTab = ref();
+const returnTo = ref(null);
+const pendingLogin = ref(false);
+const returnLabel = computed(() => returnTo.value?.page === pages.groups.id
+  ? pages.groups.returnLabel : pages.sessions.returnLabel);
+
+function navigate(destination) {
+  if (page.value === destination) return;
+  returnTo.value = null;
+  pendingLogin.value = false;
+  page.value = destination;
+  connection.refresh();
+}
+
+function openConnection(createSession = false) {
+  returnTo.value = { page: page.value, createSession };
+  settingsTab.value = settingsTabs.server.id;
+  page.value = pages.settings.id;
+}
+
+function returnFromSettings() {
+  const destination = returnTo.value;
+  returnTo.value = null;
+  pendingLogin.value = destination?.createSession ?? false;
+  page.value = destination?.page ?? pages.sessions.id;
+}
+
+watch(() => connection.access, state => {
+  if (state?.configured && returnTo.value && page.value === pages.settings.id && settingsTab.value === settingsTabs.server.id) {
+    returnFromSettings();
+  }
+});
+
+watchEffect(() => {
+  if (!preferences.settings) return;
+  const { theme, fontFamily, fontSize, palette } = preferences.settings;
+  Object.assign(document.documentElement.dataset, { theme, fontFamily, fontSize, palette });
+});
+onMounted(() => {
+  preferences.load();
+  connection.start();
+});
+onBeforeUnmount(connection.stop);
 </script>
 
 <template>
-  <ApplicationLayout
-    v-if="settings"
-    :page="page"
-    :collapsed="settings.hidden"
-    @navigate="page = $event"
-    @update:collapsed="setPreference('hidden', $event)"
-  >
-    <p v-if="error" class="settings-error" role="alert">{{ error }}</p>
-    <div :key="page" class="page-scene">
-      <SettingsView
-        v-if="page === 'settings'"
-        :settings="settings"
-        @change="setPreference"
-      />
-      <WorkspaceView v-else />
+  <ApplicationLayout v-if="preferences.settings" :page="page" :collapsed="preferences.settings.hidden"
+    @navigate="navigate" @update:collapsed="preferences.setPreference('hidden', $event)">
+    <p v-if="preferences.error" class="settings-error" role="alert">{{ preferences.error }}</p>
+    <div v-if="connection.accessError" class="settings-error" role="alert">{{ connection.accessError }}
+      <button class="ui-button action-button" type="button" @click="connection.restore()">{{ connectionText.retry }}</button>
+    </div>
+    <p v-if="connection.access?.configured && connection.access.restoreError" class="settings-error" role="status">{{ connection.access.restoreError }}</p>
+    <div :key="page === pages.settings.id ? page : page + workspaceKey" class="page-scene">
+      <SettingsView v-if="page === pages.settings.id" v-model:tab="settingsTab"
+        :return-label="returnLabel" @return="returnFromSettings" />
+      <GroupsView v-else-if="page === pages.groups.id" v-model:tab="groupsTab" :access="connection.access" :restoring="connection.restoring"
+        @open-connection="openConnection()" @open-sessions="navigate(pages.sessions.id)" @retry="connection.restore()" />
+      <SessionsView v-else :access="connection.access" :restoring="connection.restoring" :pending-login="pendingLogin"
+        @open-connection="openConnection" @login-opened="pendingLogin = false" @retry="connection.restore()" />
     </div>
   </ApplicationLayout>
 </template>

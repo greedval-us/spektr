@@ -2,5 +2,6 @@
 @import './controls.css';
 @import './layout.css';
 @import './appearance.css';
-@import './database.css';
-@import './workspace.css';
+@import './server.css';
+@import './telegram.css';
+@import './sessions.css';

@@ -1,19 +1,35 @@
 <script setup>
+import { pages, settingsTabs } from '../resources/navigation.js';
+import { usePreferencesStore } from '../stores/preferences.js';
 import AppearancePreferences from './AppearancePreferences.vue';
-import DatabasePreferences from './DatabasePreferences.vue';
+import SectionTabs from '../layout/SectionTabs.vue';
+import ServerPreferences from './ServerPreferences.vue';
 import ThemePreferences from './ThemePreferences.vue';
 
-defineProps({ settings: { type: Object, required: true } });
-const emit = defineEmits(['change']);
+defineProps({
+  returnLabel: { type: String, default: '' },
+});
+const emit = defineEmits(['return']);
+const preferences = usePreferencesStore();
+const tabs = Object.values(settingsTabs);
+const activeTab = defineModel('tab', { type: String, default: settingsTabs.general.id });
+
 </script>
 
 <template>
   <section class="page appearance-page" aria-labelledby="settings-title">
-    <h1 id="settings-title" class="page-title">Настройки</h1>
-    <div class="settings-grid">
-      <ThemePreferences :theme="settings.theme" @update:theme="emit('change', 'theme', $event)" />
-      <AppearancePreferences :settings="settings" @change="(key, value) => emit('change', key, value)" />
-      <DatabasePreferences />
+    <div class="settings-header">
+      <h1 id="settings-title" class="page-title">{{ pages.settings.label }}</h1>
+      <SectionTabs v-model="activeTab" :tabs="tabs" id-prefix="settings" label="Раздел настроек" />
+    </div>
+    <div v-show="activeTab === settingsTabs.general.id" id="settings-panel-general" class="settings-grid"
+      role="tabpanel" aria-labelledby="settings-tab-general">
+      <ThemePreferences :theme="preferences.settings.theme" @update:theme="preferences.setPreference('theme', $event)" />
+      <AppearancePreferences :settings="preferences.settings" @change="preferences.setPreference" />
+    </div>
+    <div v-show="activeTab === settingsTabs.server.id" id="settings-panel-server" role="tabpanel"
+      aria-labelledby="settings-tab-server">
+      <ServerPreferences :return-label="returnLabel" @return="emit('return')" />
     </div>
   </section>
 </template>

@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { setImmediate as flush } from 'node:timers/promises';
+import test from 'node:test';
+import grpc from '@grpc/grpc-js';
+import { createAutoConnection } from '../src/main/server/autoConnection.js';
+
+function fixture(t, savedToken = null) {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  let endpoint = { ip: '127.0.0.1', port: 3000 };
+  let saved = savedToken;
+  let pendingProof = null;
+  let active = null;
+  const calls = [];
+  const published = [];
+  const network = { up: true, token: 'device-secret', approval: '', canApprove: true, enroll: null };
+  const store = {
+    readServerEndpoint: () => endpoint,
+    readServerTransport: () => ({ port: 50052, tls: false }),
+    readServerCredentials: () => saved && { token: saved, port: 50052, tls: false },
+    clearServerCredentials() { saved = null; },
+    readEnrollmentProof: () => pendingProof,
+    saveEnrollmentProof(proof) { pendingProof = proof; },
+  };
+  function state() {
+    return { configured: !!active, remembered: !!saved, ip: endpoint?.ip ?? '', port: 50052, tls: false, restoreError: '' };
+  }
+  function checkToken(token) {
+    if (!network.up) throw Object.assign(new Error('offline'), { code: grpc.status.UNAVAILABLE });
+    if (token !== network.token) throw Object.assign(new Error('revoked'), { code: grpc.status.UNAUTHENTICATED });
+  }
+  const telegram = {
+    state,
+    reset() { active = null; },
+    async configure({ token }) {
+      calls.push(['configure', endpoint.ip, token]);
+      checkToken(token);
+      active = saved = token;
+      pendingProof = null;
+      return state();
+    },
+    async restore() {
+      calls.push(['restore', endpoint.ip]);
+      if (network.up && network.token === saved) active = saved;
+      else if (network.up) store.clearServerCredentials();
+      return state();
+    },
+    async probe() {
+      calls.push(['probe', endpoint.ip]);
+      checkToken(active);
+    },
+    async addTarget() {
+      calls.push(['addTarget', endpoint.ip]);
+      checkToken(active);
+    },
+  };
+  const manager = createAutoConnection({
+    store, telegram, publish: snapshot => published.push(snapshot),
+    async enroll(target, proof, signal) {
+      calls.push(['enroll', target.ip, proof, signal]);
+      if (network.enroll) return network.enroll(target, proof, signal);
+      if (!network.up) throw Object.assign(new Error('offline'), { code: grpc.status.UNAVAILABLE });
+      return network.approval ? { approvalCode: network.approval } : { token: network.token };
+    },
+    async approve(target, code) { calls.push(['approve', target.ip, code]); return network.canApprove; },
+  });
+  t.after(manager.stop);
+  return {
+    manager, network, calls, published, telegram, store,
+    async advance(ms) { t.mock.timers.tick(ms); await flush(); },
+    switchEndpoint(ip) {
+      endpoint = ip && { ip, port: 3000 };
+      saved = pendingProof = null;
+      manager.sync();
+    },
+  };
+}
+
+test('a remembered endpoint connects when the server starts late and recovers after an idle connection drops', async t => {
+  const { manager, network, calls, telegram, advance, published } = fixture(t, 'device-secret');
+  network.up = false;
+  manager.sync();
+  await advance(0);
+  assert.equal(manager.state().configured, false);
+  await advance(1000);
+  network.up = true;
+  await advance(1999);
+  assert.equal(manager.state().configured, false);
+  await advance(1);
+  assert.equal(manager.state().configured, true);
+  network.up = false;
+  await assert.rejects(telegram.addTarget(), { code: grpc.status.UNAVAILABLE });
+  await advance(8000);
+  assert.equal(manager.state().configured, false);
+  assert.equal(manager.state().remembered, true);
+  network.up = true;
+  await advance(1000);
+  assert.equal(manager.state().configured, true);
+  assert.deepEqual(calls.map(call => call[0]), ['restore', 'restore', 'restore', 'addTarget', 'probe', 'restore']);
+  assert.equal(published.at(-1).restoreError, '');
+});
+
+test('first-time enrollment keeps the proof through an outage and polls until approval without exposing credentials', async t => {
+  const { manager, network, calls, published, advance } = fixture(t);
+  network.up = false;
+  manager.sync();
+  await advance(0);
+  network.up = true;
+  network.approval = '01AFC9D2';
+  await advance(1000);
+  assert.equal(manager.state().approvalCode, network.approval);
+  await advance(2000);
+  network.approval = '';
+  await advance(2000);
+  assert.equal(manager.state().configured, true);
+  assert.equal(manager.state().approvalCode, '');
+  const proofs = calls.filter(([kind]) => kind === 'enroll').map(call => call[2]);
+  assert.equal(proofs.length, 4);
+  assert.equal(new Set(proofs).size, 1);
+  assert.match(proofs[0], /^[a-f0-9]{64}$/);
+  assert(!JSON.stringify(published).includes(network.token));
+  assert(!JSON.stringify(published).includes(proofs[0]));
+});
+
+test('a revoked device credential is replaced via enrollment without user token entry', async t => {
+  const { manager, network, calls, advance } = fixture(t, 'device-secret');
+  manager.sync();
+  await advance(0);
+  assert.equal(manager.state().configured, true);
+  network.token = 'replacement-device-token';
+  await advance(8000);
+  assert.equal(manager.state().remembered, false);
+  await advance(1000);
+  assert.equal(manager.state().configured, true);
+  assert.deepEqual(calls.filter(([kind]) => kind === 'configure'), [['configure', '127.0.0.1', network.token]]);
+});
+
+test('a renderer reload republishes access and restores immediately while an older probe is still pending', async t => {
+  const { manager, telegram, advance, published } = fixture(t, 'device-secret');
+  manager.sync();
+  await advance(0);
+  assert.equal(published.at(-1).configured, true);
+
+  const probe = Promise.withResolvers();
+  telegram.probe = () => probe.promise;
+  await advance(8000);
+  manager.invalidate();
+  assert.equal(published.at(-1).configured, false);
+  await advance(0);
+  assert.equal(published.at(-1).configured, true);
+
+  probe.reject(Object.assign(new Error('obsolete'), { code: grpc.status.UNAUTHENTICATED }));
+  await flush();
+  assert.equal(manager.state().configured, true);
+  assert.equal(manager.state().remembered, true);
+});
+
+test('a reload retains the pending device approval when its proof only exists in memory', async t => {
+  const { manager, network, calls, store, advance } = fixture(t);
+  store.saveEnrollmentProof = () => { throw new Error('locked'); };
+  network.approval = 'AABBCCDD';
+  manager.sync();
+  await advance(0);
+  manager.invalidate();
+  await advance(0);
+
+  const proofs = calls.filter(([operation]) => operation === 'enroll').map(call => call[2]);
+  assert.equal(proofs.length, 2);
+  assert.equal(proofs[0], proofs[1]);
+  assert.equal(manager.state().approvalCode, network.approval);
+});
+
+test('an unavailable local Docker approver is retried with the same code at a slower cadence', async t => {
+  const { manager, network, calls, advance } = fixture(t);
+  network.approval = '9B1683FC';
+  network.canApprove = false;
+  manager.sync();
+  await advance(0);
+  for (let i = 0; i < 14; i++) await advance(2000);
+  assert.equal(calls.filter(call => call[0] === 'approve').length, 1);
+  network.canApprove = true;
+  await advance(2000);
+  assert.equal(calls.filter(call => call[0] === 'approve').length, 2);
+  network.approval = '';
+  await advance(2000);
+  assert.equal(manager.state().configured, true);
+});
+
+test('switching addresses discards delayed enrollment; disconnect cancels scheduled work and invalidates late replies', async t => {
+  const { manager, network, advance, calls, switchEndpoint } = fixture(t);
+  const first = Promise.withResolvers();
+  const second = Promise.withResolvers();
+  network.enroll = target => target.ip === '127.0.0.1' ? first.promise : second.promise;
+  manager.sync();
+  await advance(0);
+  switchEndpoint('127.0.0.2');
+  assert(calls[0][3].aborted);
+  await advance(0);
+  first.resolve({ token: 'old-endpoint' });
+  await flush();
+  assert.equal(manager.state().ip, '127.0.0.2');
+  assert(!manager.state().configured);
+  switchEndpoint(null);
+  assert(calls[1][3].aborted);
+  second.resolve({ token: network.token });
+  await advance(120_000);
+  assert.deepEqual(calls.map(call => call[0]), ['enroll', 'enroll']);
+  assert.equal(manager.state().ip, '');
+  assert.equal(manager.state().approvalCode, '');
+});

@@ -1,34 +1,49 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import electron from 'electron';
-import { databasePaths } from './database.mjs';
+import { startRememberedServer } from './remembered.mjs';
 
 const temporary = mkdtempSync(join(tmpdir(), 'spektr-desktop-'));
-const profile = join(temporary, 'profile');
-const databases = join(temporary, 'databases');
-const paths = databasePaths(databases);
 const fixture = fileURLToPath(new URL('./window.mjs', import.meta.url));
 const env = { ...process.env, SPEKTR_DEV: '0' };
 delete env.ELECTRON_RUN_AS_NODE;
+const run = promisify(execFile);
+
+async function launch(phase, profile, extraEnv = {}) {
+  const args = [fixture, `--user-data-dir=${join(temporary, profile)}`, `--test-launch=${phase}`];
+  const result = await run(electron, args, { env: { ...env, ...extraEnv }, windowsHide: true, timeout: 60000 });
+  assert.match(result.stdout, /SPEKTR_WINDOW_READY/, phase);
+}
+
 try {
-  mkdirSync(databases);
-  for (const launch of ['initial', 'restart', 'missing', 'unavailable']) {
-    if (launch === 'missing') renameSync(paths.selected, paths.moved);
-    if (launch === 'unavailable') copyFileSync(paths.foreign, paths.created);
-    const args = [fixture, `--user-data-dir=${profile}`, `--test-launch=${launch}`, `--test-databases=${databases}`];
-    const result = spawnSync(electron, args, {
-      env, encoding: 'utf8', windowsHide: true, timeout: 30000,
+  await launch('initial', 'profile');
+  await launch('restart', 'profile');
+  await launch('telegram', 'telegram');
+
+  const server = await startRememberedServer();
+  try {
+    await launch('remember-connect', 'remember', {
+      SPEKTR_TEST_HTTP_PORT: String(server.httpPort),
+      SPEKTR_TEST_GRPC_PORT: String(server.grpcPort),
     });
-    if (result.error) throw result.error;
-    const output = [result.stdout, result.stderr].join('\n');
-    assert.equal(result.status, 0, `${launch}\n${output}`);
-    assert.match(output, /SPEKTR_WINDOW_READY/);
+    const savedSettings = readFileSync(join(temporary, 'remember', 'settings.json'), 'utf8');
+    assert.equal(savedSettings.includes(server.token), false, 'В настройках не должно быть открытого токена.');
+    const beforeRestore = server.accessRequests();
+    await launch('remember-restore', 'remember');
+    assert.equal(server.accessRequests(), beforeRestore, 'После перезапуска повторное подтверждение не требуется.');
+    const beforeRestart = server.calls();
+    await launch('remember-forgotten', 'remember');
+    assert.equal(server.calls(), beforeRestart, 'После отключения клиент не должен обращаться к прежнему серверу.');
+    assert.equal(server.accessRequests(), beforeRestore, 'После отключения автоматическая выдача доступа прекращается.');
+  } finally {
+    await server.close();
   }
-  console.log('Electron проверил навигацию, оформление, базу данных и повторное открытие карты без сети.');
+  console.log('Electron проверил настройки, автоподключение после перезапуска, вход в Telegram и список групп.');
 } finally {
   rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

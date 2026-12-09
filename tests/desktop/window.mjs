@@ -1,20 +1,17 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { app, dialog } from 'electron';
+import { app } from 'electron';
 import { checkAppearance, savedAppearance } from './appearance.mjs';
-import { checkDatabase, databasePaths, installDialogFixture } from './database.mjs';
-import { checkMap, installMapFixture } from './map.mjs';
 import { checkSettingsLayout, visibleChoice } from './settingsLayout.mjs';
+import { checkServer } from './server.mjs';
+import { checkTelegram } from './telegram.mjs';
+import { checkRememberedConnection } from './remembered.mjs';
 
 const profile = app.commandLine.getSwitchValue('user-data-dir');
 assert.ok(profile, 'Запустите проверку с временным профилем.');
 app.setPath('userData', profile);
 app.setAppPath(fileURLToPath(new URL('../../', import.meta.url)));
-const fixtureDirectory = app.commandLine.getSwitchValue('test-databases');
-assert.ok(fixtureDirectory, 'Для теста требуется отдельный каталог баз.');
-const dialogs = installDialogFixture(dialog);
 const launch = app.commandLine.getSwitchValue('test-launch');
-const mapRequests = installMapFixture(launch === 'initial');
 
 async function checkWindow(window) {
   const { webContents } = window;
@@ -28,14 +25,14 @@ async function checkWindow(window) {
   const evaluate = (fn, arg = null) =>
     webContents.executeJavaScript(`(${fn.toString()})(${JSON.stringify(arg)})`);
   // Vue can schedule an enter transition on the frame after its DOM update.
-  const settle = (predicate = () => true, arg = null) => webContents.executeJavaScript(`
+  const settle = (predicate = () => true, arg = null, timeoutMs = 5000) => webContents.executeJavaScript(`
     new Promise((resolve, reject) => {
       const ready = (${predicate.toString()});
       let frame, idleFrames = 0;
       const timeout = setTimeout(() => {
         cancelAnimationFrame(frame);
         reject(new Error('Интерфейс не достиг ожидаемого состояния: ' + ready));
-      }, 5000);
+      }, ${timeoutMs});
       function sample() {
         const active = document.getAnimations().some(animation =>
           (animation.pending || animation.playState === 'running') &&
@@ -116,7 +113,7 @@ async function checkWindow(window) {
     if (!expanded) assert.equal(state.columnWidth, state.windowWidth <= 520 ? 42 : 52, 'Ширина панели с иконками.');
     assert.equal(state.pageInert, false, 'Содержимое остаётся доступным при открытом боковом меню.');
     assert.ok(state.separateColumn, 'Меню занимает отдельную колонку рядом со страницей.');
-    assert.deepEqual(state.items.map(item => item.name), ['Рабочая область', 'Настройки']);
+    assert.deepEqual(state.items.map(item => item.name), ['Сессии Telegram', 'Группы и каналы', 'Настройки']);
     for (const item of state.items) {
       assert.equal(item.current, item.name === state.heading);
       assert.equal(item.labelVisible, expanded, `Видимость подписи «${item.name}».`);
@@ -145,22 +142,32 @@ async function checkWindow(window) {
     title: document.title, language: document.documentElement.lang, node: typeof window.require,
   }));
   assert.deepEqual(page, { title: 'Spektr', language: 'ru', node: 'undefined' });
-  await waitForPage('Настройки');
-  assert.equal(await evaluate(() => document.querySelectorAll('main input[type=checkbox], main [role=switch]').length), 0);
+  await waitForPage('Сессии Telegram');
+  assert.equal(await evaluate(() => 'spektrDatabase' in window), false);
 
-  const ui = { evaluate, click, settle, waitForPage, resizeTo };
-  if (launch !== 'initial') {
+  const pressEscape = () => {
+    webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+    webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+  };
+  const ui = { evaluate, click, settle, waitForPage, resizeTo, pressEscape };
+  if (launch === 'telegram') return checkTelegram(ui);
+  if (launch.startsWith('remember-')) return checkRememberedConnection(ui, launch);
+  await click('button[aria-label="Настройки"]');
+  await waitForPage('Настройки');
+  await click('#settings-tab-general');
+  assert.equal(await evaluate(() => document.querySelectorAll('#database-title, [data-database-action]').length), 0);
+  if (launch === 'restart') {
     await checkTheme('dark');
     await checkSidebar(false);
     await checkAppearance(ui, true);
-    await checkDatabase(ui, dialogs, databasePaths(fixtureDirectory), launch);
-    if (launch === 'restart') await checkMap(ui, launch, mapRequests);
+    await checkServer(ui, launch);
     return;
   }
 
   await checkTheme('system');
   const desktopSize = window.getContentSize();
   await checkSettingsLayout(ui, desktopSize);
+  await checkServer(ui, launch);
   await click(toggle);
   await checkSidebar(false);
   await click(toggle);
@@ -202,13 +209,11 @@ async function checkWindow(window) {
     await evaluate(visibleChoice, { name: 'theme', value: theme });
     await checkTheme(theme);
   }
-  await checkDatabase(ui, dialogs, databasePaths(fixtureDirectory), launch);
-  await checkMap(ui, launch, mapRequests);
 
   for (const [width, height] of [desktopSize, [700, 600], [360, 600]]) {
     await resizeTo(width, height);
     await checkSidebar(true);
-    for (const page of ['Рабочая область', 'Настройки']) {
+    for (const page of ['Сессии Telegram', 'Группы и каналы', 'Настройки']) {
       await click(`button[aria-label="${page}"]`);
       await waitForPage(page);
       await checkSidebar(true);
@@ -232,9 +237,15 @@ async function checkWindow(window) {
   }
   await evaluate(selector => document.querySelector(selector).focus(), toggle);
   await press('Tab', 9);
-  assert.equal(await evaluate(() => document.activeElement.getAttribute('aria-label')), 'Рабочая область');
+  assert.equal(await evaluate(() => document.activeElement.getAttribute('aria-label')), 'Сессии Telegram');
   await press('Enter', 13);
-  await waitForPage('Рабочая область');
+  await waitForPage('Сессии Telegram');
+  await checkSidebar(false);
+  await evaluate(() => document.querySelector('#app-sidebar [aria-current="page"]').focus());
+  await press('Tab', 9);
+  assert.equal(await evaluate(() => document.activeElement.getAttribute('aria-label')), 'Группы и каналы');
+  await press('Enter', 13);
+  await waitForPage('Группы и каналы');
   await checkSidebar(false);
   const settingsIcon = await evaluate(() => {
     const rect = document.querySelector('#app-sidebar [aria-label="Настройки"] svg').getBoundingClientRect();
@@ -265,7 +276,7 @@ async function checkWindow(window) {
   }
   await checkReducedMotion(() => click(toggle));
   await checkSidebar(true);
-  for (const page of ['Рабочая область', 'Настройки']) {
+  for (const page of ['Сессии Telegram', 'Группы и каналы', 'Настройки']) {
     await checkReducedMotion(() => click(`button[aria-label="${page}"]`));
     await waitForPage(page);
   }

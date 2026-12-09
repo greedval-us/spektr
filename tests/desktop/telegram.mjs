@@ -1,0 +1,378 @@
+import assert from 'node:assert/strict';
+import { EventEmitter, once } from 'node:events';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import grpc from '@grpc/grpc-js';
+import loader from '@grpc/proto-loader';
+import { checkSessionTargets } from './sessionTargets.mjs';
+import { checkGroupActions } from './groupActions.mjs';
+import { checkSessionDelete } from './sessionDelete.mjs';
+import { checkSessionCleanup, cleanupFixture } from './sessionCleanup.mjs';
+import { addTestClientAccess, approvalCode } from './clientAccess.mjs';
+
+const proto = fileURLToPath(new URL('../../proto/spektr/v1/telegram_sessions.proto', import.meta.url));
+const { TelegramSessions } = grpc.loadPackageDefinition(loader.loadSync(proto)).spektr.v1;
+
+export async function checkTelegram({ click, evaluate, settle, waitForPage, resizeTo, pressEscape }) {
+  const server = new grpc.Server();
+  const devices = addTestClientAccess(server, 'ui-test');
+  const sessions = [
+    { accountName: 'archive', userId: '84', connected: false, acceptsJoins: false, joinedCount: 1 },
+    { accountName: 'empty', userId: '85', connected: false, acceptsJoins: false, joinedCount: 0 },
+    { accountName: 'unsynced', connected: false, acceptsJoins: false },
+    { accountName: 'retired', connected: false, acceptsJoins: false, joinedCount: 2 },
+  ];
+  const existingChats = Array.from({ length: 26 }, (_, i) => ({
+    chatId: String(-1001 - i), title: 'Группа до подключения ' + i, username: '', kind: 'group',
+  }));
+  const archivedChannel = { chatId: '-202', title: 'Канал в архиве', username: 'archive_news', kind: 'channel' };
+  const detailRequests = [];
+  const targets = Array.from({ length: 26 }, (_, index) => ({
+    id: String(26 - index), reference: '@channel' + (26 - index), status: 'pending',
+  }));
+  const submissions = [];
+  const sessionList = new EventEmitter();
+  let cancelledLogin = false;
+  let nextTargetId = targets.length + 1;
+  const cleanup = cleanupFixture(sessions);
+  const deletions = [];
+  const targetDeletes = [];
+  const targetRetries = [];
+  server.addService(TelegramSessions.service, {
+    ...cleanup.handlers,
+    deleteTarget(call, done) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
+      targetDeletes.push(call.request);
+      if (call.request.membership) {
+        assert.deepEqual(call.request.membership, { accountName: 'desktop', chatId: '-1002' });
+        const index = existingChats.findIndex(chat => chat.chatId === call.request.membership.chatId);
+        assert.notEqual(index, -1);
+        existingChats.splice(index, 1);
+        sessions.find(session => session.accountName === 'desktop').joinedCount = existingChats.length;
+        return done(null, { id: '101', status: 'removed' });
+      }
+      const index = targets.findIndex(row => row.id === call.request.id);
+      assert.notEqual(index, -1);
+      if (call.request.id === '27') {
+        assert.equal(call.request.expectedAccountName, 'archive');
+        assert.equal(call.request.expectedChatId, '-202');
+        Object.assign(targets[index], { status: 'removing', failureReason: '' });
+        return done(null, { id: '27', status: 'removing' });
+      }
+      assert.equal(call.request.id, '28');
+      assert.equal(call.request.expectedAccountName, '');
+      targets.splice(index, 1);
+      done(null, { id: call.request.id, status: 'removed' });
+    },
+    retryTarget(call, done) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
+      const target = targets.find(row => row.id === call.request.id);
+      assert.equal(target.status, 'failed');
+      targetRetries.push(target.id);
+      Object.assign(target, { status: 'pending', failureReason: '', attemptCount: 0, nextAttemptAt: '' });
+      done(null, target);
+    },
+    deleteSession(call, done) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
+      const { accountName } = call.request;
+      deletions.push(accountName);
+      const index = sessions.findIndex(session => session.accountName === accountName);
+      if (index < 0) return done({ code: grpc.status.NOT_FOUND });
+      if (sessions[index].connected) return done({ code: grpc.status.FAILED_PRECONDITION });
+      assert.equal(accountName, 'retired');
+      sessions.splice(index, 1);
+      targets.unshift({ id: String(nextTargetId++), reference: '@handover_news', status: 'pending' });
+      targets.unshift({ id: String(nextTargetId++), reference: 'Закрытый клуб', chatId: '-7979', status: 'needs_invite' });
+      done(null, { accountName, queuedCount: 1, coveredCount: 0, needsInviteCount: 1 });
+    },
+    listSessions(call, done) {
+      if (call.metadata.get('authorization')[0] !== 'Bearer ui-test') {
+        return done({ code: grpc.status.UNAUTHENTICATED, details: 'Invalid credentials' });
+      }
+      const respond = () => done(null, { sessions });
+      if (!sessionList.emit('hold-next-response', respond)) respond();
+    },
+    connectSession({ request }, done) {
+      assert.equal(request.accountName, 'archive');
+      const archive = sessions.find(session => session.accountName === request.accountName);
+      archive.connected = true;
+      done(null, { accountName: archive.accountName, userId: archive.userId });
+    },
+    createSession(call) {
+      let step = 0;
+      let accountName;
+      call.on('cancelled', () => {
+        if (accountName === 'interrupted') cancelledLogin = true;
+      });
+      call.on('data', message => {
+        if (step++ === 0) {
+          accountName = message.start.accountName;
+          assert.ok(['desktop', 'interrupted'].includes(accountName));
+          call.write({ challenge: { kind: 'PHONE_CODE' } });
+        } else if (step === 2) {
+          assert.equal(message.answer.value, '00000');
+          call.write({ challenge: { kind: 'PASSWORD' } });
+        } else {
+          assert.equal(message.answer.value, 'fixture-only');
+          const connected = { accountName: 'desktop', userId: '42' };
+          sessions.unshift({ ...connected, connected: true, acceptsJoins: true, joinedCount: existingChats.length });
+          call.write({ connected });
+          call.end();
+        }
+      });
+    },
+    listTargets({ request }, done) {
+      const rows = targets.filter(target => !request.beforeId || Number(target.id) < Number(request.beforeId));
+      const page = rows.slice(0, request.limit);
+      done(null, { targets: page, nextBeforeId: rows.length > page.length ? page.at(-1).id : '' });
+    },
+    listSessionTargets({ request }, done) {
+      assert.equal(request.category, 'waiting');
+      const statuses = ['pending', 'assigned', 'joining', 'awaiting_approval'];
+      const rows = targets.filter(target => target.accountName === request.accountName && statuses.includes(target.status)
+        && (!request.beforeId || Number(target.id) < Number(request.beforeId)));
+      const page = rows.slice(0, request.limit);
+      done(null, { targets: page, nextBeforeId: rows.length > page.length ? page.at(-1).id : '' });
+    },
+    listSessionMemberships({ request }, done) {
+      if (request.accountName === 'desktop' && request.refresh) existingChats[0].title = 'Новое имя группы';
+      const all = request.accountName === 'desktop' ? existingChats : request.accountName === 'archive'
+        ? [archivedChannel] : [];
+      const rows = all.filter(chat => !request.beforeId || Number(chat.chatId) < Number(request.beforeId));
+      const memberships = rows.slice(0, request.limit);
+      done(null, { memberships, nextBeforeId: rows.length > request.limit ? memberships.at(-1).chatId : '',
+        syncState: request.accountName === 'desktop' ? 'ready' : 'offline',
+        syncedAt: request.accountName === 'unsynced' ? '' : '2026-12-08T10:00:00Z' });
+    },
+    getSessionMembership({ request }, done) {
+      const live = request.accountName === 'desktop';
+      const chats = live ? existingChats : request.accountName === 'archive' ? [archivedChannel] : [];
+      const membership = chats.find(chat => chat.chatId === request.chatId);
+      if (!membership) return done({ code: grpc.status.NOT_FOUND });
+      detailRequests.push(request);
+      done(null, {
+        membership, description: live ? 'Читаем и обсуждаем книги по пятницам.' : 'Выпуски из архива.',
+        participantCount: live ? 132 : 0, role: live ? 'admin' : 'member', forum: live,
+        verified: !live, source: live ? 'live' : 'cached', updatedAt: '2026-12-08T10:00:00Z',
+      });
+    },
+    addTarget({ request }, done) {
+      submissions.push(request.reference);
+      if (request.reference === 'invalid reference') {
+        done({ code: grpc.status.INVALID_ARGUMENT, details: 'Некорректная ссылка на группу.' });
+        return;
+      }
+      const row = { id: String(nextTargetId++), reference: request.reference, status: 'pending' };
+      if (request.reference === '@archive_news') {
+        Object.assign(row, { accountName: 'archive', status: 'already_member', chatId: '-202' });
+      }
+      targets.unshift(row);
+      done(null, row);
+    },
+  });
+  const port = await new Promise((resolve, reject) => server.bindAsync('127.0.0.1:0',
+    grpc.ServerCredentials.createInsecure(), (error, bound) => error ? reject(error) : resolve(bound)));
+  const health = createServer((request, response) => {
+    if (request.url !== '/health' || request.method !== 'GET') return response.writeHead(404).end();
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ status: 'ok' }));
+  });
+  const fill = (selector, value) => evaluate(([selector, value]) => {
+    const input = document.querySelector(selector);
+    if (!input?.checkVisibility() || input.disabled) throw new Error(`Недоступное поле: ${selector}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [selector, value]);
+  async function navigate(page) {
+    await click(`#app-sidebar [aria-label="${page}"]`);
+    await waitForPage(page);
+  }
+  async function showGroupTab(tab) {
+    await click('#groups-tab-' + tab);
+    await settle(tab => document.getElementById('groups-tab-' + tab)?.ariaSelected === 'true' &&
+      document.getElementById('groups-panel-' + tab)?.checkVisibility(), tab);
+  }
+  async function enterServerAddress() {
+    await settle(() => document.querySelector('#server-port')?.checkVisibility() &&
+      document.querySelector('[data-server-action="connect"]')?.disabled === false);
+    await fill('#server-port', health.address().port);
+    if (!await evaluate(() => document.querySelector('#grpc-port')?.checkVisibility())) {
+      await click('#server-advanced > summary');
+    }
+    await fill('#grpc-port', port);
+    await click('[data-server-action="connect"]');
+    await settle(code => document.querySelector('#device-code')?.textContent.includes(code), approvalCode, 12000);
+    assert.equal(await evaluate(() => !!document.querySelector('#grpc-token')), false);
+  }
+  async function disconnect() {
+    await click('[data-server-action="disconnect"]');
+    await settle(() => document.querySelector('[data-server-status]')?.dataset.serverStatus === 'disconnected');
+  }
+  function sessionScreen() {
+    return evaluate(() => ({
+      connection: !!document.querySelector('#server-ip, #grpc-token'),
+      queue: !!document.querySelector('#groups-heading, #target-reference'),
+      adminText: /TELEGRAM_API_(ID|HASH)|\.env|gRPC|PostgreSQL|После входа сервер сохранит сессию/i.test(document.querySelector('main').innerText),
+    }));
+  }
+  try {
+    health.listen(0, '127.0.0.1');
+    await once(health, 'listening');
+    await waitForPage('Сессии Telegram');
+    await settle(() => {
+      const button = document.querySelector('#new-session');
+      return button?.checkVisibility() && !button.disabled;
+    });
+    assert.deepEqual(await sessionScreen(), { connection: false, queue: false, adminText: false });
+    await click('#new-session');
+    await waitForPage('Настройки');
+    assert.equal(await evaluate(() => document.querySelector('#settings-tab-server').ariaSelected), 'true');
+    await settle(() => document.querySelector('#server-ip')?.value === '127.0.0.1' &&
+      document.querySelector('[data-server-action="connect"]')?.disabled === false);
+    assert.equal(await evaluate(() => document.querySelector('#grpc-port')?.checkVisibility() ?? false), false);
+    await enterServerAddress();
+    await waitForPage('Настройки');
+    devices.approve();
+    await waitForPage('Сессии Telegram');
+    await settle(() => !!document.querySelector('#session-name'));
+    assert.deepEqual(await sessionScreen(), { connection: false, queue: false, adminText: false });
+    await fill('#session-name', 'desktop');
+    await fill('#session-phone', '+15555550123');
+    await click('#session-continue');
+    await settle(() => document.querySelector('#session-answer')?.inputMode === 'numeric');
+    await fill('#session-answer', '00000');
+    await click('#session-continue');
+    await settle(() => document.querySelector('#session-answer')?.type === 'password');
+    await fill('#session-answer', 'fixture-only');
+    await click('#session-continue');
+    await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === true);
+    await click('[data-session-participation="desktop"]');
+    await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === false);
+    assert.equal(sessions[0].acceptsJoins, false);
+    await click('#new-session');
+    await settle(() => document.activeElement.id === 'session-name');
+    await click('form[aria-labelledby="session-login-heading"] button[type="button"]');
+    await settle(() => !document.querySelector('#session-name') && document.activeElement.id === 'new-session');
+    await click('#new-session');
+    await fill('#session-name', 'interrupted');
+    await fill('#session-phone', '+15555550123');
+    await click('#session-continue');
+    await settle(() => document.querySelector('#session-answer')?.inputMode === 'numeric');
+    await navigate('Группы и каналы');
+    await settle(() => document.querySelector('#groups-tab-queue')?.ariaSelected === 'true' &&
+      document.querySelector('[data-target-id="26"]')?.checkVisibility() &&
+      document.querySelector('#groups-panel-queue .connection-prompt button')?.innerText.trim() === 'К сессиям');
+    assert.equal(cancelledLogin, true, 'При уходе со страницы незавершённый вход должен отменяться.');
+    assert.equal(await evaluate(() => !!document.querySelector('#new-session, #grpc-token') ||
+      !!document.querySelector('#target-reference')?.checkVisibility()), false);
+    await evaluate(() => {
+      const queue = document.querySelector('#groups-tab-queue');
+      queue.focus();
+      queue.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    await settle(() => document.activeElement.id === 'groups-tab-import' &&
+      document.activeElement.ariaSelected === 'true' && document.querySelector('#target-reference')?.checkVisibility());
+    assert.equal(await evaluate(() => !!document.querySelector('[data-target-id]')?.checkVisibility()), false);
+    const batch = ['@archive_news', '', 'invalid reference', '   ', '@archive_news', '  https://t.me/second_channel  '];
+    await fill('textarea#target-reference', batch.join('\r\n'));
+    await click('#add-target');
+    await settle(() => document.querySelector('#target-reference').value === 'invalid reference');
+    assert.deepEqual(submissions, ['@archive_news', 'invalid reference', 'https://t.me/second_channel']);
+    await navigate('Настройки');
+    await navigate('Группы и каналы');
+    await showGroupTab('import');
+    await settle(() => document.querySelector('#target-reference')?.value === 'invalid reference');
+    const summary = await evaluate(() => document.querySelector('#groups-panel-import [role="status"]').innerText);
+    assert.match(summary, /Принято\D*2/);
+    assert.match(summary, /Повторы\D*1/);
+    await click('.target-import-errors summary');
+    assert.match(await evaluate(() => document.querySelector('.target-import-errors li').innerText), /Строка 3\D+invalid reference/);
+    await fill('#target-reference', '@corrected_channel');
+    await click('#add-target');
+    await settle(() => !document.querySelector('#target-reference').value);
+    assert.deepEqual(submissions, ['@archive_news', 'invalid reference', 'https://t.me/second_channel', '@corrected_channel']);
+    await fill('#target-reference', '@unfinished');
+    await click('#show-queue');
+    await settle(() => document.querySelector('#groups-tab-queue')?.ariaSelected === 'true' &&
+      document.querySelector('[data-target-id="29"]')?.innerText.includes('@corrected_channel'));
+    const duplicate = await evaluate(() => document.querySelector('[data-target-id="27"]').innerText);
+    assert.match(duplicate, /Уже состоит/);
+    assert.match(duplicate, /archive/);
+    assert.match(await evaluate(() => document.querySelector('[data-target-id="28"]').innerText), /В очереди/);
+    Object.assign(targets[0], { accountName: 'desktop', status: 'awaiting_approval' });
+    await settle(() => /одобрения/i.test(document.querySelector('[data-target-id="29"]')?.innerText));
+    await checkGroupActions({ click, settle, evaluate, resizeTo }, targets, targetDeletes, targetRetries);
+    await resizeTo(360, 600);
+    assert.equal(await evaluate(() => {
+      const main = document.querySelector('main');
+      return main.scrollWidth <= main.clientWidth;
+    }), true);
+    const fullPage = Array.from({ length: 30 }, (_, i) => '@bulk_channel_' + i);
+    const previousSubmissions = submissions.length;
+    await showGroupTab('import');
+    assert.equal(await evaluate(() => document.querySelector('#target-reference').value), '@unfinished');
+    await fill('#target-reference', fullPage.join('\n'));
+    await click('#add-target');
+    await settle(() => !document.querySelector('#target-reference').value);
+    await click('#show-queue');
+    await settle(() => document.querySelector('[data-target-id="59"]') && document.querySelector('[data-queue-page="next"]'));
+    await click('[data-queue-page="next"]');
+    await settle(() => document.querySelector('[data-target-id="56"]')?.innerText.includes('@bulk_channel_26'));
+    assert.deepEqual(submissions.slice(previousSubmissions), fullPage);
+    await navigate('Сессии Telegram');
+    await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === false);
+    await click('[data-session-participation="desktop"]');
+    await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === true);
+    assert.equal(sessions[0].acceptsJoins, true);
+    await checkSessionTargets({ click, settle, evaluate, resizeTo, pressEscape }, targets, detailRequests);
+    await checkSessionCleanup({ click, settle, evaluate }, cleanup);
+    await checkSessionDelete({ click, settle, evaluate, pressEscape, navigate }, deletions);
+    await evaluate(() => {
+      const row = document.querySelector('[data-session-targets-toggle="archive"]').closest('li');
+      const connect = [...row.querySelectorAll('button')].find(button => button.textContent.trim() === 'Подключить');
+      connect.click();
+    });
+    await settle(() => !!document.querySelector('[data-session-participation="archive"]'));
+    await navigate('Настройки');
+    await click('#settings-tab-server');
+    await settle(() => document.querySelector('[data-server-status]')?.dataset.serverStatus === 'connected');
+    await click('[data-server-action="connect"]');
+    await settle(() => document.querySelector('[data-server-status]')?.dataset.serverStatus === 'connected' &&
+      document.querySelector('#server-connected')?.checkVisibility());
+    await disconnect();
+    await navigate('Группы и каналы');
+    await settle(() => document.querySelector('#open-connection')?.checkVisibility());
+    assert.equal(await evaluate(() => !!document.querySelector('#target-reference, [data-target-id], #server-ip')), false);
+    await click('#open-connection');
+    await waitForPage('Настройки');
+    await enterServerAddress();
+    devices.approve();
+    await waitForPage('Группы и каналы');
+    await settle(() => document.querySelector('#groups-tab-queue')?.ariaSelected === 'true' &&
+      document.querySelector('[data-target-id="59"]')?.checkVisibility());
+
+    // Leaving the pending connection setup cancels its return-to-login navigation.
+    await navigate('Настройки');
+    await click('#settings-tab-server');
+    await settle(() => document.querySelector('[data-server-status]')?.dataset.serverStatus === 'connected');
+    await disconnect();
+    await navigate('Сессии Telegram');
+    await click('#new-session');
+    await waitForPage('Настройки');
+    await enterServerAddress();
+    const responseHeld = once(sessionList, 'hold-next-response', { signal: AbortSignal.timeout(12000) });
+    devices.approve();
+    const [release] = await responseHeld;
+    try {
+      await navigate('Группы и каналы');
+      await settle(() => !!document.querySelector('#groups-tab-queue') && !document.querySelector('[data-target-id]'));
+    } finally {
+      release();
+    }
+    await settle(() => document.querySelector('#app-sidebar [aria-current="page"]')?.ariaLabel === 'Группы и каналы' &&
+      document.querySelector('[data-target-id="59"]')?.checkVisibility() && !document.querySelector('#open-connection'));
+  } finally {
+    server.forceShutdown();
+    health.closeAllConnections();
+    await new Promise(resolve => health.close(resolve));
+  }
+}

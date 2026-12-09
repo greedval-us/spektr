@@ -11,6 +11,7 @@
 !/.githooks/
 !/.github/
 !/src/
+!/proto/
 !/scripts/
 !/tests/
 !/docs/

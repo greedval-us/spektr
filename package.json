@@ -1,10 +1,10 @@
 {
   "name": "spektr",
   "productName": "Spektr",
-  "version": "0.1.0",
+  "version": "0.1.10",
   "private": true,
   "license": "UNLICENSED",
-  "description": "Каркас настольного приложения на Electron и Vue.",
+  "description": "Настольный клиент Spektr Server для управления сессиями Telegram, группами и каналами.",
   "author": "greedval-us",
   "type": "module",
   "main": "src/main/index.js",
@@ -27,7 +27,7 @@
     "@vitejs/plugin-vue": "6.0.1",
     "electron": "45.4.1",
     "electron-builder": "26.18.0",
-    "maplibre-gl": "6.20.0",
+    "pinia": "3.0.4",
     "vite": "7.3.7",
     "vue": "3.5.44"
   },
@@ -44,11 +44,14 @@
       "src/main/**/*.js",
       "src/main/preload.cjs",
       "src/shared/**/*.js",
-      "build/renderer/**/*",
-      "src/renderer/workspace/mapCities.LICENSE.md"
+      "proto/spektr/v1/*.proto",
+      "build/renderer/**/*"
     ],
     "win": {
-      "target": ["nsis", "portable"],
+      "target": [
+        "nsis",
+        "portable"
+      ],
       "signExecutable": false
     },
     "nsis": {
@@ -57,5 +60,9 @@
     "portable": {
       "artifactName": "Spektr-${version}-x64.${ext}"
     }
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1"
   }
 }

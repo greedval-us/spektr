@@ -41,7 +41,7 @@ export function visibleChoice({ name, value }) {
   return radios.find(input => input.checked)?.value;
 }
 
-function measureSettings() {
+function measureSettings(tab) {
   const main = document.querySelector('main');
   main.scrollTop = 0;
   const issues = [];
@@ -52,25 +52,40 @@ function measureSettings() {
     }
   }
   const targets = new Map([
-    ['Шрифт', document.getElementById('font-family')],
-    ['Размер текста', document.getElementById('font-size')],
-    ['Выбрать базу', document.querySelector('button[data-database-action=open]')],
-    ['Создать базу', document.querySelector('button[data-database-action=create]')],
+    ['Общие', document.getElementById('settings-tab-general')],
+    ['Сервер', document.getElementById('settings-tab-server')],
   ]);
-  const visible = el => el?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-  for (const [name, values] of [['theme', ['system', 'light', 'dark']], ['palette', ['blue', 'violet', 'teal', 'amber']]]) {
-    const select = document.getElementById(name + '-choice');
-    if (visible(select)) {
-      targets.set(name, select);
-      if (values.some(value => ![...select.options].some(option => option.value === value && !option.disabled))) {
-        issues.push(`${name}: отсутствует вариант выбора`);
-      }
-    } else {
-      for (const value of values) {
-        const input = document.querySelector(`input[name="${name}"][value="${value}"]`);
-        targets.set(`${name}=${value}`, input?.labels[0]);
+  if (tab === 'server') {
+    for (const [name, selector] of [
+      ['IP-адрес сервера', '#server-ip'],
+      ['Порт', '#server-port'],
+      ['Подключиться', '[data-server-action=connect]'],
+      ['Состояние подключения', '[data-server-status]'],
+    ]) targets.set(name, document.querySelector(selector));
+    const disconnect = document.querySelector('[data-server-action=disconnect]');
+    if (disconnect) targets.set('Отключиться', disconnect);
+  } else {
+    for (const [name, el] of [
+      ['Шрифт', document.getElementById('font-family')],
+      ['Размер текста', document.getElementById('font-size')],
+    ]) targets.set(name, el);
+    for (const [name, values] of [['theme', ['system', 'light', 'dark']], ['palette', ['blue', 'violet', 'teal', 'amber']]]) {
+      const select = document.getElementById(name + '-choice');
+      if (visible(select)) {
+        targets.set(name, select);
+        if (values.some(value => ![...select.options].some(option => option.value === value && !option.disabled))) {
+          issues.push(`${name}: отсутствует вариант выбора`);
+        }
+      } else {
+        for (const value of values) {
+          const input = document.querySelector(`input[name="${name}"][value="${value}"]`);
+          targets.set(`${name}=${value}`, input?.labels[0]);
+        }
       }
     }
+  }
+  function visible(el) {
+    return el?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   }
   for (const [name, el] of targets) {
     if (!visible(el) || el.matches(':disabled')) {
@@ -104,9 +119,12 @@ export async function checkSettingsLayout({ evaluate, click, settle, resizeTo },
       for (const expanded of [true, false]) {
         if (!expanded) await click(toggle);
         await settle(value => document.querySelector('button[aria-controls="app-sidebar"]').ariaExpanded === String(value), expanded);
-        const issues = await evaluate(measureSettings);
-        if (issues.length) {
-          failures.push(`${width}×${height}, ${family} ${fontSize}, меню ${expanded ? 'развёрнуто' : 'свёрнуто'}\n${issues.join('\n')}`);
+        for (const tab of ['server', 'general']) {
+          await click(`#settings-tab-${tab}`);
+          const issues = await evaluate(measureSettings, tab);
+          if (issues.length) {
+            failures.push(`${width}×${height}, ${family} ${fontSize}, вкладка ${tab}, меню ${expanded ? 'развёрнуто' : 'свёрнуто'}\n${issues.join('\n')}`);
+          }
         }
         if (width === 360 && fontSize === 'standard') {
           for (const [name, value] of [['theme', expanded ? 'light' : 'system'], ['palette', expanded ? 'violet' : 'blue']]) {

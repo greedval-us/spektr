@@ -1,0 +1,66 @@
+import { defineStore } from 'pinia';
+import { onScopeDispose, ref, shallowRef } from 'vue';
+import { connectionText } from '../resources/settings.js';
+
+export const useConnectionStore = defineStore('connection', () => {
+  const access = shallowRef(null);
+  const accessError = ref('');
+  const restoring = ref(true);
+  let revision = 0;
+  let restoreRequest;
+  let unsubscribe;
+
+  function acceptAccess(state) {
+    revision++;
+    access.value = state;
+    accessError.value = '';
+  }
+
+  async function readAccess(read, failureMessage) {
+    const request = ++revision;
+    try {
+      const state = await read();
+      if (request === revision) acceptAccess(state);
+    } catch {
+      if (request === revision) accessError.value = failureMessage;
+    }
+  }
+
+  function refresh() {
+    return readAccess(window.spektrTelegram.state, connectionText.checkFailed);
+  }
+
+  function restore() {
+    if (restoreRequest) return restoreRequest;
+    restoring.value = true;
+    const current = readAccess(window.spektrTelegram.restore, connectionText.restoreFailed)
+      .finally(() => {
+        if (restoreRequest === current) {
+          restoring.value = false;
+          restoreRequest = undefined;
+        }
+      });
+    restoreRequest = current;
+    return restoreRequest;
+  }
+
+  function start() {
+    if (unsubscribe) return restoreRequest;
+    unsubscribe = window.spektrTelegram.onAccessChanged(acceptAccess);
+    window.addEventListener('online', restore);
+    return restore();
+  }
+
+  function stop() {
+    if (!unsubscribe) return;
+    revision++;
+    restoreRequest = undefined;
+    restoring.value = false;
+    unsubscribe();
+    unsubscribe = undefined;
+    window.removeEventListener('online', restore);
+  }
+
+  onScopeDispose(stop);
+  return { access, accessError, restoring, refresh, restore, start, stop };
+});

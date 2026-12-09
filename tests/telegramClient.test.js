@@ -1,0 +1,503 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import grpc from '@grpc/grpc-js';
+import loader from '@grpc/proto-loader';
+import { createTelegramClient } from '../src/main/telegram/client.js';
+import { registerTelegramIpc } from '../src/main/telegram/ipc.js';
+import { createServerConnection } from '../src/main/server/connection.js';
+
+const proto = fileURLToPath(new URL('../proto/spektr/v1/telegram_sessions.proto', import.meta.url));
+const { TelegramSessions } = grpc.loadPackageDefinition(loader.loadSync(proto, { oneofs: true })).spektr.v1;
+const connected = { accountName: 'reader', userId: '9223372036854775807' };
+const participating = { ...connected, connected: true, acceptsJoins: true };
+const target = { id: '100', reference: '@example', accountName: '', status: 'pending', chatId: '' };
+const token = 'testing-local-transport';
+
+async function fixture(t, handlers = {}, options) {
+  const server = new grpc.Server();
+  const received = [];
+  function unary(method, answer) {
+    return (call, reply) => {
+      if (call.metadata.get('authorization')[0] !== 'Bearer ' + token) {
+        return reply({ code: grpc.status.UNAUTHENTICATED, details: 'private rejection details' });
+      }
+      received.push([method, call.request]);
+      reply(null, answer);
+    };
+  }
+  server.addService(TelegramSessions.service, {
+    listSessions: unary('listSessions', { sessions: [participating] }),
+    connectSession: unary('connectSession', connected),
+    setParticipation: unary('setParticipation', { ...participating, acceptsJoins: false }),
+    addTarget: unary('addTarget', target),
+    listTargets: unary('listTargets', { targets: [target], nextBeforeId: target.id }),
+    ...handlers,
+  });
+  const port = await new Promise((resolve, reject) =>
+    server.bindAsync('127.0.0.1:0', grpc.ServerCredentials.createInsecure(),
+      (error, value) => error ? reject(error) : resolve(value)));
+  let endpoint = { ip: '127.0.0.1', port: 8080 };
+  let saved = null;
+  const store = {
+    readServerEndpoint: () => endpoint,
+    saveServerEndpoint(value) {
+      if (value?.ip !== endpoint?.ip || value?.port !== endpoint?.port) saved = null;
+      endpoint = value;
+    },
+    readServerCredentials: () => saved,
+    saveServerCredentials: value => { saved = value; },
+    clearServerCredentials: () => { saved = null; },
+  };
+  const telegram = createTelegramClient(store, options);
+  t.after(() => { telegram.reset(); server.forceShutdown(); });
+  return { telegram, port, store, received };
+}
+
+test('authenticates to the selected endpoint and passes sessions and target pagination over gRPC', async t => {
+  const { telegram, port, received } = await fixture(t);
+  const options = { port, tls: false, token };
+  await assert.rejects(telegram.configure({ ...options, token: 'invalid' }), error =>
+    /токен/i.test(error.message) && !error.message.includes('private'));
+  assert.equal(telegram.state().configured, false);
+  assert.deepEqual(await telegram.configure(options), {
+    configured: true, ip: '127.0.0.1', port, tls: false, remembered: true, restoreError: '',
+  });
+  assert.deepEqual(await telegram.listSessions(), { sessions: [participating] });
+  assert.deepEqual(await telegram.connectSession({ accountName: 'reader' }), connected);
+  assert.throws(() => telegram.setParticipation({ accountName: 'reader', enabled: 'false' }), /принимает/);
+  assert.deepEqual(await telegram.setParticipation({ accountName: 'reader', enabled: false }),
+    { ...participating, acceptsJoins: false });
+  assert.deepEqual(await telegram.addTarget({ reference: '@example' }), target);
+  assert.deepEqual(await telegram.listTargets({ beforeId: '200', limit: 20 }), { targets: [target], nextBeforeId: '100' });
+  assert.deepEqual(received.slice(2), [
+    ['connectSession', { accountName: 'reader' }],
+    ['setParticipation', { accountName: 'reader', enabled: false, _enabled: 'enabled' }],
+    ['addTarget', { reference: '@example', refreshMemberships: true }], ['listTargets', { beforeId: '200', limit: 20 }],
+  ]);
+});
+
+test('shows a specific participation reason when available and hides unknown server details', async t => {
+  let reason;
+  function deny(_call, reply) {
+    const metadata = new grpc.Metadata();
+    if (reason) metadata.set('spektr-participation-reason', reason);
+    reply({ code: grpc.status.FAILED_PRECONDITION, details: 'private detail', metadata });
+  }
+  const { telegram, port } = await fixture(t, { setParticipation: deny, connectSession: deny });
+  await telegram.configure({ port, token });
+  const enable = () => telegram.setParticipation({ accountName: 'reader', enabled: true });
+  for (const [value, expected] of [
+    ['cleanup_running', /очистка диалогов/], ['session_offline', /Сессия отключена/],
+    ['identity_conflict', /аккаунт Telegram уже заняты/], ['session_busy', /другую операцию/],
+    ['telegram_wait', /Telegram временно ограничил/], ['private detail', /изменить настройку автовступления/],
+    ['constructor', /изменить настройку автовступления/], [undefined, /изменить настройку автовступления/],
+  ]) {
+    reason = value;
+    await assert.rejects(enable(), error => {
+      assert.match(error.message, expected);
+      assert.doesNotMatch(error.message, /private/);
+      return true;
+    });
+  }
+  reason = 'cleanup_running';
+  await assert.rejects(telegram.connectSession({ accountName: 'reader' }), /Операция недоступна/);
+});
+
+test('deletes the requested offline session and reports when it became active', async t => {
+  const counts = { accountName: 'retired', queuedCount: 3, coveredCount: 2, needsInviteCount: 1 };
+  const calls = [];
+  const { telegram, port } = await fixture(t, {
+    deleteSession(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      calls.push(call.request);
+      if (call.request.accountName === 'reader') return reply({ code: grpc.status.FAILED_PRECONDITION });
+      reply(null, counts);
+    },
+  });
+  await telegram.configure({ port, token });
+  await assert.rejects(telegram.deleteSession({ accountName: '' }), /данные/);
+  assert.deepEqual(await telegram.deleteSession({ accountName: 'retired', force: true }), counts);
+  await assert.rejects(telegram.deleteSession({ accountName: 'reader' }), /Сессия активна/);
+  assert.deepEqual(calls, [{ accountName: 'retired' }, { accountName: 'reader' }]);
+});
+
+test('target actions preserve the selected session, bigint IDs and retry information over gRPC', async t => {
+  const id = '9223372036854775807';
+  const chatId = '-9007199254740993';
+  const scheduled = { ...target, id, attemptCount: 2, failureReason: 'temporary', nextAttemptAt: '2026-12-10T11:00:00Z' };
+  const calls = [];
+  const { telegram, port } = await fixture(t, {
+    deleteTarget(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      calls.push(call.request);
+      reply(null, { id, status: call.request.membership ? 'removing' : 'removed' });
+    },
+    retryTarget(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      calls.push(call.request);
+      reply(null, scheduled);
+    },
+  });
+  await telegram.configure({ port, token });
+  assert.deepEqual(await telegram.deleteTarget({ id, expectedAccountName: '', expectedChatId: chatId }), { id, status: 'removed' });
+  assert.deepEqual(await telegram.deleteTarget({ accountName: 'reader', chatId }), { id, status: 'removing' });
+  const resumed = await telegram.retryTarget({ id });
+  assert.equal(resumed.attemptCount, scheduled.attemptCount);
+  assert.equal(resumed.nextAttemptAt, scheduled.nextAttemptAt);
+  assert.equal(resumed.failureReason, scheduled.failureReason);
+  for (const invalid of ['', '0', '-2', '9223372036854775808', 23]) {
+    assert.throws(() => telegram.retryTarget({ id: invalid }), /данные/);
+  }
+  assert.throws(() => telegram.deleteTarget({ id, accountName: 'another', chatId }), /данные/);
+  assert.throws(() => telegram.deleteTarget({ accountName: 'reader', chatId: '12' }), /группу/);
+  assert.deepEqual(calls, [
+    { id, selection: 'id', expectedAccountName: '', _expectedAccountName: 'expectedAccountName',
+      expectedChatId: chatId, _expectedChatId: 'expectedChatId' },
+    { membership: { accountName: 'reader', chatId }, selection: 'membership' }, { id },
+  ]);
+});
+
+test('explains why a stale action cannot be applied to a group', async t => {
+  const { telegram, port } = await fixture(t, {
+    retryTarget: (_, reply) => reply({ code: grpc.status.FAILED_PRECONDITION }),
+    deleteTarget: (_, reply) => reply({ code: grpc.status.ABORTED }),
+  });
+  await telegram.configure({ port, token });
+  await assert.rejects(telegram.retryTarget({ id: '71' }), /Статус группы изменился/);
+  await assert.rejects(telegram.deleteTarget({ id: '71' }), /повторите удаление/i);
+});
+
+test('loads a page of joined or waiting targets for the selected session over authenticated gRPC', async t => {
+  const requests = [];
+  const joined = { ...target, accountName: 'reader', status: 'joined' };
+  const waiting = { ...target, accountName: 'reader', status: 'awaiting_approval' };
+  const { telegram, port } = await fixture(t, {
+    listSessionTargets(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      requests.push(call.request);
+      const row = call.request.category === 'joined' ? joined : waiting;
+      reply(null, { targets: [row], nextBeforeId: row.id });
+    },
+  });
+  await telegram.configure({ port, token });
+  for (const row of [joined, waiting]) {
+    const category = row === joined ? 'joined' : 'waiting';
+    const query = { accountName: 'reader', category, beforeId: '9007199254740997', limit: 25 };
+    assert.deepEqual(await telegram.listSessionTargets(query), { targets: [row], nextBeforeId: row.id });
+    assert.deepEqual(requests.at(-1), query);
+  }
+  assert.throws(() => telegram.listSessionTargets({ category: 'joined' }), /данные/);
+  assert.throws(() => telegram.listSessionTargets({ accountName: 'reader', category: 'all' }), /категорию/);
+  assert.throws(() => telegram.listSessionTargets({ accountName: 'reader', category: 'joined', limit: -1 }), /страницы/);
+  assert.equal(requests.length, 2);
+});
+
+test('restarts with the verified server and coalesces concurrent requests to restore access', async t => {
+  const { telegram, store, port, received } = await fixture(t);
+  await assert.rejects(telegram.configure({ port, token: 'bad' }));
+  assert.equal(store.readServerCredentials(), null);
+  const expected = await telegram.configure({ port, token });
+  const original = { ip: '127.0.0.1', healthPort: 8080, port, tls: false, token };
+  assert.deepEqual(store.readServerCredentials(), original);
+  telegram.reset();
+  const restarted = createTelegramClient(store);
+  t.after(restarted.reset);
+  assert.deepEqual(await Promise.all([restarted.restore(), restarted.restore()]), [expected, expected]);
+  assert.deepEqual(await restarted.restore(), expected);
+  assert.deepEqual(received, [['listSessions', {}], ['listSessions', {}]]);
+  assert.deepEqual(await restarted.listSessions(), { sessions: [participating] });
+  assert.ok(!JSON.stringify(restarted.state()).includes(token));
+  // Even a stale record returned by the store cannot authenticate on a different HTTP endpoint.
+  store.saveServerEndpoint({ ip: original.ip, port: 8081 });
+  store.readServerCredentials = () => original;
+  const switched = await restarted.restore();
+  assert.equal(switched.configured, false);
+  assert.equal(switched.remembered, false);
+  assert.equal(received.length, 3);
+});
+
+test('keeps a saved token after a temporary outage and requests a replacement after revocation', async t => {
+  let responseCode;
+  const { telegram, store, port } = await fixture(t, {
+    listSessions(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      if (responseCode) return reply({ code: responseCode, details: 'private response' });
+      reply(null, { sessions: [] });
+    },
+  });
+  await telegram.configure({ port, token });
+  telegram.reset();
+  responseCode = grpc.status.UNAVAILABLE;
+  const unavailable = await telegram.restore();
+  assert.equal(unavailable.configured, false);
+  assert.equal(unavailable.remembered, true);
+  assert.equal(unavailable.port, port);
+  assert.match(unavailable.restoreError, /Повторите/);
+  assert.doesNotMatch(unavailable.restoreError, /private/);
+  responseCode = undefined;
+  assert.equal((await telegram.restore()).configured, true);
+  telegram.reset();
+  responseCode = grpc.status.UNAUTHENTICATED;
+  const denied = await telegram.restore();
+  assert.equal(denied.remembered, false);
+  assert.equal(denied.configured, false);
+  assert.equal(denied.port, port);
+  assert.match(denied.restoreError, /новый токен/);
+  assert.equal(store.readServerCredentials(), null);
+  responseCode = undefined;
+  assert.equal((await telegram.configure({ port, token })).restoreError, '');
+});
+
+test('a superseded restore cannot replace credentials from a later manual connection', async t => {
+  const slowCall = Promise.withResolvers();
+  const { telegram, store, port } = await fixture(t, {
+    listSessions(_call, reply) { slowCall.resolve(reply); },
+  });
+  const other = await fixture(t);
+  store.saveServerCredentials({ ip: '127.0.0.1', healthPort: 8080, port, tls: false, token });
+  const previous = telegram.restore();
+  const reply = await slowCall.promise;
+  const manual = await telegram.configure({ port: other.port, token });
+  reply({ code: grpc.status.UNAUTHENTICATED });
+  await previous;
+  assert.deepEqual(telegram.state(), manual);
+  assert.equal(store.readServerCredentials().port, other.port);
+});
+
+test('retains manual access when its token cannot be saved securely', async t => {
+  const { telegram, store, port } = await fixture(t);
+  store.saveServerCredentials = () => { throw Error('private storage failure'); };
+  const state = await telegram.configure({ port, token });
+  assert.equal(state.configured, true);
+  assert.equal(state.remembered, false);
+  assert.match(state.restoreError, /сохранить токен/);
+  assert.doesNotMatch(state.restoreError, /private/);
+  assert.deepEqual(await telegram.listSessions(), { sessions: [participating] });
+});
+
+test('reports an unsupported session list on older servers without reading the global queue', async t => {
+  const { telegram, port, received } = await fixture(t);
+  await telegram.configure({ port, token });
+  await assert.rejects(telegram.listSessionTargets({ accountName: 'reader', category: 'waiting' }), /Обновите Spektr Server/);
+  await assert.rejects(telegram.listSessionMemberships({ accountName: 'reader' }), /Обновите Spektr Server/);
+  await assert.rejects(telegram.getSessionMembership({ accountName: 'reader', chatId: '-202' }), /Обновите Spektr Server/);
+  await assert.rejects(telegram.deleteSession({ accountName: 'reader' }), /Обновите Spektr Server/);
+  await assert.rejects(telegram.deleteTarget({ id: '1' }), /Обновите Spektr Server/);
+  await assert.rejects(telegram.retryTarget({ id: '1' }), /Обновите Spektr Server/);
+  assert.deepEqual(received, [['listSessions', {}]]);
+});
+
+test('keeps optional membership fields and 64-bit chat IDs intact through the authenticated RPC', async t => {
+  const chatId = '-9007199254740997';
+  const records = [{ ...participating, joinedCount: 0 }, { ...participating, accountName: 'unsynced' }];
+  const { telegram, port } = await fixture(t, {
+    listSessions: (_call, reply) => reply(null, { sessions: records }),
+    getSessionMembership(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      assert.deepEqual(call.request, { accountName: 'reader', chatId });
+      reply(null, { membership: { chatId, title: 'Группа', kind: 'group' }, participantCount: 0, forum: false, source: 'live' });
+    },
+  });
+  await telegram.configure({ port, token });
+  const { sessions } = await telegram.listSessions();
+  assert.equal(sessions[0].joinedCount, 0);
+  assert.equal(Object.hasOwn(sessions[1], 'joinedCount'), false);
+  const result = await telegram.getSessionMembership({ accountName: 'reader', chatId });
+  assert.equal(result.membership.chatId, chatId);
+  assert.equal(result.participantCount, 0);
+  assert.equal(result.forum, false);
+  assert.equal(Object.hasOwn(result, 'description'), false);
+  assert.equal(Object.hasOwn(result, 'verified'), false);
+  for (const invalid of [1, '1', '-0', '-001', '-9223372036854775809', 'abc']) {
+    assert.throws(() => telegram.getSessionMembership({ accountName: 'reader', chatId: invalid }), /группу/);
+  }
+});
+
+test('reads a saved Telegram membership page and requests synchronization only when asked', async t => {
+  const group = { chatId: '-9007199254740997', title: 'Закрытая группа', username: '', kind: 'group' };
+  const channel = { chatId: '-1000000000001', title: 'Новости', username: 'example', kind: 'channel' };
+  const answer = {
+    memberships: [group, channel], nextBeforeId: channel.chatId, syncedAt: '2026-01-01T12:00:00Z', syncState: 'offline',
+  };
+  const requests = [];
+  const { telegram, port } = await fixture(t, {
+    listSessionMemberships(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      requests.push(call.request);
+      reply(null, answer);
+    },
+  });
+  await telegram.configure({ port, token });
+  const query = { accountName: 'reader', beforeId: '-45029', limit: 25 };
+  assert.deepEqual(await telegram.listSessionMemberships(query), answer);
+  await telegram.listSessionMemberships({ ...query, refresh: true });
+  assert.deepEqual(requests, [{ ...query, refresh: false }, { ...query, refresh: true }]);
+  assert.throws(() => telegram.listSessionMemberships({ ...query, refresh: 'yes' }), /обновления/);
+});
+
+test('batch submission preserves line numbers and invitation case, and counts each returned target once', async t => {
+  const requests = [];
+  const invite = 'https://t.me/+AbCdE';
+  const hash = 'AbCdE';
+  const deepLink = 'tg://join?invite=' + hash;
+  const long = 'я'.repeat(257);
+  const { telegram, port } = await fixture(t, {
+    addTarget(call, reply) {
+      const { reference } = call.request;
+      requests.push([reference, call.request.refreshMemberships]);
+      if (reference === 'bad!') return reply({ code: grpc.status.INVALID_ARGUMENT, details: 'private details' });
+      reply(null, { ...target, reference, id: [invite, hash, deepLink].includes(reference) ? '101' : '100' });
+    },
+  });
+  await telegram.configure({ port, token });
+  const result = await telegram.addTargets(' \r\n' + long + '\r\nbad!\r @example \n@example\nhttps://t.me/example\n'
+    + [invite, hash, deepLink].join('\n'));
+  assert.deepEqual(requests, [['bad!', true], ['@example', true], ['https://t.me/example', false],
+    [invite, false], [hash, false], [deepLink, false]]);
+  assert.equal(result.accepted, 2);
+  assert.equal(result.duplicates, 4);
+  assert.equal(result.interrupted, '');
+  assert.deepEqual(result.remaining, [long, 'bad!']);
+  assert.deepEqual(result.failures.map(({ line, reference }) => [line, reference]), [[2, long], [3, 'bad!']]);
+  for (const { message } of result.failures) {
+    assert.ok(message.length > 0);
+    assert.doesNotMatch(message, /private/);
+  }
+});
+
+test('a transport failure retains failed and unsubmitted rows and stops further batch requests', async t => {
+  const references = [];
+  const { telegram, port } = await fixture(t, {
+    addTarget(call, reply) {
+      const { reference } = call.request;
+      references.push(reference);
+      if (reference === 'bad') return reply({ code: grpc.status.INVALID_ARGUMENT });
+      if (reference === '@second') return reply({ code: grpc.status.UNAVAILABLE, details: 'private details' });
+      reply(null, { ...target, reference });
+    },
+  });
+  await telegram.configure({ port, token });
+  const result = await telegram.addTargets('@first\nbad\n@second\n@last\n@last');
+  assert.deepEqual(references, ['@first', 'bad', '@second']);
+  assert.deepEqual(result.remaining, ['bad', '@second', '@last']);
+  assert.deepEqual(result.failures.map(failure => failure.line), [2]);
+  assert.equal(result.accepted, 1);
+  assert.equal(result.duplicates, 1);
+  assert.match(result.interrupted, /связаться/);
+  assert.doesNotMatch(result.interrupted, /private/);
+});
+
+test('reconfiguring the connection during a batch keeps its remaining rows off the replacement server', async t => {
+  const second = await fixture(t);
+  const started = Promise.withResolvers();
+  const { telegram, port } = await fixture(t, {
+    addTarget(call) { started.resolve(call.request.reference); },
+  });
+  await telegram.configure({ port, token });
+  const pending = telegram.addTargets('@first\n@second');
+  assert.equal(await started.promise, '@first');
+  await telegram.configure({ port: second.port, token });
+  const result = await pending;
+  assert.equal(result.accepted, 0);
+  assert.deepEqual(result.remaining, ['@first', '@second']);
+  assert.match(result.interrupted, /отменена/);
+  assert.deepEqual(second.received, [['listSessions', {}]]);
+});
+
+test('keeps a single bidirectional login alive across all four challenges and returns the confirmed session', async t => {
+  const kinds = ['PHONE_CODE', 'EMAIL_ADDRESS', 'EMAIL_CODE', 'PASSWORD'];
+  const answers = ['12345', 'reader@example.test', '012345', '  secret with spaces  '];
+  const messages = [];
+  const { telegram, port } = await fixture(t, {
+    createSession(call) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      call.on('data', value => {
+        messages.push(value);
+        if (messages.length <= kinds.length) call.write({ challenge: { kind: kinds[messages.length - 1] } });
+        else { call.write({ connected }); call.end(); }
+      });
+    },
+  });
+  await telegram.configure({ port, token });
+  const start = { accountName: 'reader', phoneNumber: '+15555550100' };
+  let event = await telegram.startLogin(start);
+  assert.throws(() => telegram.startLogin(start), /текущий вход/);
+  for (const [index, kind] of kinds.entries()) {
+    assert.deepEqual(event, { challenge: { kind } });
+    event = await telegram.answerLogin({ value: answers[index] });
+  }
+  assert.deepEqual(event, { connected });
+  assert.deepEqual(messages, [
+    { payload: 'start', start }, ...answers.map(value => ({ payload: 'answer', answer: { value } })),
+  ]);
+  assert.throws(() => telegram.answerLogin({ value: 'late' }), /заново/);
+});
+
+test('disconnect immediately cancels an in-flight login and restoring the old endpoint requires fresh credentials', async t => {
+  const started = Promise.withResolvers();
+  const cancelled = Promise.withResolvers();
+  const { telegram, port, store } = await fixture(t, {
+    createSession(call) {
+      call.on('data', started.resolve);
+      call.once('cancelled', cancelled.resolve);
+    },
+  });
+  await telegram.configure({ port, token });
+  const pending = telegram.startLogin({ accountName: 'reader', phoneNumber: '+10000000000' });
+  await started.promise;
+  const original = store.readServerEndpoint();
+  createServerConnection(store, telegram.refreshEndpoint).disconnect();
+  await assert.rejects(pending, /отменена/);
+  await cancelled.promise;
+  store.saveServerEndpoint(original);
+  assert.equal(telegram.state().configured, false);
+  assert.throws(() => telegram.answerLogin({ value: 'late' }), /Подключите службу/);
+  await assert.rejects(telegram.listSessions(), /Подключите службу/);
+});
+
+test('waiting for an answer times out, and an unexpected server error cannot disclose its details', async t => {
+  let calls = 0;
+  const timedOut = Promise.withResolvers();
+  const { telegram, port } = await fixture(t, {
+    createSession(call) {
+      call.once('data', () => {
+        if (++calls === 1) {
+          call.once('cancelled', timedOut.resolve);
+          call.write({ challenge: { kind: 'PHONE_CODE' } });
+        } else {
+          call.emit('error', { code: grpc.status.INTERNAL, details: 'sensitive backend info' });
+        }
+      });
+    },
+  }, { loginIdleMs: 150 });
+  await telegram.configure({ port, token });
+  const start = { accountName: 'reader', phoneNumber: '+10000000000' };
+  await telegram.startLogin(start);
+  await timedOut.promise;
+  assert.throws(() => telegram.answerLogin({ value: 'late' }), /истекло/);
+  await assert.rejects(telegram.startLogin(start), error =>
+    error.message.includes('Служба Telegram') && !error.message.includes('sensitive'));
+});
+
+test('remote endpoints require TLS and IPC checks the caller before forwarding any fields', async () => {
+  const telegram = createTelegramClient({ readServerEndpoint: () => ({ ip: '192.0.2.10', port: 8080 }) });
+  await assert.rejects(telegram.configure({ tls: false, token }), /TLS/);
+  assert.deepEqual(telegram.state(), {
+    configured: false, ip: '192.0.2.10', port: 50051, tls: true, remembered: false, restoreError: '',
+  });
+  const handlers = new Map();
+  const frame = { url: 'file:///spektr/index.html' };
+  const contents = { isDestroyed: () => false, mainFrame: frame };
+  registerTelegramIpc({ ipcMain: { handle: (name, fn) => handlers.set(name, fn) }, rendererUrl: frame.url,
+    getContents: () => contents, telegram });
+  for (const handler of handlers.values()) {
+    await assert.rejects(handler({ sender: contents, senderFrame: { ...frame } }), /главному окну/);
+  }
+  const event = { sender: contents, senderFrame: frame };
+  assert.deepEqual(await handlers.get('spektr:telegram:state')(event), { state: telegram.state() });
+  const offline = await handlers.get('spektr:telegram:addTargets')(event, '@offline');
+  assert.deepEqual(offline.state.remaining, ['@offline']);
+  assert.equal(offline.state.accepted, 0);
+  assert.match(offline.state.interrupted, /Подключите службу/);
+});

@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createPinia, setActivePinia } from 'pinia';
+import { effectScope, shallowRef } from 'vue';
+import { useSessionsStore } from '../src/renderer/stores/sessions.js';
+import { useSessionTargetsStore } from '../src/renderer/stores/sessionTargets.js';
+import { useTargetImportStore } from '../src/renderer/stores/targetImport.js';
+import { useTargetQueueStore } from '../src/renderer/stores/targetQueue.js';
+import { createPagePolling } from '../src/renderer/workspace/pagePolling.js';
+import { useWorkspaceScope } from '../src/renderer/workspace/useWorkspaceScope.js';
+
+function workspace(t, api) {
+  const scope = effectScope();
+  const access = shallowRef({ ip: 'server-a', healthPort: 3000, port: 50051, tls: true, configured: true });
+  globalThis.window = { spektrTelegram: api };
+  setActivePinia(createPinia());
+  scope.run(() => useWorkspaceScope(() => access.value));
+  t.after(() => { scope.stop(); delete globalThis.window; });
+  return access;
+}
+
+test('switching servers during requests discards old lists and isolates the new import draft', async t => {
+  const sessionReply = Promise.withResolvers();
+  const queueReply = Promise.withResolvers();
+  const importReply = Promise.withResolvers();
+  const access = workspace(t, {
+    listSessions: () => sessionReply.promise,
+    listTargets: () => queueReply.promise,
+    addTargets: () => importReply.promise,
+  });
+  const sessions = useSessionsStore();
+  const queue = useTargetQueueStore();
+  const form = useTargetImportStore();
+  form.draft = '@old';
+  const requests = [sessions.refresh(), queue.readPage(), form.submit()];
+  access.value = { ...access.value, ip: 'server-b' };
+  assert.equal(form.draft, '');
+  assert.equal(form.submitting, false);
+  form.draft = '@new';
+  sessionReply.resolve({ sessions: [{ accountName: 'old' }] });
+  queueReply.resolve({ targets: [{ id: '10' }], nextBeforeId: '' });
+  importReply.resolve({ remaining: ['@old'] });
+  await Promise.all(requests);
+  assert.deepEqual(sessions.sessions, []);
+  assert.deepEqual(queue.targets, []);
+  assert.equal(form.draft, '@new');
+  assert.equal(form.result, null);
+});
+
+test('losing access clears server records and keeps the draft for the same endpoint', async t => {
+  const access = workspace(t, { listSessions: async () => ({ sessions: [{ connected: true, acceptsJoins: true }] }) });
+  const form = useTargetImportStore();
+  form.draft = '@draft';
+  const sessions = useSessionsStore();
+  await sessions.refresh();
+  assert.equal(sessions.acceptsJoins, true);
+  access.value = { ...access.value, configured: false };
+  assert.equal(sessions.acceptsJoins, null);
+  assert.deepEqual(sessions.sessions, []);
+  assert.equal(form.draft, '@draft');
+  access.value = { ...access.value, configured: true };
+  assert.equal(form.draft, '@draft');
+  access.value = { ...access.value, healthPort: 3001 };
+  assert.equal(form.draft, '');
+});
+
+test('a closing session view cannot clear the page already opened by another session', async t => {
+  const old = Promise.withResolvers();
+  const reply = { memberships: [{ chatId: 'new' }] };
+  workspace(t, { listSessionMemberships: async ({ accountName }) => accountName === 'old' ? old.promise : reply });
+  const targets = useSessionTargetsStore();
+  const oldPage = targets.reset();
+  const readingOld = targets.load('old', 'joined', '');
+  targets.reset();
+  await targets.load('new', 'joined', '');
+  targets.reset(oldPage);
+  old.resolve({ memberships: [] });
+  await readingOld;
+  assert.deepEqual(targets.page, reply);
+});
+
+test('a late group detail response cannot replace the card opened for another account', async t => {
+  const old = Promise.withResolvers();
+  const chat = { chatId: '-42', title: 'Общая группа', kind: 'group' };
+  workspace(t, { getSessionMembership: ({ accountName }) =>
+    accountName === 'first' ? old.promise : Promise.resolve({ membership: chat, role: 'admin' }) });
+  const groups = useSessionTargetsStore();
+  const reading = groups.openDetails('first', chat);
+  groups.reset();
+  await groups.openDetails('second', chat);
+  old.resolve({ membership: chat, role: 'member' });
+  await reading;
+  assert.equal(groups.details.role, 'admin');
+  assert.equal(groups.detailsLoading, false);
+  assert.equal(groups.detailsError, '');
+});
+
+test('changing participation while the queue reads sessions applies the change after the pending read', async t => {
+  const reply = Promise.withResolvers();
+  const session = { accountName: 'desk', connected: true, acceptsJoins: false };
+  let reads = 0;
+  workspace(t, {
+    listSessions() { ++reads; return reply.promise; },
+    setParticipation: async ({ enabled }) => ({ ...session, acceptsJoins: enabled }),
+  });
+  const sessions = useSessionsStore();
+  const first = sessions.refresh();
+  const second = sessions.refresh();
+  const change = sessions.setParticipation(session.accountName, true);
+  reply.resolve({ sessions: [session] });
+  await Promise.all([first, second, change]);
+  assert.equal(reads, 1);
+  assert.equal(sessions.acceptsJoins, true);
+});
+
+test('removing an offline session invalidates its queue assignments and keeps the other sessions', async t => {
+  const active = { accountName: 'alpha', connected: true, acceptsJoins: false };
+  const offline = { accountName: 'archive', connected: false };
+  let deletions = 0;
+  workspace(t, {
+    listSessions: async () => ({ sessions: [active, offline] }),
+    listTargets: async () => ({ targets: [{ id: '4', accountName: 'archive' }], nextBeforeId: '' }),
+    deleteSession: async ({ accountName }) => {
+      assert.equal(accountName, 'archive');
+      ++deletions;
+      return { accountName, queuedCount: 7, coveredCount: 2, needsInviteCount: 1 };
+    },
+  });
+  const sessions = useSessionsStore();
+  const queue = useTargetQueueStore();
+  await sessions.refresh();
+  await queue.readPage();
+  await sessions.deleteSession('alpha');
+  assert.equal(deletions, 0, 'A paused but connected session is still active');
+  assert.equal(await sessions.deleteSession('archive'), true);
+  assert.deepEqual(sessions.sessions, [active]);
+  assert.deepEqual(queue.targets, []);
+  assert.equal(queue.loaded, false);
+  assert.match(sessions.notice, /archive.*7.*2.*1/);
+  assert.equal(deletions, 1);
+});
+
+test('a session that reconnects before its queued deletion cannot be deleted', async t => {
+  const refreshed = Promise.withResolvers();
+  let deletions = 0;
+  workspace(t, {
+    listSessions: () => refreshed.promise,
+    deleteSession: () => { ++deletions; },
+  });
+  const sessions = useSessionsStore();
+  sessions.sessions = [{ accountName: 'archive', connected: false }];
+  const reading = sessions.refresh();
+  const deleting = sessions.deleteSession('archive');
+  refreshed.resolve({ sessions: [{ accountName: 'archive', connected: true }] });
+  await Promise.all([reading, deleting]);
+  assert.equal(deletions, 0);
+  assert.equal(sessions.sessions[0].connected, true);
+  assert.match(sessions.error, /подключена/);
+});
+
+test('a failed or stale deletion response cannot remove a session from the current server', async t => {
+  const delayed = Promise.withResolvers();
+  const row = { accountName: 'archive', connected: false };
+  let fail = true;
+  const access = workspace(t, { deleteSession: async () => {
+    if (fail) throw new Error('Сервер недоступен');
+    return delayed.promise;
+  } });
+  const sessions = useSessionsStore();
+  sessions.sessions = [row];
+  await sessions.deleteSession('archive');
+  assert.match(sessions.error, /недоступен/);
+  assert.deepEqual(sessions.sessions, [row]);
+  fail = false;
+  const deleting = sessions.deleteSession('archive');
+  access.value = { ...access.value, ip: 'server-b' };
+  sessions.sessions = [row];
+  delayed.resolve({ accountName: 'archive' });
+  await deleting;
+  assert.deepEqual(sessions.sessions, [row]);
+  assert.equal(sessions.notice, '');
+});
+
+test('an accepted invitation invalidates cached queue pages before returning from import', async t => {
+  workspace(t, {
+    listTargets: async () => ({ targets: [{ id: '7', status: 'needs_invite' }], nextBeforeId: '' }),
+    addTargets: async () => ({ accepted: 1, remaining: [] }),
+  });
+  const queue = useTargetQueueStore();
+  await queue.readPage();
+  const form = useTargetImportStore();
+  form.draft = 'https://t.me/+example';
+  await form.submit();
+  assert.deepEqual(queue.targets, []);
+  assert.equal(queue.loaded, false);
+});
+
+test('replacing or navigating a queue page never appends stale rows; empty pages fall back', async t => {
+  const pages = [
+    { targets: [{ id: '7' }, { id: '5', status: 'needs_invite' }, { id: '4' }], nextBeforeId: '4' },
+    { targets: [{ id: '3' }, { id: '2' }], nextBeforeId: '' },
+    { targets: [], nextBeforeId: '' },
+    { targets: [{ id: '8' }, { id: '7' }, { id: '4' }], nextBeforeId: '4' },
+  ];
+  const cursors = [];
+  workspace(t, { listTargets: async ({ beforeId }) => { cursors.push(beforeId); return pages.shift(); } });
+  const queue = useTargetQueueStore();
+  await queue.readPage();
+  await queue.readPage('next');
+  assert.deepEqual(queue.targets.map(row => row.id), ['3', '2']);
+  assert.equal(queue.pageNumber, 2);
+  await queue.readPage();
+  assert.deepEqual(queue.targets.map(row => row.id), ['8', '7', '4']);
+  assert.equal(queue.pageNumber, 1);
+  assert.deepEqual(cursors, ['', '4', '4', '']);
+});
+
+test('deletion awaits server confirmation and a stale retry cannot change the new server', async t => {
+  const retry = Promise.withResolvers();
+  const calls = [];
+  workspace(t, {
+    listTargets: async () => ({ targets: [{ id: '21', status: 'joined' }, { id: '22', status: 'failed' }], nextBeforeId: '' }),
+    deleteTarget: async request => { calls.push(request); return { id: '21', status: 'removing' }; },
+    retryTarget: () => retry.promise,
+  });
+  const queue = useTargetQueueStore();
+  await queue.readPage();
+  await queue.remove({ accountName: 'offline', chatId: '-123' });
+  assert.deepEqual(calls, [{ accountName: 'offline', chatId: '-123' }]);
+  assert.equal(queue.targets[0].status, 'removing');
+  const prior = queue.retry('22');
+  queue.reset();
+  retry.resolve({ id: '22', status: 'pending' });
+  assert.equal(await prior, undefined);
+  assert.deepEqual(queue.targets, []);
+  assert.equal(queue.changing, false);
+});
+
+test('leaving a view stops queued and scheduled polls even when its last request rejects', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const response = Promise.withResolvers();
+  let requests = 0;
+  const errors = [];
+  const poller = createPagePolling(() => {
+    ++requests;
+    return response.promise;
+  }, error => errors.push(error));
+  const running = poller.refresh();
+  const waiting = poller.refresh();
+  poller.stop();
+  response.reject(new Error('disconnected'));
+  await Promise.all([running, waiting]);
+  t.mock.timers.tick(60_000);
+  assert.equal(requests, 1);
+  assert.deepEqual(errors, []);
+});

@@ -1,17 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-async function requestDatabase(channel) {
-  const result = await ipcRenderer.invoke(channel).catch(() => {
+async function requestState(channel, ...args) {
+  const result = await ipcRenderer.invoke(channel, ...args).catch(() => {
     throw new Error('Не удалось связаться с главным окном Spektr.');
   });
   if (result.error) throw new Error(result.error);
   return result.state;
-}
-
-async function requestMap(action, ...args) {
-  const result = await ipcRenderer.invoke('spektr:map:' + action, ...args);
-  if (result.error) throw new Error(result.error);
-  return result.value;
 }
 
 if (process.isMainFrame) {
@@ -19,22 +13,36 @@ if (process.isMainFrame) {
     read: () => ipcRenderer.invoke('spektr:settings:read'),
     set: (key, value) => ipcRenderer.invoke('spektr:settings:set', key, value),
   });
-  contextBridge.exposeInMainWorld('spektrDatabase', {
-    read: () => requestDatabase('spektr:database:read'),
-    open: () => requestDatabase('spektr:database:open'),
-    create: () => requestDatabase('spektr:database:create'),
+  contextBridge.exposeInMainWorld('spektrServer', {
+    read: () => requestState('spektr:server:read'),
+    connect: endpoint => requestState('spektr:server:connect', endpoint),
+    disconnect: () => requestState('spektr:server:disconnect'),
   });
-  contextBridge.exposeInMainWorld('spektrMap', {
-    tile: (region, key) => requestMap('tile', region, key),
-    list: () => requestMap('list'),
-    download: area => requestMap('download', area),
-    cancel: () => requestMap('cancel'),
-    remove: id => requestMap('remove', id),
-    openCredits: id => requestMap('credits', id),
-    onProgress: callback => {
-      const listener = (_event, progress) => callback(progress);
-      ipcRenderer.on('spektr:map:progress', listener);
-      return () => ipcRenderer.removeListener('spektr:map:progress', listener);
+  contextBridge.exposeInMainWorld('spektrTelegram', {
+    state: () => requestState('spektr:telegram:state'),
+    restore: () => requestState('spektr:telegram:restore'),
+    onAccessChanged(listener) {
+      const handler = (_event, state) => listener(state);
+      ipcRenderer.on('spektr:access-changed', handler);
+      return () => ipcRenderer.removeListener('spektr:access-changed', handler);
     },
+    listSessions: () => requestState('spektr:telegram:listSessions'),
+    connectSession: session => requestState('spektr:telegram:connectSession', session),
+    deleteSession: session => requestState('spektr:telegram:deleteSession', session),
+    setParticipation: preference => requestState('spektr:telegram:setParticipation', preference),
+    previewSessionCleanup: session => requestState('spektr:telegram:previewSessionCleanup', session),
+    cleanSession: confirmation => requestState('spektr:telegram:cleanSession', confirmation),
+    getSessionCleanup: job => requestState('spektr:telegram:getSessionCleanup', job),
+    startLogin: session => requestState('spektr:telegram:startLogin', session),
+    answerLogin: answer => requestState('spektr:telegram:answerLogin', answer),
+    cancelLogin: () => requestState('spektr:telegram:cancelLogin'),
+    listTargets: page => requestState('spektr:telegram:listTargets', page),
+    listSessionTargets: page => requestState('spektr:telegram:listSessionTargets', page),
+    listSessionMemberships: page => requestState('spektr:telegram:listSessionMemberships', page),
+    getSessionMembership: group => requestState('spektr:telegram:getSessionMembership', group),
+    addTarget: target => requestState('spektr:telegram:addTarget', target),
+    addTargets: text => requestState('spektr:telegram:addTargets', text),
+    deleteTarget: target => requestState('spektr:telegram:deleteTarget', target),
+    retryTarget: target => requestState('spektr:telegram:retryTarget', target),
   });
 }

@@ -66,8 +66,8 @@ export async function checkAppearance({ evaluate, settle, click, waitForPage }, 
   }
   assert.equal(colors.size, 4, 'Четыре палитры дают четыре цвета активного пункта навигации.');
   const selected = await evaluate(currentStyles);
-  await click('button[aria-label="Рабочая область"]');
-  await waitForPage('Рабочая область');
+  await click('button[aria-label="Сессии Telegram"]');
+  await waitForPage('Сессии Telegram');
   assert.deepEqual(await evaluate(currentStyles), selected);
   await click('button[aria-label="Настройки"]');
   await waitForPage('Настройки');

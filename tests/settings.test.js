@@ -16,6 +16,88 @@ function profile(t) {
   return { dir, file: join(dir, 'settings.json') };
 }
 
+// Each opaque handle can only be opened by the same test keyring.
+function keyring() {
+  const entries = new Map();
+  return {
+    isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => 'gnome_libsecret',
+    encryptString(value) {
+      const handle = 'handle-' + entries.size;
+      entries.set(handle, value);
+      return Buffer.from(handle);
+    },
+    decryptString(bytes) {
+      const value = entries.get(bytes.toString());
+      if (value === undefined) throw new Error('Cannot decrypt this value');
+      return value;
+    },
+  };
+}
+
+test('a restart restores the verified connection only for its original HTTP endpoint', t => {
+  const { dir, file } = profile(t);
+  const vault = keyring();
+  const endpoint = { ip: '127.0.0.1', port: 3000 };
+  const credentials = { ip: endpoint.ip, healthPort: endpoint.port, port: 50123, tls: false, token: 'test-credential-A' };
+  const store = createSettingsStore(dir, vault);
+  writeFileSync(file, JSON.stringify({ serverEndpoint: endpoint, theme: 'dark', future: 42 }));
+  assert.equal(store.readServerCredentials(), null);
+  store.saveServerCredentials(credentials);
+  store.saveServerEndpoint({ ...endpoint });
+  store.set('hidden', true);
+  const saved = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(typeof saved.serverCredentials, 'string');
+  assert.ok(!JSON.stringify(saved).includes(credentials.token));
+  assert.ok(!JSON.stringify(saved).includes(String(credentials.port)));
+  assert.equal(saved.future, 42);
+  assert.deepEqual(store.read(), { ...defaults, theme: 'dark', hidden: true });
+  assert.deepEqual(createSettingsStore(dir, vault).readServerCredentials(), credentials);
+  for (const next of [{ ...endpoint, ip: '127.0.0.2' }, { ...endpoint, port: 3001 }, null]) {
+    store.saveServerEndpoint(next);
+    assert.deepEqual(store.readServerEndpoint(), next);
+    assert.ok(!Object.hasOwn(JSON.parse(readFileSync(file, 'utf8')), 'serverCredentials'));
+    assert.equal(store.readServerCredentials(), null);
+    assert.throws(() => store.saveServerCredentials(credentials));
+    // A stale encrypted record copied alongside another address must not restore access.
+    writeFileSync(file, JSON.stringify({ ...saved, serverEndpoint: next }));
+    assert.equal(store.readServerCredentials(), null);
+    store.saveServerEndpoint(endpoint);
+    assert.equal(store.readServerCredentials(), null);
+    store.saveServerCredentials(credentials);
+  }
+  store.clearServerCredentials();
+  assert.equal(store.readServerCredentials(), null);
+  assert.deepEqual(store.readServerEndpoint(), endpoint);
+});
+
+test('a locked keyring, unreadable credentials and failed writes never store a plaintext token', t => {
+  const { dir, file } = profile(t);
+  const endpoint = { ip: '::1', port: 3000 };
+  const vault = keyring();
+  const store = createSettingsStore(dir, vault);
+  const credentials = { ip: '::1', healthPort: 3000, port: 50123, tls: true, token: 'test-credential-B' };
+  store.saveServerEndpoint(endpoint);
+  store.saveServerCredentials(credentials);
+  const saved = readFileSync(file, 'utf8');
+  const locked = createSettingsStore(dir, { ...vault, isEncryptionAvailable: () => false });
+  assert.equal(locked.readServerCredentials(), null);
+  assert.throws(() => locked.saveServerCredentials(credentials));
+  assert.equal(readFileSync(file, 'utf8'), saved);
+  assert.equal(createSettingsStore(dir, keyring()).readServerCredentials(), null);
+  const broken = createSettingsStore(dir, { ...vault, encryptString() { throw new Error('Keyring failure'); } });
+  assert.throws(() => broken.saveServerCredentials({ ...credentials, token: 'replacement-token' }));
+  assert.equal(readFileSync(file, 'utf8'), saved);
+  for (const corrupted of ['%%%', null, 42, vault.encryptString('null').toString('base64')]) {
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(saved), serverCredentials: corrupted }));
+    assert.equal(store.readServerCredentials(), null);
+  }
+  store.saveServerCredentials(credentials);
+  assert.deepEqual(store.readServerCredentials(), credentials);
+  store.clearServerCredentials();
+  assert.equal(store.readServerCredentials(), null);
+});
+
 test('a fresh profile starts with system colours and an expanded, visible menu', t => {
   assert.deepEqual(createSettingsStore(profile(t).dir).read(), defaults);
 });

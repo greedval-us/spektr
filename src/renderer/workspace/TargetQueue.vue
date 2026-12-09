@@ -1,0 +1,99 @@
+<script setup>
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { pages } from '../resources/navigation.js';
+import { queueText as text } from '../resources/targets.js';
+import { actions } from '../resources/workspace.js';
+import { useSessionsStore } from '../stores/sessions.js';
+import { useTargetQueueStore } from '../stores/targetQueue.js';
+import { createPagePolling } from './pagePolling.js';
+import TargetDeleteDialog from './TargetDeleteDialog.vue';
+import TargetQueueRow from './TargetQueueRow.vue';
+import GroupPagination from './GroupPagination.vue';
+import { useGroupPageSize } from './useGroupPageSize.js';
+
+defineEmits(['open-sessions', 'open-import']);
+const queue = useTargetQueueStore();
+const sessions = useSessionsStore();
+const busy = ref(false);
+const error = ref('');
+const notice = ref('');
+const selected = ref(null);
+const refreshButton = ref(null);
+const pageSize = useGroupPageSize();
+let trigger;
+let mounted = true;
+
+async function load(direction = 'current') {
+  await queue.readPage(direction, pageSize.value);
+  if (mounted) error.value = '';
+}
+
+const polling = createPagePolling(() => load(), (cause, background) => {
+  error.value = background ? text.refreshError : cause.message;
+});
+
+async function refresh(direction = 'current') {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await polling.refresh(async () => {
+      await load(direction);
+      if (mounted && direction === 'current') await sessions.refresh();
+    });
+  } finally { busy.value = false; }
+}
+
+function confirmRemoval(target, button) {
+  trigger = button;
+  selected.value = target;
+}
+
+async function closeRemoval(result) {
+  selected.value = null;
+  if (result) {
+    notice.value = text[result.status];
+    await polling.refresh(() => load());
+  }
+  await nextTick();
+  (trigger?.isConnected ? trigger : refreshButton.value)?.focus();
+}
+
+async function retry(target) {
+  error.value = notice.value = '';
+  try {
+    const result = await queue.retry(target.id);
+    if (!result || !mounted) return;
+    notice.value = text.retryAccepted;
+    await polling.refresh(() => load());
+  } catch (cause) { if (mounted) error.value = cause.message; }
+}
+
+watch(pageSize, () => polling.refresh(() => load()));
+onMounted(() => refresh());
+onBeforeUnmount(() => { mounted = false; polling.stop(); });
+</script>
+
+<template>
+  <div class="queue-toolbar">
+    <GroupPagination scope="queue" :label="text.navigation" :page="queue.pageNumber" :has-next="!!queue.nextBeforeId"
+      :busy="busy || queue.changing" @navigate="refresh" />
+    <button ref="refreshButton" type="button" class="ui-button action-button queue-refresh"
+      :disabled="busy || queue.changing" @click="refresh()">{{ actions.refresh }}</button>
+  </div>
+  <p v-if="queue.loaded && !queue.targets.length" class="field-hint">{{ text.empty }}</p>
+  <p v-else-if="!queue.loaded && busy" class="field-hint" role="status">{{ text.loading }}</p>
+  <div v-if="sessions.acceptsJoins === false && queue.targets.some(target => target.status === 'pending')" class="connection-prompt">
+    <p class="field-hint">{{ text.participationHint }}</p>
+    <button type="button" class="ui-button target-text-action" @click="$emit('open-sessions')">{{ pages.sessions.returnLabel }}</button>
+  </div>
+  <ul v-if="queue.targets.length" class="target-list" :aria-label="text.title">
+    <TargetQueueRow v-for="target in queue.targets" :key="target.id" :target="target" :busy="busy || queue.changing"
+      @retry="retry(target)" @remove="confirmRemoval(target, $event)" @open-import="$emit('open-import')" />
+  </ul>
+  <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>
+  <p v-else-if="notice" class="field-hint" role="status">{{ notice }}</p>
+  <TargetDeleteDialog v-if="selected"
+    :request="{ id: selected.id, expectedAccountName: selected.accountName || '', ...(selected.chatId ? { expectedChatId: selected.chatId } : {}) }"
+    :name="selected.reference || selected.chatId"
+    :account-name="selected.accountName" @close="closeRemoval()" @complete="closeRemoval" />
+</template>

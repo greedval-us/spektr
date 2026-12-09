@@ -1,0 +1,113 @@
+export const membershipTabs = [
+  { id: 'joined', label: 'Вступила' },
+  { id: 'waiting', label: 'Ожидают вступления' },
+];
+
+export const connectedNotice = accountName => 'Сессия «' + accountName + '» подключена.';
+
+export const deleteSessionText = {
+  action: 'Удалить',
+  title: name => 'Удалить сессию «' + name + '»?',
+  effect: 'Сервер распределит её группы и каналы между сессиями с автовступлением. Если доступных сессий нет, вступления останутся в очереди.',
+  active: 'Сессия подключена. Удалить можно только неактивную сессию.',
+  missing: 'Этой сессии уже нет в списке.',
+  pending: 'Удаляем…',
+  invalidResult: 'Не удалось подтвердить удаление. Обновите список сессий.',
+  completed({ accountName, queuedCount, coveredCount, needsInviteCount }) {
+    const messages = ['Сессия «' + accountName + '» удалена.'];
+    if (queuedCount) messages.push('Передано в очередь — ' + queuedCount + '.');
+    if (coveredCount) messages.push('Уже в других сессиях — ' + coveredCount + '.');
+    if (needsInviteCount) messages.push('Нужна ссылка-приглашение — ' + needsInviteCount + '.');
+    return messages.join(' ');
+  },
+};
+
+export function membershipSyncMessage(page) {
+  switch (page?.syncState) {
+    case 'syncing': return 'Обновляем список…';
+    case 'offline': return page.syncedAt ? 'Сессия отключена. Показан сохранённый список.'
+      : 'Подключите сессию, чтобы увидеть её группы и каналы.';
+    case 'error': return page.syncedAt ? 'Не удалось обновить список. Показаны последние данные.'
+      : 'Не удалось загрузить список. Попробуйте ещё раз.';
+    default: return '';
+  }
+}
+
+export const loginFields = {
+  PHONE_CODE: { label: 'Код из Telegram', type: 'text', mode: 'numeric', autocomplete: 'one-time-code' },
+  PASSWORD: { label: 'Пароль двухэтапной проверки', type: 'password', mode: 'text', autocomplete: 'current-password' },
+  EMAIL_ADDRESS: { label: 'Электронная почта', type: 'email', mode: 'email', autocomplete: 'email' },
+  EMAIL_CODE: { label: 'Код из письма', type: 'text', mode: 'numeric', autocomplete: 'one-time-code' },
+};
+
+export const sessionText = {
+  manage: 'Управление сессиями',
+  list: 'Список сессий',
+  newSession: 'Новая сессия',
+  connected: 'Активна',
+  disconnected: 'Неактивна',
+  countUnknown: 'Ещё нет данных',
+  cleanupShort: 'Очистить',
+  joinAutomatically: 'Вступать автоматически',
+  connect: 'Подключить',
+  empty: 'Пока нет сессий.',
+  loading: 'Загружаем сессии…',
+};
+
+export const loginText = {
+  title: 'Вход в Telegram',
+  name: 'Название сессии',
+  nameExample: 'Например, work',
+  nameHint: 'Строчные латинские буквы, цифры, дефис и подчёркивание',
+  phone: 'Номер телефона',
+  phoneExample: '+7…',
+  phoneHint: 'Введите номер с плюсом и кодом страны',
+  busy: 'Подождите…',
+  confirm: 'Подтвердить',
+  continue: 'Продолжить',
+};
+
+export const membershipText = {
+  status: 'Статус вступления',
+  updated: 'Обновлено',
+  channel: 'Канал',
+  group: 'Группа',
+  joinedEmpty: 'В этой сессии пока нет групп и каналов.',
+  waitingEmpty: 'Очередь этой сессии пуста.',
+  loading: 'Загружаем список…',
+  pages: 'Страницы списка',
+  previous: 'Назад',
+  next: 'Далее',
+};
+
+export const membershipDetailsText = {
+  back: 'К списку',
+  public: 'Публичный',
+  private: 'Приватный',
+  username: 'Имя в Telegram',
+  link: 'Публичная ссылка',
+  id: 'ID в Telegram',
+  participants: 'Участники',
+  role: 'Роль сессии',
+  roles: { owner: 'Владелец', admin: 'Администратор', member: 'Участник' },
+  access: 'Доступ',
+  description: 'Описание',
+  noDescription: 'Без описания',
+  unavailable: 'Нет данных',
+  forum: 'Форум',
+  verified: 'Подтверждение Telegram',
+  yes: 'Да',
+  no: 'Нет',
+  source: { live: 'Данные Telegram', cached: 'Сохранённые данные' },
+  loading: 'Загружаем сведения…',
+  retry: 'Повторить',
+  invalid: 'Не удалось проверить сведения об этой группе.',
+};
+
+export function publicChatLink(username) {
+  return 'https://t.me/' + encodeURIComponent(username);
+}
+
+export function formatSyncedAt(value) {
+  return value ? new Date(value).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }) : '';
+}

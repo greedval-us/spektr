@@ -1,0 +1,60 @@
+import { defineStore } from 'pinia';
+import { ref, shallowRef } from 'vue';
+import { groupPages } from '../config/workspace.js';
+import { membershipDetailsText } from '../resources/sessions.js';
+
+export const useSessionTargetsStore = defineStore('session-targets', () => {
+  const page = shallowRef(null);
+  const selectedChat = shallowRef(null);
+  const details = shallowRef(null);
+  const detailsLoading = ref(false);
+  const detailsError = ref('');
+  let requestId = 0;
+  let detailsRequest = 0;
+
+  function closeDetails() {
+    ++detailsRequest;
+    selectedChat.value = null;
+    details.value = null;
+    detailsLoading.value = false;
+    detailsError.value = '';
+  }
+
+  async function openDetails(accountName, chat) {
+    const id = ++detailsRequest;
+    selectedChat.value = chat;
+    details.value = null;
+    detailsLoading.value = true;
+    detailsError.value = '';
+    try {
+      const result = await window.spektrTelegram.getSessionMembership({ accountName, chatId: chat.chatId });
+      if (id !== detailsRequest) return;
+      if (result?.membership?.chatId !== chat.chatId) throw new Error(membershipDetailsText.invalid);
+      details.value = result;
+    } catch (cause) {
+      if (id === detailsRequest) detailsError.value = cause.message || membershipDetailsText.invalid;
+    } finally {
+      if (id === detailsRequest) detailsLoading.value = false;
+    }
+  }
+
+  function reset(expected = requestId) {
+    if (expected !== requestId) return;
+    page.value = null;
+    closeDetails();
+    return ++requestId;
+  }
+
+  async function load(accountName, category, beforeId, refresh = false, limit = groupPages.regular) {
+    const id = requestId;
+    const query = { accountName, beforeId, limit };
+    const result = category === 'joined'
+      ? await window.spektrTelegram.listSessionMemberships({ ...query, refresh })
+      : await window.spektrTelegram.listSessionTargets({ ...query, category });
+    if (id !== requestId) return;
+    page.value = result;
+    return result;
+  }
+
+  return { page, selectedChat, details, detailsLoading, detailsError, reset, load, closeDetails, openDetails };
+});

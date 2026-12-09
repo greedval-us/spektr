@@ -1,5 +1,6 @@
 <script setup>
-import { FONT_FAMILIES, FONT_SIZES, PALETTES } from '../../shared/preferences.js';
+import { FONT_FAMILIES, FONT_SIZES, PALETTES } from '../../shared/config/preferences.js';
+import { appearanceText } from '../resources/settings.js';
 
 defineProps({
   settings: { type: Object, required: true },
@@ -9,10 +10,10 @@ const emit = defineEmits(['change']);
 
 <template>
   <section class="surface-panel text-preferences" aria-labelledby="preferences-heading">
-    <h2 id="preferences-heading" class="appearance-title">Текст и цвет</h2>
+    <h2 id="preferences-heading" class="appearance-title">{{ appearanceText.title }}</h2>
     <div class="preference-list">
       <div class="preference-row">
-        <label for="font-family" class="preference-label">Шрифт</label>
+        <label for="font-family" class="preference-label">{{ appearanceText.font }}</label>
         <select
           id="font-family"
           class="ui-select"
@@ -25,7 +26,7 @@ const emit = defineEmits(['change']);
         </select>
       </div>
       <div class="preference-row">
-        <label for="font-size" class="preference-label">Размер текста</label>
+        <label for="font-size" class="preference-label">{{ appearanceText.fontSize }}</label>
         <select
           id="font-size"
           class="ui-select"
@@ -38,7 +39,7 @@ const emit = defineEmits(['change']);
         </select>
       </div>
       <div class="preference-row palette-row">
-        <span id="palette-label" class="preference-label">Палитра</span>
+        <span id="palette-label" class="preference-label">{{ appearanceText.palette }}</span>
         <select
           id="palette-choice"
           class="ui-select compact-choice"

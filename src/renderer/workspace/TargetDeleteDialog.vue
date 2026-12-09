@@ -1,0 +1,46 @@
+<script setup>
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { queueText as text } from '../resources/targets.js';
+import { actions } from '../resources/workspace.js';
+import { useTargetQueueStore } from '../stores/targetQueue.js';
+
+const props = defineProps({
+  name: { type: String, required: true },
+  request: { type: Object, required: true },
+  accountName: { type: String, default: '' },
+});
+const emit = defineEmits(['close', 'complete']);
+const queue = useTargetQueueStore();
+const dialog = ref(null);
+const error = ref('');
+
+async function submit() {
+  error.value = '';
+  try {
+    const result = await queue.remove(props.request);
+    if (result) emit('complete', result);
+  } catch (cause) { error.value = cause.message; }
+}
+
+watch(() => queue.generation, () => emit('close'), { flush: 'sync' });
+onMounted(() => dialog.value.showModal());
+onBeforeUnmount(() => dialog.value?.close());
+</script>
+
+<template>
+  <dialog ref="dialog" data-target-confirm class="session-confirm-dialog" aria-labelledby="target-delete-heading"
+    aria-describedby="target-delete-effect" @keydown.esc.stop.prevent="!queue.changing && $emit('close')"
+    @cancel.stop.prevent="!queue.changing && $emit('close')">
+    <h2 id="target-delete-heading" class="appearance-title">
+      {{ request.chatId ? text.confirmLeave(name, accountName) : text.confirmTitle(name) }}
+    </h2>
+    <p id="target-delete-effect">{{ request.chatId ? text.leaveEffect : accountName ? text.cancelAndLeave(accountName) : text.cancelTarget }}</p>
+    <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>
+    <div class="server-actions">
+      <button type="button" class="ui-button action-button" data-target-confirm-cancel autofocus
+        :disabled="queue.changing" @click="$emit('close')">{{ actions.cancel }}</button>
+      <button type="button" class="ui-button action-button action-danger" data-target-confirm-submit
+        :disabled="queue.changing" @click="submit">{{ request.chatId ? text.leave : text.remove }}</button>
+    </div>
+  </dialog>
+</template>
