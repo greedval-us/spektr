@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import grpc from '@grpc/grpc-js';
 import loader from '@grpc/proto-loader';
 import { addTestClientAccess, approvalCode } from './clientAccess.mjs';
+import { ruleCatalogHandlers } from './ruleCatalogFixture.mjs';
+import { matchFeedHandlers } from './matchFeedFixture.mjs';
 
 export async function startRememberedServer() {
   const token = randomBytes(24).toString('hex');
@@ -15,6 +17,8 @@ export async function startRememberedServer() {
   const devices = addTestClientAccess(api, token, { approveOnPoll: true });
   let calls = 0;
   api.addService(TelegramSessions.service, {
+    ...ruleCatalogHandlers(token),
+    ...matchFeedHandlers(token),
     listSessions(call, done) {
       calls++;
       if (call.metadata.get('authorization')[0] !== 'Bearer ' + token) {

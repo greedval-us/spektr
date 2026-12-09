@@ -1,11 +1,17 @@
-<script setup>
+<script setup lang="ts">
+import { computed } from 'vue';
+import { matchesText } from '../resources/matches.js';
 import { pages } from '../resources/navigation.js';
+import { useMatchesStore } from '../stores/matches.js';
 
-defineProps({
+const props = defineProps({
   page: { type: String, required: true },
+  collapsed: { type: Boolean, required: true },
 });
 const emit = defineEmits(['navigate']);
-
+const matches = useMatchesStore();
+const unread = computed(() => matches.unreadCount && matches.unreadCount !== '0' ? matches.unreadCount : '');
+const badge = computed(() => props.collapsed && unread.value.length > 2 ? '99+' : unread.value);
 </script>
 
 <template>
@@ -18,7 +24,8 @@ const emit = defineEmits(['navigate']);
           class="ui-button nav-button"
           type="button"
           :aria-label="item.label"
-          :title="item.label"
+          :title="item.id === pages.matches.id && unread ? item.label + ' · ' + matchesText.unreadCount(unread) : item.label"
+          :aria-description="item.id === pages.matches.id && unread ? matchesText.unreadCount(unread) : undefined"
           :aria-current="page === item.id ? 'page' : undefined"
           @click="emit('navigate', item.id)"
         >
@@ -32,12 +39,21 @@ const emit = defineEmits(['navigate']);
               <path d="M8 4h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3l-4 3v-3H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
               <path d="M3 9v7a3 3 0 0 0 3 3h1v2l3-2m0-11h7m-7 3h5" />
             </g>
+            <g v-else-if="item.id === pages.rules.id">
+              <path d="M5 4h13a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm-1 13a2 2 0 0 1 2-2h14M8 8h8m-8 3h5" />
+            </g>
+            <g v-else-if="item.id === pages.matches.id">
+              <circle cx="10" cy="10" r="6.5" />
+              <path d="m15 15 5.5 5.5M7 10l2 2 4-4" />
+            </g>
             <g v-else>
               <path d="m10.5 3-1 2.35-2.35 1.36-2.53-.3-1.5 2.6 1.55 2.04v2.1L3.12 15.2l1.5 2.6 2.53-.3 2.35 1.36 1 2.14h3l1-2.14 2.35-1.36 2.53.3 1.5-2.6-1.55-2.05v-2.1l1.55-2.04-1.5-2.6-2.53.3-2.35-1.36L13.5 3z" />
               <circle cx="12" cy="12" r="3.3" />
             </g>
           </svg>
           <span class="nav-label" aria-hidden="true">{{ item.label }}</span>
+          <span v-if="item.id === pages.matches.id && unread" class="nav-unread-count"
+            :class="{ 'nav-unread-long': !collapsed && unread.length > 3 }" aria-hidden="true">{{ badge }}</span>
         </button>
       </div>
     </div>

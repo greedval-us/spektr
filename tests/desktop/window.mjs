@@ -6,12 +6,16 @@ import { checkSettingsLayout, visibleChoice } from './settingsLayout.mjs';
 import { checkServer } from './server.mjs';
 import { checkTelegram } from './telegram.mjs';
 import { checkRememberedConnection } from './remembered.mjs';
+import { checkRules } from './rules.mjs';
+import { checkMatches } from './matches.mjs';
+import { checkJoinToFeed, prepareFlowProfile } from './joinToFeedWindow.mjs';
 
 const profile = app.commandLine.getSwitchValue('user-data-dir');
 assert.ok(profile, 'Запустите проверку с временным профилем.');
 app.setPath('userData', profile);
 app.setAppPath(fileURLToPath(new URL('../../', import.meta.url)));
 const launch = app.commandLine.getSwitchValue('test-launch');
+const navigationPages = ['Сессии Telegram', 'Группы и каналы', 'Слова и ID', 'Совпадения', 'Настройки'];
 
 async function checkWindow(window) {
   const { webContents } = window;
@@ -113,7 +117,7 @@ async function checkWindow(window) {
     if (!expanded) assert.equal(state.columnWidth, state.windowWidth <= 520 ? 42 : 52, 'Ширина панели с иконками.');
     assert.equal(state.pageInert, false, 'Содержимое остаётся доступным при открытом боковом меню.');
     assert.ok(state.separateColumn, 'Меню занимает отдельную колонку рядом со страницей.');
-    assert.deepEqual(state.items.map(item => item.name), ['Сессии Telegram', 'Группы и каналы', 'Настройки']);
+    assert.deepEqual(state.items.map(item => item.name), navigationPages);
     for (const item of state.items) {
       assert.equal(item.current, item.name === state.heading);
       assert.equal(item.labelVisible, expanded, `Видимость подписи «${item.name}».`);
@@ -151,7 +155,13 @@ async function checkWindow(window) {
   };
   const ui = { evaluate, click, settle, waitForPage, resizeTo, pressEscape };
   if (launch === 'telegram') return checkTelegram(ui);
-  if (launch.startsWith('remember-')) return checkRememberedConnection(ui, launch);
+  if (launch === 'matches') return checkMatches(ui);
+  if (launch === 'join-to-feed') return checkJoinToFeed(ui);
+  if (launch.startsWith('remember-')) {
+    await checkRememberedConnection(ui, launch);
+    if (launch === 'remember-connect') await checkRules(ui);
+    return;
+  }
   await click('button[aria-label="Настройки"]');
   await waitForPage('Настройки');
   await click('#settings-tab-general');
@@ -213,7 +223,7 @@ async function checkWindow(window) {
   for (const [width, height] of [desktopSize, [700, 600], [360, 600]]) {
     await resizeTo(width, height);
     await checkSidebar(true);
-    for (const page of ['Сессии Telegram', 'Группы и каналы', 'Настройки']) {
+    for (const page of navigationPages) {
       await click(`button[aria-label="${page}"]`);
       await waitForPage(page);
       await checkSidebar(true);
@@ -276,7 +286,7 @@ async function checkWindow(window) {
   }
   await checkReducedMotion(() => click(toggle));
   await checkSidebar(true);
-  for (const page of ['Сессии Telegram', 'Группы и каналы', 'Настройки']) {
+  for (const page of navigationPages) {
     await checkReducedMotion(() => click(`button[aria-label="${page}"]`));
     await waitForPage(page);
   }
@@ -309,4 +319,8 @@ app.once('browser-window-created', (_event, window) => {
     }
   });
 });
+if (launch === 'join-to-feed') {
+  // Register before the normal main process opens its settings and restores its connection.
+  app.whenReady().then(() => prepareFlowProfile(profile)).catch(error => { console.error(error); app.exit(1); });
+}
 await import('../../src/main/index.js');

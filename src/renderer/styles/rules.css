@@ -1,0 +1,18 @@
+.rules-filter-row, .rule-meta {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.rules-filter { flex: 0 1 18rem; }
+.rules-filter-row > .field-hint { margin-block-end: 5px; }
+.rules-fields {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr);
+  gap: 10px;
+}
+.rule-content { flex: 1 1 13rem; user-select: text; }
+.rule-comment { margin: 4px 0 0; white-space: pre-wrap; font-size: var(--type-control); }
+@media (max-width: 380px) {
+  .rules-fields { grid-template-columns: minmax(0, 1fr); }
+}

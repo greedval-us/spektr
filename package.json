@@ -1,7 +1,7 @@
 {
   "name": "spektr",
   "productName": "Spektr",
-  "version": "0.1.10",
+  "version": "0.1.13",
   "private": true,
   "license": "UNLICENSED",
   "description": "Настольный клиент Spektr Server для управления сессиями Telegram, группами и каналами.",

@@ -10,3 +10,8 @@ export const groupPages = Object.freeze({
   compact: 3,
   compactViewport: '(max-width: 640px), (max-height: 620px)',
 });
+
+export const matchFeed = Object.freeze({
+  pageSize: 25,
+  searchDelayMs: 250,
+});

@@ -5,21 +5,32 @@ import { pages, settingsTabs } from './resources/navigation.js';
 import { connectionText } from './resources/settings.js';
 import SettingsView from './settings/SettingsView.vue';
 import { useConnectionStore } from './stores/connection.js';
+import { useMatchesStore } from './stores/matches.js';
 import { usePreferencesStore } from './stores/preferences.js';
 import GroupsView from './workspace/GroupsView.vue';
+import MatchesView from './workspace/MatchesView.vue';
+import RulesView from './workspace/RulesView.vue';
 import SessionsView from './workspace/SessionsView.vue';
+import { createPagePolling } from './workspace/pagePolling.js';
 import { useWorkspaceScope } from './workspace/useWorkspaceScope.js';
 
 const preferences = usePreferencesStore();
 const connection = useConnectionStore();
+const matches = useMatchesStore();
 const workspaceKey = useWorkspaceScope(() => connection.access);
+watch([workspaceKey, () => connection.access?.configured], ([, configured], _, onCleanup) => {
+  if (!configured) return;
+  const polling = createPagePolling(matches.readUnreadCount, () => {});
+  onCleanup(polling.stop);
+  polling.refresh();
+}, { immediate: true, flush: 'sync' });
 const page = ref(pages.sessions.id);
 const settingsTab = ref(settingsTabs.general.id);
 const groupsTab = ref();
 const returnTo = ref(null);
 const pendingLogin = ref(false);
-const returnLabel = computed(() => returnTo.value?.page === pages.groups.id
-  ? pages.groups.returnLabel : pages.sessions.returnLabel);
+const returnLabel = computed(() => Object.values(pages).find(item => item.id === returnTo.value?.page)?.returnLabel
+  ?? pages.sessions.returnLabel);
 
 function navigate(destination) {
   if (page.value === destination) return;
@@ -73,6 +84,10 @@ onBeforeUnmount(connection.stop);
         :return-label="returnLabel" @return="returnFromSettings" />
       <GroupsView v-else-if="page === pages.groups.id" v-model:tab="groupsTab" :access="connection.access" :restoring="connection.restoring"
         @open-connection="openConnection()" @open-sessions="navigate(pages.sessions.id)" @retry="connection.restore()" />
+      <RulesView v-else-if="page === pages.rules.id" :access="connection.access" :restoring="connection.restoring"
+        @open-connection="openConnection()" />
+      <MatchesView v-else-if="page === pages.matches.id" :access="connection.access" :restoring="connection.restoring"
+        @open-connection="openConnection()" />
       <SessionsView v-else :access="connection.access" :restoring="connection.restoring" :pending-login="pendingLogin"
         @open-connection="openConnection" @login-opened="pendingLogin = false" @retry="connection.restore()" />
     </div>

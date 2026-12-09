@@ -44,5 +44,14 @@ if (process.isMainFrame) {
     addTargets: text => requestState('spektr:telegram:addTargets', text),
     deleteTarget: target => requestState('spektr:telegram:deleteTarget', target),
     retryTarget: target => requestState('spektr:telegram:retryTarget', target),
+    listRules: input => requestState('spektr:telegram:listRules', input),
+    listMatches: input => requestState('spektr:telegram:listMatches', input),
+    getMatchUnreadCount: () => requestState('spektr:telegram:getMatchUnreadCount'),
+    markMatchesViewed: input => requestState('spektr:telegram:markMatchesViewed', input),
+    openTelegramLink: url => requestState('spektr:telegram:openTelegramLink', url),
+    saveRule: input => requestState('spektr:telegram:saveRule', input),
+    deleteRule: input => requestState('spektr:telegram:deleteRule', input),
+    saveCollection: input => requestState('spektr:telegram:saveCollection', input),
+    deleteCollection: input => requestState('spektr:telegram:deleteCollection', input),
   });
 }

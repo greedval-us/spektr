@@ -1,4 +1,4 @@
-import { app, dialog, ipcMain, nativeTheme, safeStorage } from 'electron';
+import { app, dialog, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DESKTOP_APP } from './config/desktop.js';
@@ -12,6 +12,7 @@ import { registerSettingsIpc } from './settings/ipc.js';
 import { createSettingsStore } from './settings/store.js';
 import { createTelegramClient } from './telegram/client.js';
 import { registerTelegramIpc } from './telegram/ipc.js';
+import { openTelegramLink } from './telegram/matches.js';
 
 app.setName(DESKTOP_APP.name);
 app.setAppUserModelId(DESKTOP_APP.windowsAppId);
@@ -48,7 +49,8 @@ function start() {
     connection: createServerConnection(store, connection.sync),
   });
   registerTelegramIpc({ ipcMain, rendererUrl, getContents,
-    telegram: { ...telegram, state: connection.state, restore: connection.wake } });
+    telegram: { ...telegram, state: connection.state, restore: connection.wake,
+      openTelegramLink: url => openTelegramLink(url, link => shell.openExternal(link)) } });
   app.once('before-quit', connection.stop);
   connection.sync();
   const showWindow = () => mainWindow.open().catch(reportStartupError);

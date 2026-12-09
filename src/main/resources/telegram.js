@@ -13,6 +13,8 @@ export const telegramMessages = Object.freeze({
   invalidRefresh: 'Проверьте параметры обновления списка.',
   missingTargets: 'Введите список ссылок.',
   invalidReference: 'Проверьте ссылку, @имя или хеш приглашения.',
+  invalidPostLink: 'Ссылка на сообщение Telegram недействительна.',
+  openLinkFailed: 'Не удалось открыть ссылку Telegram в системе.',
   importFailed: 'Не удалось отправить список на сервер.',
   invalidLoginOrder: 'Сервер нарушил порядок шагов входа.',
   unknownLoginStep: 'Сервер вернул неизвестный шаг входа.',

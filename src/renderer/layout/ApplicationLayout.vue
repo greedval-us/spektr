@@ -59,7 +59,7 @@ function navigate(page) {
         <span class="brand-name" aria-hidden="true">Spektr</span>
       </div>
     </header>
-    <AppSidebar :page="page" @navigate="navigate" />
+    <AppSidebar :page="page" :collapsed="collapsed" @navigate="navigate" />
     <main ref="content" class="page-content" tabindex="-1">
       <slot />
     </main>

@@ -6,6 +6,8 @@ export function registerTelegramIpc({ ipcMain, rendererUrl, getContents, telegra
   const actions = ['state', 'restore', 'listSessions', 'connectSession', 'deleteSession', 'startLogin', 'answerLogin',
     'cancelLogin', 'setParticipation', 'listTargets', 'listSessionTargets', 'listSessionMemberships', 'getSessionMembership',
     'addTarget', 'addTargets', 'deleteTarget', 'retryTarget',
+    'listRules', 'saveRule', 'deleteRule', 'saveCollection', 'deleteCollection', 'listMatches', 'openTelegramLink',
+    'getMatchUnreadCount', 'markMatchesViewed',
     'previewSessionCleanup', 'cleanSession', 'getSessionCleanup'];
   for (const action of actions) {
     ipcMain.handle('spektr:telegram:' + action, async (event, input) => {

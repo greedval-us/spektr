@@ -4,7 +4,9 @@ import { REQUEST_TIMEOUT } from '../config/transport.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { createLogin } from './login.js';
+import { matchPage, matchViewRequest } from './matches.js';
 import { createTargetActions } from './targets.js';
+import { createCatalogActions } from './rule-catalog.js';
 import { createTelegramTransport } from './transport.js';
 import { field, readAccountName } from './validation.js';
 
@@ -23,6 +25,10 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
   return {
     state, configure, restore, reset, refreshEndpoint, cancelLogin,
     ...createTargetActions(transport),
+    ...createCatalogActions(unary),
+    listMatches: input => unary('listMatches', matchPage(input)),
+    getMatchUnreadCount: () => unary('getMatchUnreadCount', {}),
+    markMatchesViewed: input => unary('markMatchesViewed', matchViewRequest(input)),
     listSessions: () => unary('listSessions', {}),
     probe: () => unary('listSessions', {}, activeChannel(), REQUEST_TIMEOUT.probeMs),
     previewSessionCleanup: input => unary('previewSessionCleanup',

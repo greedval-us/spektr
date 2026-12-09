@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { matchBody } from '../src/renderer/workspace/matchHighlights.js';
+
+const phrase = (value, matchedText) => ({ kind: 'phrase', value, matchedText });
+const marked = parts => parts.filter(part => part.marked).map(part => part.text);
+const content = parts => parts.map(part => part.text).join('');
+
+test('marks saved phrase forms in their original case, ignoring sender IDs', () => {
+  const message = 'Встреча. На ВСТРЕЧУ и встречу 90555.';
+  const body = matchBody(message, [phrase('встреча', 'встречу'), { kind: 'sender', value: '90555' }]);
+  assert.deepEqual(marked(body.full), ['ВСТРЕЧУ', 'встречу']);
+  assert.equal(content(body.full), message);
+  assert.equal(body.truncated, false);
+});
+
+test('legacy phrase values are literal and canonically equivalent text keeps its original spelling', () => {
+  const message = '🙂 I\u0307 CAFE\u0301 café a.b axb <b> Е\u0308лка';
+  const body = matchBody(message, [phrase('кафе', 'café'), phrase('A.B', ''), phrase('<b>'), phrase('ёлка')]);
+  assert.deepEqual(marked(body.full), ['CAFE\u0301', 'café', 'a.b', '<b>', 'Е\u0308лка']);
+  assert.equal(content(body.full), message);
+});
+
+test('unifies overlapping occurrences and duplicate reasons without duplicating text', () => {
+  const message = 'ababa (abc), abc';
+  const body = matchBody(message, [phrase('aba'), phrase('ba'), phrase('ABA'), phrase('ab'), phrase('bc')]);
+  assert.deepEqual(marked(body.full), ['ababa', 'abc', 'abc']);
+  assert.equal(content(body.full), message);
+});
+
+test('collapsed long and multiline messages show the first hit in context', () => {
+  for (const lead of ['🙂'.repeat(250), 'л1\nл2\nл3\nл4\n']) {
+    const message = lead + 'перед ВСТРЕЧЕЙ после' + '🙂'.repeat(200) + ' встречей';
+    const body = matchBody(message, [phrase('встреча', 'встречей')]);
+    assert.equal(body.truncated, true);
+    assert.deepEqual(marked(body.preview), ['ВСТРЕЧЕЙ']);
+    assert.match(content(body.preview), /^….*перед ВСТРЕЧЕЙ после.*…$/su);
+    assert.equal(content(body.preview).isWellFormed(), true);
+    assert.deepEqual(marked(body.full), ['ВСТРЕЧЕЙ', 'встречей']);
+    assert.equal(content(body.full), message);
+  }
+});
+
+test('a missing literal or sender-only reason preserves the initial four-line, 200-character preview', () => {
+  const reasons = [phrase('совпадение'), { kind: 'sender', value: '123', matchedText: '123' }];
+  for (const [message, expected] of [['123\n2\n3\n4\n5', '123\n2\n3\n4…'], ['🙂'.repeat(205), '🙂'.repeat(200) + '…']]) {
+    const body = matchBody(message, reasons);
+    assert.deepEqual(marked(body.preview), []);
+    assert.equal(content(body.preview), expected);
+  }
+});

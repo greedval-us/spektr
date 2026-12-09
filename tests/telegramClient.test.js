@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import grpc from '@grpc/grpc-js';
 import loader from '@grpc/proto-loader';
 import { createTelegramClient } from '../src/main/telegram/client.js';
 import { registerTelegramIpc } from '../src/main/telegram/ipc.js';
+import { openTelegramLink } from '../src/main/telegram/matches.js';
 import { createServerConnection } from '../src/main/server/connection.js';
 
 const proto = fileURLToPath(new URL('../proto/spektr/v1/telegram_sessions.proto', import.meta.url));
@@ -75,6 +78,80 @@ test('authenticates to the selected endpoint and passes sessions and target pagi
     ['setParticipation', { accountName: 'reader', enabled: false, _enabled: 'enabled' }],
     ['addTarget', { reference: '@example', refreshMemberships: true }], ['listTargets', { beforeId: '200', limit: 20 }],
   ]);
+});
+
+test('match history crosses the preload bridge with exact IDs, filters, reasons and cursor', async t => {
+  const id = '9007199254740993';
+  const url = 'https://t.me/c/123456/45';
+  const item = {
+    id, account: 'reader', chatTitle: 'Группа', sender: '@speaker', text: 'Куплю дом',
+    sentAt: '2026-12-08T14:00:00Z', kind: 'comment', postUrl: url, commentUrl: url + '?comment=91', priority: 0,
+    viewed: true, reasons: [{ kind: 'phrase', value: 'дом', matchedText: 'дом', priority: 0, collection: 'Жильё', comment: 'Продажа' }],
+  };
+  const page = { items: [item], nextBeforeId: id, collections: ['Жильё'] };
+  const requests = [];
+  const { telegram, port } = await fixture(t, {
+    listMatches(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      requests.push(call.request);
+      reply(null, page);
+    },
+    getMatchUnreadCount(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      reply(null, { count: '2' });
+    },
+    markMatchesViewed(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      assert.deepEqual(call.request.ids, [id]);
+      reply(null, { count: '1' });
+    },
+  });
+  await telegram.configure({ port, token });
+  const opened = [];
+  const handlers = new Map();
+  const frame = { url: 'file:///spektr/index.html' };
+  const contents = { isDestroyed: () => false, mainFrame: frame };
+  const event = { sender: contents, senderFrame: frame };
+  registerTelegramIpc({ ipcMain: { handle: (name, fn) => handlers.set(name, fn) }, rendererUrl: frame.url,
+    getContents: () => contents, telegram: { ...telegram, openTelegramLink: link => openTelegramLink(link, async value => {
+      opened.push(value);
+      if (opened.length > 2) throw Error('private operating system details');
+    }) } });
+  const exposed = {};
+  runInNewContext(readFileSync(new URL('../src/main/preload.cjs', import.meta.url), 'utf8'), {
+    process: { isMainFrame: true },
+    require: () => ({
+      contextBridge: { exposeInMainWorld: (name, api) => { exposed[name] = api; } },
+      ipcRenderer: { invoke: (name, ...args) => handlers.get(name)(event, ...args) },
+    }),
+  });
+  const bridge = exposed.spektrTelegram;
+  assert.deepEqual(await bridge.getMatchUnreadCount(), { count: '2' });
+  assert.deepEqual(await bridge.markMatchesViewed({ ids: [id, id] }), { count: '1' });
+  await assert.rejects(bridge.markMatchesViewed({ ids: [Number(id)] }));
+  const query = { search: 'Куплю', kind: 'comment', collection: 'Жильё', minPriority: '0', beforeId: '9223372036854775807', limit: 25 };
+  assert.deepEqual(await bridge.listMatches(query), page);
+  await bridge.listMatches();
+  assert.deepEqual(requests, [query, { search: '', kind: '', collection: '', minPriority: '', beforeId: '', limit: 0 }]);
+  for (const invalid of [null, { beforeId: 5 }, { beforeId: '9223372036854775808' }, { kind: 'all' },
+    { collection: [] }, { search: 'bad\0text' }, { search: '\ud800' }, { minPriority: 0 },
+    { minPriority: '00' }, { minPriority: '2147483648' }, { limit: 101 }]) {
+    await assert.rejects(bridge.listMatches(invalid), /данные|страницы/);
+  }
+  assert.equal(requests.length, 2);
+  for (const invalid of [
+    null, 'file:///message', 'tg://resolve?domain=group&post=1', 'http://t.me/news/9',
+    'https://t.me.evil.test/news/9', 'https://t.me@evil.test/news/9', 'https://evil.test@t.me/news/9',
+    'https://t.me:443/news/9', 'https://t.me/c/12', 'https://t.me/c/12/0', 'https://t.me/login/123',
+    'https://t.me/JoinChat/91', 'https://t.me/%6eews/9', 'https://t.me/news/../other/9',
+    'https://t.me/news/9#section', 'https://t.me/news/9\n', 'https://t.me/news\\9',
+    'https://t.me/news/9?comment=1&url=other', 'https://t.me/news/9?start=1',
+  ]) await assert.rejects(bridge.openTelegramLink(invalid), /Ссылка/);
+  assert.deepEqual(opened, []);
+  assert.equal(await bridge.openTelegramLink(item.commentUrl), undefined);
+  await bridge.openTelegramLink('https://t.me/Public_News/42');
+  assert.deepEqual(opened, [item.commentUrl, 'https://t.me/Public_News/42']);
+  await assert.rejects(bridge.openTelegramLink(url), /Не удалось открыть ссылку Telegram в системе\./);
 });
 
 test('shows a specific participation reason when available and hides unknown server details', async t => {

@@ -34,6 +34,7 @@ try {
     const savedSettings = readFileSync(join(temporary, 'remember', 'settings.json'), 'utf8');
     assert.equal(savedSettings.includes(server.token), false, 'В настройках не должно быть открытого токена.');
     const beforeRestore = server.accessRequests();
+    await launch('matches', 'remember');
     await launch('remember-restore', 'remember');
     assert.equal(server.accessRequests(), beforeRestore, 'После перезапуска повторное подтверждение не требуется.');
     const beforeRestart = server.calls();
@@ -43,7 +44,7 @@ try {
   } finally {
     await server.close();
   }
-  console.log('Electron проверил настройки, автоподключение после перезапуска, вход в Telegram и список групп.');
+  console.log('Electron проверил настройки, автоподключение, сессии, группы, правила и ленту совпадений.');
 } finally {
   rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

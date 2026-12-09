@@ -83,6 +83,42 @@
     block-size var(--motion-panel) var(--ease-out);
 }
 .sidebar-collapsed .nav-label { block-size: 0; opacity: 0; visibility: hidden; }
+.nav-button:has(.nav-unread-count) {
+  grid-template-columns: calc(var(--rail-width) - 2 * var(--nav-inset)) minmax(0, 1fr) auto;
+}
+.nav-button:has(.nav-unread-count) .nav-label { inline-size: auto; }
+.nav-unread-count {
+  margin-inline: 3px 5px;
+  padding: 2px 4px;
+  min-inline-size: 1.5em;
+  border-radius: 1em;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: .78em;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.2;
+}
+.nav-button:has(.nav-unread-long) {
+  grid-template-columns: calc(var(--rail-width) - 2 * var(--nav-inset)) minmax(0, 1fr);
+}
+.nav-unread-long {
+  grid-column: 2;
+  justify-self: start;
+  max-inline-size: calc(100% - 8px);
+  margin-block-start: 3px;
+  overflow-wrap: anywhere;
+}
+.sidebar-collapsed .nav-button:has(.nav-unread-count) { position: relative; padding-bottom: 13px; }
+.sidebar-collapsed .nav-unread-count {
+  position: absolute;
+  inset-inline-start: 50%;
+  bottom: 1px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding-block: 0;
+}
 .nav-button:focus-visible { outline-offset: -2px; }
 .nav-button[aria-current='page'],
 .nav-button[aria-current='page']:enabled:is(:hover, :active) {

@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { mock } from 'node:test';
+import { shell } from 'electron';
+
+export async function checkMatches({ click, evaluate, settle, waitForPage, resizeTo }) {
+  const badge = count => settle(value => {
+    const el = document.querySelector('#app-sidebar .nav-unread-count');
+    return value === '0' ? !el : el?.checkVisibility() && el.textContent.trim() === value;
+  }, count, 14000);
+  await badge('2');
+  await click('#app-sidebar [aria-label="Совпадения"]');
+  await waitForPage('Совпадения');
+  await settle(() => !!document.querySelector('[data-match-id="41"]'), null, 12000);
+  // The server exposes the comment on the next request without any user action.
+  await settle(() => !!document.querySelector('[data-match-id="55"]'), null, 16000);
+  const row = await evaluate(() => {
+    const tr = document.querySelector('[data-match-id="55"]');
+    return { text: tr.innerText, reasons: [...tr.querySelectorAll('.match-reason')].map(el => el.innerText),
+      links: [...tr.querySelectorAll('[data-match-link]')].map(el => el.dataset.matchLink).sort() };
+  });
+  assert.match(row.text, /Запишите меня на встречу/);
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('[data-match-id="55"] .match-body mark')]
+    .map(mark => mark.textContent)), ['встречу']);
+  await badge('1');
+  assert.ok(row.reasons.some(text => text.includes('встреча') && text.includes('Афиша') && text.includes('2')));
+  assert.ok(row.reasons.some(text => text.includes('90555') && text.includes('Контакты') && text.includes('8')));
+  assert.deepEqual(row.links, ['comment', 'post']);
+  const opened = [];
+  const external = mock.method(shell, 'openExternal', async url => opened.push(url));
+  try {
+    for (const kind of ['post', 'comment']) await click('[data-match-id="55"] [data-match-link="' + kind + '"]');
+    await settle();
+    assert.deepEqual(opened, ['https://t.me/c/721/41', 'https://t.me/c/721/41?comment=55']);
+  } finally {
+    external.mock.restore();
+  }
+
+  async function fill(selector, value) {
+    await evaluate(([selector, value]) => {
+      const input = document.querySelector(selector);
+      input.value = value;
+      input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+    }, [selector, value]);
+  }
+  await fill('#matches-kind', 'comment');
+  await settle(() => !!document.querySelector('[data-match-id="55"]') && !document.querySelector('[data-match-id="41"]'));
+  await fill('#matches-collection', 'Контакты');
+  await fill('#matches-search', 'библиотеке');
+  const empty = () => settle(() => [...document.querySelectorAll('main [role="status"]')].some(el =>
+    el.textContent.includes('По выбранным условиям совпадений нет.')));
+  await empty();
+  await fill('#matches-search', 'запишите');
+  await settle(() => !!document.querySelector('[data-match-id="55"]'));
+  await fill('#matches-priority', '9');
+  await empty();
+  await fill('#matches-priority', '8');
+  await settle(() => !!document.querySelector('[data-match-id="55"]'));
+  await resizeTo(480, 640);
+  assert.equal(await evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await badge('1');
+  await fill('#matches-search', '');
+  await fill('#matches-priority', '');
+  await fill('#matches-collection', '');
+  await fill('#matches-kind', '');
+  await settle(() => document.querySelector('[data-matches-page="next"]')?.disabled === false);
+  await click('[data-matches-page="next"]');
+  await settle(() => !!document.querySelector('[data-match-id="22"]'));
+  await evaluate(() => document.querySelector('[data-match-id="22"]').scrollIntoView({ block: 'center' }));
+  await badge('0');
+}

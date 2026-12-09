@@ -1,0 +1,44 @@
+.matches-page { width: min(100%, 76rem); }
+.match-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .85fr);
+  gap: 8px 10px;
+}
+.match-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--type-control); }
+.match-source-column { width: 24%; }
+.match-rules-column { width: 34%; }
+.match-table th, .match-table td {
+  vertical-align: top;
+  text-align: start;
+  padding: 8px;
+  border-block-start: 1px solid var(--line);
+}
+.match-table th { background: var(--canvas); color: var(--muted); font-weight: 550; }
+.match-table td { overflow-wrap: anywhere; user-select: text; }
+.match-source > *, .match-rule-note { display: block; }
+.match-source strong { margin-block: 2px; }
+.match-source time { font-variant-numeric: tabular-nums; }
+.match-source time, .match-source span, .match-rule-meta, .match-rule-note { color: var(--muted); }
+.match-kind { font-weight: 600; color: var(--accent); }
+.match-body { margin: 2px 0; white-space: pre-wrap; }
+.match-body mark { background: var(--accent-soft); color: var(--text); font-weight: 650; }
+.match-links { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.match-action { min-height: 26px; padding: 1px 3px; color: var(--accent); text-align: start; }
+.match-reasons { list-style: none; padding: 0; margin: 0; }
+.match-reason + .match-reason { margin-block-start: 6px; }
+.match-rule-note { white-space: pre-wrap; }
+.match-mobile-heading { display: none; }
+@container telegram-panel (max-width: 38rem) {
+  .match-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .match-table, .match-table tbody { display: block; }
+  .match-table colgroup { display: none; }
+  .match-table thead { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; }
+  .match-table tr { display: grid; gap: 6px; padding: 9px 0; border-block-start: 1px solid var(--line); }
+  .match-table td { display: block; border: 0; padding: 0; }
+  .match-table .match-source { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .match-source strong { margin: 0; }
+  .match-mobile-heading { display: block; margin-block-end: 2px; font-weight: 600; }
+}
+@container telegram-panel (max-width: 20rem) {
+  .match-filters { grid-template-columns: minmax(0, 1fr); }
+}
