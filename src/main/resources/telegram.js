@@ -39,6 +39,20 @@ export const participationMessages = Object.freeze({
 });
 
 export const rpcMethodMessages = Object.freeze({
+  saveCaptureScenario: {
+    [grpc.status.ALREADY_EXISTS]: 'Сценарий с таким названием уже существует.',
+    [grpc.status.NOT_FOUND]: 'Сценарий или коллекция удалены. Откройте настройки заново.',
+  },
+  deleteCaptureScenario: {
+    [grpc.status.FAILED_PRECONDITION]: 'Сценарий используется. Сначала снимите его со всех чатов.',
+  },
+  deleteCollection: {
+    [grpc.status.FAILED_PRECONDITION]: 'Коллекция используется в сценарии сбора. Сначала измените или удалите сценарий.',
+  },
+  setChatCapture: {
+    [grpc.status.ABORTED]: 'Сменился аккаунт Telegram. Откройте список заново.',
+    [grpc.status.NOT_FOUND]: 'Чат или сценарий больше недоступен. Обновите список и повторите выбор.',
+  },
   createSession: {
     [grpc.status.ABORTED]: 'Вход для этого номера уже выполняется. Дождитесь завершения текущей попытки.',
   },

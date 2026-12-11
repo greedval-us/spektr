@@ -1,4 +1,5 @@
 export const workspacePolling = Object.freeze({
+  searchDelayMs: 250,
   intervalMs: 3_000,
   maxDelayMs: 30_000,
   cleanupIntervalMs: 1_500,
@@ -13,7 +14,7 @@ export const groupPages = Object.freeze({
 
 export const matchFeed = Object.freeze({
   pageSize: 25,
-  searchDelayMs: 250,
+  searchDelayMs: workspacePolling.searchDelayMs,
 });
 
 export const matchPreview = Object.freeze({

@@ -185,3 +185,60 @@
 .membership-fields .membership-description { grid-template-columns: minmax(0, 1fr); }
 .membership-description dd { white-space: pre-wrap; }
 .detail-failure { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.membership-tools, .capture-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 11rem) auto;
+  align-items: end;
+  gap: 8px;
+}
+.capture-fields { grid-template-columns: minmax(0, 1fr) minmax(7rem, 10rem); }
+.membership-tools > *, .capture-fields > *, .capture-form .server-field { min-inline-size: 0; }
+.membership-open .membership-name { flex: 1; }
+.membership-open[aria-pressed="true"] { background: var(--accent-soft); }
+.chat-check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.2em;
+  block-size: 1.2em;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  line-height: 1;
+}
+[aria-pressed="true"] .chat-check { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.capture-badge {
+  max-inline-size: 36%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 3px 7px;
+  border-radius: var(--radius-control);
+  font-size: var(--type-label);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.capture-badge.paused { background: var(--control-hover); color: var(--text); }
+.capture-actions, .capture-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.capture-summary {
+  justify-content: space-between;
+  background: var(--canvas);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  font-size: var(--type-label);
+}
+.capture-selection { margin-block: -4px 14px; color: var(--muted); }
+.capture-form { display: grid; gap: 12px; margin: 10px 0 0; padding: 0; border: 0; min-inline-size: 0; }
+.capture-form legend { font-weight: 600; padding: 0 0 10px; }
+.capture-form .ui-select { inline-size: 100%; }
+.capture-footer { justify-content: end; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+@media (max-width: 640px) {
+  .membership-tools { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+  .membership-tools input { grid-column: 1 / -1; }
+  .membership-tools .action-button { padding-inline: 8px; }
+  .capture-fields { grid-template-columns: minmax(0, 1fr); }
+}

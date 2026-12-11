@@ -28,6 +28,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
   }));
   const archivedChannel = { chatId: '-202', title: 'Канал в архиве', username: 'archive_news', kind: 'channel' };
   const detailRequests = [];
+  let scenario;
   const targets = Array.from({ length: 26 }, (_, index) => ({
     id: String(26 - index), reference: '@channel' + (26 - index), status: 'pending',
   }));
@@ -137,13 +138,39 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       const page = rows.slice(0, request.limit);
       done(null, { targets: page, nextBeforeId: rows.length > page.length ? page.at(-1).id : '' });
     },
+    listCaptureScenarios(_call, done) {
+      done(null, { scenarios: scenario ? [scenario] : [], collections: [{ id: '12', name: 'Книги' }] });
+    },
+    saveCaptureScenario({ request }, done) {
+      assert.equal(request.collectionId, '12');
+      assert.equal(request.minPriority, 4);
+      scenario = { ...request, id: '3', usageCount: 0 };
+      done(null, scenario);
+    },
+    setChatCapture({ request }, done) {
+      assert.equal(request.accountName, 'desktop');
+      assert.equal(request.userId, '42');
+      for (const id of request.chatIds) {
+        const chat = existingChats.find(chat => chat.chatId === id);
+        if (request.scenarioId !== undefined) {
+          chat.scenarioId = request.scenarioId;
+          chat.scenarioName = request.scenarioId ? scenario.name : '';
+        }
+        if (request.paused !== undefined) chat.paused = request.paused;
+      }
+      scenario.usageCount = existingChats.filter(chat => chat.scenarioId === scenario.id).length;
+      done(null, {});
+    },
     listSessionMemberships({ request }, done) {
       if (request.accountName === 'desktop' && request.refresh) existingChats[0].title = 'Новое имя группы';
       const all = request.accountName === 'desktop' ? existingChats : request.accountName === 'archive'
         ? [archivedChannel] : [];
-      const rows = all.filter(chat => !request.beforeId || Number(chat.chatId) < Number(request.beforeId));
+      const rows = all.filter(chat => (!request.beforeId || Number(chat.chatId) < Number(request.beforeId)) &&
+        (!request.search || chat.title.includes(request.search)) && (!request.kind || chat.kind === request.kind) &&
+        (!request.capture || (request.capture === 'paused' ? chat.paused : chat.scenarioId)));
       const memberships = rows.slice(0, request.limit);
       done(null, { memberships, nextBeforeId: rows.length > request.limit ? memberships.at(-1).chatId : '',
+        snapshotUserId: sessions.find(session => session.accountName === request.accountName)?.userId,
         syncState: request.accountName === 'desktop' ? 'ready' : 'offline',
         syncedAt: request.accountName === 'unsynced' ? '' : '2026-12-08T10:00:00Z' });
     },

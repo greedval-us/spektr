@@ -7,6 +7,7 @@ import { createSessionActions } from './sessions.js';
 import { matchPage, matchViewRequest } from './matches.js';
 import { createTargetActions } from './targets.js';
 import { createCatalogActions } from './rule-catalog.js';
+import { createCaptureActions } from './capture.js';
 import { createTelegramTransport } from './transport.js';
 import { field, readAccountName } from './validation.js';
 
@@ -27,6 +28,7 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
     ...createSessionActions(transport),
     ...createTargetActions(transport),
     ...createCatalogActions(transport),
+    ...createCaptureActions(transport),
     listMatches: input => unary('listMatches', matchPage(input)),
     getMatchUnreadCount: () => unary('getMatchUnreadCount', {}),
     markMatchesViewed: input => unary('markMatchesViewed', matchViewRequest(input)),

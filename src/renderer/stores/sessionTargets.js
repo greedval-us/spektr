@@ -45,13 +45,20 @@ export const useSessionTargetsStore = defineStore('session-targets', () => {
     return ++requestId;
   }
 
-  async function load(accountName, category, beforeId, refresh = false, limit = groupPages.regular) {
+  async function load(accountName, category, beforeId, refresh = false, limit = groupPages.regular, filters = {}) {
     const id = requestId;
     const query = { accountName, beforeId, limit };
     const result = category === 'joined'
-      ? await window.spektrTelegram.listSessionMemberships({ ...query, refresh })
+      ? await window.spektrTelegram.listSessionMemberships({ ...query, refresh, ...filters })
       : await window.spektrTelegram.listSessionTargets({ ...query, category });
     if (id !== requestId) return;
+    if (selectedChat.value) {
+      if (page.value?.snapshotUserId !== result.snapshotUserId) closeDetails();
+      else {
+        const updated = result.memberships?.find(chat => chat.chatId === selectedChat.value.chatId);
+        if (updated) selectedChat.value = updated;
+      }
+    }
     page.value = result;
     return result;
   }

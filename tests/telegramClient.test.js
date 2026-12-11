@@ -557,6 +557,35 @@ test('reads a saved Telegram membership page and requests synchronization only w
   assert.throws(() => telegram.listSessionMemberships({ ...query, refresh: 'yes' }), /обновления/);
 });
 
+test('chat capture crosses IPC and gRPC with exact identities, filter values and explicit pause state', async t => {
+  const received = [];
+  const scenario = { name: 'Темы', collectionId: '41', minPriority: 3 };
+  const { telegram, port } = await fixture(t, {
+    listCaptureScenarios(call, done) { done(null, { scenarios: [{ id: '9', ...scenario, usageCount: 2 }] }); },
+    saveCaptureScenario(call, done) { received.push(call.request); done(null, { id: '9' }); },
+    setChatCapture(call, done) { received.push(call.request); done(null, {}); },
+    deleteCaptureScenario(call, done) { received.push(call.request); done(null, {}); },
+    listSessionMemberships(call, done) { received.push(call.request); done(null, { snapshotUserId: '31' }); },
+  });
+  await telegram.configure({ port, token });
+  const api = preloadTelegram(telegram);
+  const request = { accountName: 'reader', userId: '9007199254740993', chatIds: ['-2', '-9007199254740997'],
+    paused: false, scenarioId: '9' };
+  assert.equal((await api.listCaptureScenarios()).scenarios[0].usageCount, 2);
+  await api.saveCaptureScenario(scenario);
+  await api.setChatCapture(request);
+  await api.deleteCaptureScenario({ id: '9' });
+  await api.listSessionMemberships({ accountName: 'reader', search: '@news', kind: 'channel', capture: 'paused' });
+  assert.deepEqual(received, [{ ...scenario, id: '', _minPriority: 'minPriority' },
+    { ...request, _paused: 'paused', _scenarioId: 'scenarioId' }, { id: '9' },
+    { accountName: 'reader', search: '@news', kind: 'channel', capture: 'paused', limit: 0, beforeId: '', refresh: false }]);
+  for (const bad of [{ paused: 'false' }, { userId: '0' }, { chatIds: [] }, { chatIds: ['42'] }, { scenarioId: 'x' }]) {
+    assert.throws(() => telegram.setChatCapture({ ...request, ...bad }));
+  }
+  assert.throws(() => telegram.saveCaptureScenario({ ...scenario, minPriority: -1 }));
+  assert.throws(() => telegram.listSessionMemberships({ accountName: 'reader', kind: 'user' }));
+});
+
 test('batch submission preserves line numbers and invitation case, and counts each returned target once', async t => {
   const requests = [];
   const invite = 'https://t.me/+AbCdE';

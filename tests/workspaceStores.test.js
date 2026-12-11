@@ -7,6 +7,7 @@ import { useSessionTargetsStore } from '../src/renderer/stores/sessionTargets.js
 import { useTargetImportStore } from '../src/renderer/stores/targetImport.js';
 import { useTargetQueueStore } from '../src/renderer/stores/targetQueue.js';
 import { createPagePolling } from '../src/renderer/workspace/pagePolling.js';
+import { useChatSelection } from '../src/renderer/workspace/useChatSelection.js';
 import { useWorkspaceScope } from '../src/renderer/workspace/useWorkspaceScope.js';
 
 function workspace(t, api) {
@@ -77,6 +78,38 @@ test('a closing session view cannot clear the page already opened by another ses
   old.resolve({ memberships: [] });
   await readingOld;
   assert.deepEqual(targets.page, reply);
+});
+
+test('a refreshed chat updates capture settings and a replaced account invalidates the card and selection', async t => {
+  const chat = { chatId: '-42', title: 'Общая группа' };
+  let snapshotUserId = '11';
+  let current = chat;
+  const pending = Promise.withResolvers();
+  workspace(t, {
+    listSessionMemberships: async () => ({ snapshotUserId, memberships: [current] }),
+    getSessionMembership: () => pending.promise,
+  });
+  const store = useSessionTargetsStore();
+  const refresh = () => store.load('reader', 'joined', '');
+  await refresh();
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const selection = scope.run(() => useChatSelection(() => 'reader', () => store.page, () => 'joined'));
+  selection.toggle(chat);
+  const reading = store.openDetails('reader', chat);
+  current = { ...chat, paused: true, scenarioName: 'Срочное', scenarioId: '3' };
+  await refresh();
+  assert.deepEqual(store.selectedChat, current);
+  selection.configure();
+  assert.deepEqual(selection.selection.value.chats, [current]);
+  snapshotUserId = '22';
+  await refresh();
+  pending.resolve({ membership: chat });
+  await reading;
+  assert.equal(store.selectedChat, null);
+  assert.equal(store.details, null);
+  assert.equal(selection.selection.value, null);
+  assert.equal(selection.chosen.value.size, 0);
 });
 
 test('a late group detail response cannot replace the card opened for another account', async t => {

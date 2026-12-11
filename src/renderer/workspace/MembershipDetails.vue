@@ -3,10 +3,11 @@ import { computed, onMounted, ref } from 'vue';
 import { useSessionTargetsStore } from '../stores/sessionTargets.js';
 import { formatSyncedAt, membershipDetailsText as text, membershipText, publicChatLink } from '../resources/sessions.js';
 import { queueText } from '../resources/targets.js';
+import { captureText } from '../resources/capture.js';
 import TargetDeleteDialog from './TargetDeleteDialog.vue';
 
-const props = defineProps({ accountName: { type: String, required: true } });
-const emit = defineEmits(['back', 'removed']);
+const props = defineProps({ accountName: { type: String, required: true }, canConfigure: Boolean });
+const emit = defineEmits(['back', 'removed', 'configure']);
 const store = useSessionTargetsStore();
 const title = ref(null);
 const confirming = ref(false);
@@ -47,6 +48,12 @@ function removed(result) {
     <p v-if="isOwner" class="field-hint">{{ queueText.owner }}</p>
     <p class="field-hint">{{ chat.kind === 'channel' ? membershipText.channel : membershipText.group }}</p>
     <h3 ref="title" tabindex="-1">{{ chat.title }}</h3>
+    <div v-if="canConfigure" class="capture-actions capture-summary">
+      <span>{{ store.selectedChat.paused ? captureText.paused : store.selectedChat.scenarioName || captureText.allRules }}</span>
+      <button type="button" class="ui-button action-button" data-open-capture @click="emit('configure')">
+        {{ captureText.configure }}
+      </button>
+    </div>
     <p v-if="store.detailsLoading" class="field-hint" role="status">{{ text.loading }}</p>
     <div v-if="store.detailsError" class="detail-failure">
       <p class="field-hint server-error" role="alert">{{ store.detailsError }}</p>

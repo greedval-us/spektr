@@ -2,6 +2,7 @@ import grpc from '@grpc/grpc-js';
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { rpcError, TelegramError } from './errors.js';
+import { membershipFilters } from './capture.js';
 import { readAccountName, readChatId, readTargetId, targetPage } from './validation.js';
 
 function readReference(reference) {
@@ -81,7 +82,7 @@ export function createTargetActions({ unary, activeChannel, isCurrent }) {
       const accountName = readAccountName(input);
       const refresh = input?.refresh ?? false;
       if (typeof refresh !== 'boolean') throw new TelegramError(telegramMessages.invalidRefresh);
-      return unary('listSessionMemberships', { accountName, ...targetPage(input), refresh });
+      return unary('listSessionMemberships', { accountName, ...targetPage(input), refresh, ...membershipFilters(input) });
     },
     getSessionMembership: input => unary('getSessionMembership', {
       accountName: readAccountName(input), chatId: readChatId(input),

@@ -1,5 +1,38 @@
 import assert from 'node:assert/strict';
 
+async function checkCaptureControls({ click, settle, evaluate, waitForId, readIds }) {
+  const input = (selector, value) => evaluate(([selector, value]) => {
+    const field = document.querySelector(selector);
+    field.value = value;
+    field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+  }, [selector, value]);
+  await input('[data-chat-search]', 'подключения 25');
+  await waitForId('-1026');
+  assert.deepEqual(await readIds(), ['-1026']);
+  await input('[data-chat-search]', '');
+  await waitForId('-1001');
+  await click('[data-select-chats]');
+  await click('[data-membership-open="-1001"]');
+  await click('[data-session-page="next"]');
+  await waitForId('-1007');
+  await click('[data-membership-open="-1007"]');
+  await click('[data-configure-selected]');
+  await settle(() => !!document.querySelector('[data-scenario-new]'));
+  await click('[data-scenario-new]');
+  await input('[data-scenario-name]', 'Подборка');
+  await input('[data-scenario-collection]', '12');
+  await input('[data-scenario-priority]', '4');
+  await click('[data-scenario-save]');
+  await settle(() => document.querySelector('[data-capture-scenario]')?.value === '3');
+  await click('[data-capture-apply]');
+  await settle(() => document.querySelector('[data-membership-open="-1007"]')?.innerText.includes('Подборка'));
+  await input('[data-chat-filter]', 'scenario');
+  await waitForId('-1001');
+  assert.deepEqual(await readIds(), ['-1001', '-1007']);
+  await input('[data-chat-filter]', '');
+  await waitForId('-1002');
+}
+
 export async function checkSessionTargets({ click, settle, evaluate, resizeTo, pressEscape }, targets, detailRequests) {
   const row = id => targets.find(target => target.id === id);
   Object.assign(row('2'), { accountName: 'archive', status: 'joined' });
@@ -43,6 +76,7 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   assert.deepEqual(await readIds(), ['-1007', '-1008', '-1009', '-1010', '-1011', '-1012']);
   await click('[data-session-page="previous"]');
   await waitForId('-1001');
+  await checkCaptureControls({ click, settle, evaluate, waitForId, readIds });
   await click('[data-membership-open="-1001"]');
   await settle(() => document.querySelector('[data-membership-detail="-1001"]')?.innerText.includes('Читаем и обсуждаем книги'));
   const details = await evaluate(() => document.querySelector('[data-membership-detail="-1001"]').innerText);
@@ -50,6 +84,22 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   assert.match(details, /132/);
   assert.match(details, /администратор/i);
   assert.deepEqual(detailRequests, [{ accountName: 'desktop', chatId: '-1001' }]);
+  await click('[data-open-capture]');
+  await settle(() => document.querySelector('[data-capture-scenario]')?.value === '3');
+  await resizeTo(360, 600);
+  assert.equal(await evaluate(() => {
+    const panel = document.querySelector('[data-chat-capture]');
+    return panel.scrollWidth <= panel.clientWidth;
+  }), true);
+  await evaluate(() => {
+    const select = document.querySelector('[data-capture-mode]');
+    select.value = 'paused';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await click('[data-capture-apply]');
+  await settle(() => document.querySelector('[data-membership-open="-1001"] .paused')?.innerText.includes('На паузе'));
+  await click('[data-membership-open="-1001"]');
+  await settle(() => !!document.querySelector('[data-membership-detail="-1001"]'));
   await resizeTo(360, 600);
   assert.equal(await evaluate(() => {
     const dialog = document.querySelector('dialog[open]');
