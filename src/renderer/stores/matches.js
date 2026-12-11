@@ -1,8 +1,14 @@
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 import { matchFeed } from '../config/workspace.js';
+import { pageCursors } from './cursorPagination.js';
+import { useMatchViews } from './matchViews.js';
 
 const initialFilters = Object.freeze({ search: '', kind: '', collection: '', minPriority: '' });
+
+function applyViews(rows, acknowledged) {
+  return rows.map(item => acknowledged.has(item.id) ? { ...item, viewed: true } : item);
+}
 
 export const useMatchesStore = defineStore('matches', () => {
   const filters = shallowRef(initialFilters);
@@ -12,17 +18,16 @@ export const useMatchesStore = defineStore('matches', () => {
   const nextBeforeId = ref('');
   const loaded = ref(false);
   const loading = ref(false);
-  const unreadCount = ref(null);
   const pageNumber = computed(() => cursors.value.length);
   let requestId = 0;
-  let countRevision = 0;
-  let pendingMark;
-  const queuedViews = new Set();
   let viewedDuringRead;
+  const views = useMatchViews(acknowledged => {
+    for (const id of acknowledged) viewedDuringRead?.add(id);
+    items.value = applyViews(items.value, acknowledged);
+  });
 
   function clearPage() {
     ++requestId;
-    queuedViews.clear();
     viewedDuringRead = undefined;
     items.value = [];
     cursors.value = [''];
@@ -31,51 +36,22 @@ export const useMatchesStore = defineStore('matches', () => {
   }
 
   function setFilters(changes) {
+    views.clearQueued();
     filters.value = { ...filters.value, ...changes };
     clearPage();
   }
 
   function reset() {
-    ++countRevision;
-    pendingMark = undefined;
-    unreadCount.value = null;
+    views.reset();
     filters.value = initialFilters;
     collections.value = [];
     clearPage();
   }
 
-  async function readUnreadCount() {
-    if (pendingMark) return;
-    const revision = ++countRevision;
-    const result = await window.spektrTelegram.getMatchUnreadCount();
-    if (revision === countRevision) unreadCount.value = result.count;
-  }
-
-  async function markVisible(ids) {
+  function markVisible(ids) {
     const visible = new Set(ids);
-    for (const item of items.value) {
-      if (item.viewed === false && visible.has(item.id) && !pendingMark?.has(item.id)) queuedViews.add(item.id);
-    }
-    if (pendingMark) return;
-    while (queuedViews.size) {
-      ++countRevision;
-      const marked = new Set([...queuedViews].slice(0, matchFeed.pageSize));
-      for (const id of marked) queuedViews.delete(id);
-      pendingMark = marked;
-      try {
-        const result = await window.spektrTelegram.markMatchesViewed({ ids: [...marked] });
-        if (pendingMark !== marked) return;
-        unreadCount.value = result.count;
-        for (const id of marked) viewedDuringRead?.add(id);
-        items.value = items.value.map(item => marked.has(item.id) ? { ...item, viewed: true } : item);
-      } catch {
-        // The next feed poll retries visible rows after a transient error.
-        if (pendingMark === marked) queuedViews.clear();
-        return;
-      } finally {
-        if (pendingMark === marked) pendingMark = undefined;
-      }
-    }
+    const unread = items.value.filter(item => item.viewed === false && visible.has(item.id));
+    return views.mark(unread.map(item => item.id));
   }
 
   async function readPage(direction = 'current') {
@@ -83,16 +59,14 @@ export const useMatchesStore = defineStore('matches', () => {
     // A list response can arrive after a newer successful view acknowledgement.
     const acknowledged = new Set();
     viewedDuringRead = acknowledged;
-    let path = cursors.value;
-    if (direction === 'next' && nextBeforeId.value) path = [...path, nextBeforeId.value];
-    if (direction === 'previous' && path.length > 1) path = path.slice(0, -1);
+    const path = pageCursors(cursors.value, direction, nextBeforeId.value);
     loading.value = true;
     try {
       const result = await window.spektrTelegram.listMatches({
         ...filters.value, beforeId: path.at(-1), limit: matchFeed.pageSize,
       });
       if (id !== requestId) return;
-      items.value = result.items.map(item => acknowledged.has(item.id) ? { ...item, viewed: true } : item);
+      items.value = applyViews(result.items, acknowledged);
       collections.value = result.collections;
       nextBeforeId.value = result.nextBeforeId;
       cursors.value = path;
@@ -107,6 +81,6 @@ export const useMatchesStore = defineStore('matches', () => {
     }
   }
 
-  return { filters, items, collections, nextBeforeId, pageNumber, loaded, loading, unreadCount,
-    readPage, readUnreadCount, markVisible, setFilters, reset };
+  return { filters, items, collections, nextBeforeId, pageNumber, loaded, loading,
+    unreadCount: views.unreadCount, readUnreadCount: views.readUnreadCount, readPage, markVisible, setFilters, reset };
 });

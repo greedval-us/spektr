@@ -1,10 +1,13 @@
-import { ruleLimits } from '../../shared/config/ruleCatalog.js';
+import { isRulePriority } from '../../shared/config/ruleCatalog.js';
+import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { readTargetId } from './validation.js';
 
 export function matchViewRequest(input) {
-  if (!Array.isArray(input?.ids) || input.ids.length > ruleLimits.maxPageSize) throw new TelegramError(telegramMessages.invalidField);
+  if (!Array.isArray(input?.ids) || input.ids.length > TELEGRAM_LIMIT.maxMatchViewIds) {
+    throw new TelegramError(telegramMessages.invalidField);
+  }
   return { ids: Array.from(new Set(input.ids.map(id => readTargetId({ id })))) };
 }
 
@@ -16,9 +19,9 @@ export function matchPage(input = {}) {
   }
   if (!['', 'message', 'comment'].includes(kind)) throw new TelegramError(telegramMessages.invalidField);
   if (minPriority !== '' && (typeof minPriority !== 'string' || !/^(0|[1-9]\d{0,9})$/.test(minPriority)
-      || Number(minPriority) > ruleLimits.maxPriority)) throw new TelegramError(telegramMessages.invalidField);
+      || !isRulePriority(Number(minPriority)))) throw new TelegramError(telegramMessages.invalidField);
   if (beforeId !== '') readTargetId({ id: beforeId });
-  if (!Number.isInteger(limit) || limit < 0 || limit > ruleLimits.maxPageSize) throw new TelegramError(telegramMessages.invalidPageSize);
+  if (!Number.isInteger(limit) || limit < 0 || limit > TELEGRAM_LIMIT.maxPageSize) throw new TelegramError(telegramMessages.invalidPageSize);
   return { search, kind, collection, minPriority, beforeId, limit };
 }
 

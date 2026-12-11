@@ -15,3 +15,12 @@ export const matchFeed = Object.freeze({
   pageSize: 25,
   searchDelayMs: 250,
 });
+
+export const matchPreview = Object.freeze({
+  maxCharacters: 200,
+  maxLines: 4,
+  contextCharacters: 48,
+});
+
+export const sessionJournalPageSize = 25;
+export const rulePreviewPageSize = 25;

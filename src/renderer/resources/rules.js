@@ -1,3 +1,5 @@
+import { MAX_TARGET_ID } from '../../shared/config/telegram.js';
+
 export const ruleTabs = [
   { id: 'entries', label: 'Записи' },
   { id: 'collections', label: 'Коллекции' },
@@ -12,6 +14,7 @@ export const rulesText = {
   kind: 'Тип записи',
   phrase: 'Слово или фраза',
   sender: 'ID отправителя',
+  badSenderId: `ID должен быть положительным целым числом до ${MAX_TARGET_ID}.`,
   priority: 'Приоритет',
   comment: 'Комментарий',
   collection: 'Коллекция',

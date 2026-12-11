@@ -1,0 +1,58 @@
+.journal-dialog { inline-size: min(50rem, calc(100% - 24px)); }
+.journal-header { flex-wrap: wrap; align-items: center; }
+.journal-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.journal-dialog .journal-status { margin: 0; padding: 10px var(--dialog-inset); }
+.journal-body {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--dialog-inset) var(--dialog-inset);
+}
+.journal-list { margin: 0; padding: 0; list-style: none; }
+.journal-columns, .journal-row {
+  display: grid;
+  grid-template-columns: minmax(6.8em, .85fr) minmax(0, 2fr) minmax(0, 1.25fr);
+  column-gap: clamp(10px, 2vw, 22px);
+}
+.journal-columns {
+  padding-block: 12px 8px;
+  border-block-end: 1px solid var(--line);
+  color: var(--muted);
+}
+.journal-row {
+  align-items: start;
+  padding-block: 14px;
+  outline-offset: -2px;
+  user-select: text;
+}
+.journal-row + .journal-row { border-block-start: 1px solid var(--line); }
+.journal-timestamp, .journal-cause, .journal-retry { display: grid; min-inline-size: 0; gap: 3px; }
+.journal-dialog time { font-variant-numeric: tabular-nums; }
+.journal-timestamp > span, .journal-retry-label { font-weight: 600; }
+.journal-cause strong { font-size: var(--type-label); font-weight: 620; }
+.journal-cause p { margin: 0; }
+.journal-columns, .journal-timestamp small, .journal-retry time, .journal-cause code { font-size: .92em; }
+.journal-timestamp small, .journal-retry time, .journal-cause code, .journal-retry-heading { color: var(--muted); }
+.journal-cause code { font-family: ui-monospace, Consolas, monospace; }
+.journal-retry-heading { display: none; }
+.journal-retry[data-session-error-retry='wait'] .journal-retry-label { color: var(--palette-amber); }
+.journal-retry[data-session-error-retry='elapsed'] .journal-retry-label { color: var(--palette-teal); }
+.journal-more, .journal-feedback { margin-block: var(--dialog-inset) 0; }
+
+@media (max-width: 36rem) {
+  .journal-columns { display: none; }
+  .journal-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .journal-timestamp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .journal-retry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
+    border-inline-start: 2px solid var(--line);
+    padding-inline-start: 8px;
+  }
+  .journal-retry-heading { display: inline; }
+}
+@media (max-height: 24rem) {
+  .journal-header { padding-block: 8px; }
+}

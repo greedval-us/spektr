@@ -1,9 +1,9 @@
-import grpc from '@grpc/grpc-js';
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { REQUEST_TIMEOUT } from '../config/transport.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { createLogin } from './login.js';
+import { createSessionActions } from './sessions.js';
 import { matchPage, matchViewRequest } from './matches.js';
 import { createTargetActions } from './targets.js';
 import { createCatalogActions } from './rule-catalog.js';
@@ -24,34 +24,13 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
 
   return {
     state, configure, restore, reset, refreshEndpoint, cancelLogin,
+    ...createSessionActions(transport),
     ...createTargetActions(transport),
-    ...createCatalogActions(unary),
+    ...createCatalogActions(transport),
     listMatches: input => unary('listMatches', matchPage(input)),
     getMatchUnreadCount: () => unary('getMatchUnreadCount', {}),
     markMatchesViewed: input => unary('markMatchesViewed', matchViewRequest(input)),
-    listSessions: () => unary('listSessions', {}),
     probe: () => unary('listSessions', {}, activeChannel(), REQUEST_TIMEOUT.probeMs),
-    previewSessionCleanup: input => unary('previewSessionCleanup',
-      { accountName: readAccountName(input) }, activeChannel(), REQUEST_TIMEOUT.cleanupPreviewMs),
-    cleanSession: input => unary('cleanSession', {
-      accountName: readAccountName(input), previewId: field(input?.previewId, TELEGRAM_LIMIT.cleanupIdBytes),
-    }),
-    getSessionCleanup: input => unary('getSessionCleanup', {
-      accountName: readAccountName(input), jobId: input?.jobId ? field(input.jobId, TELEGRAM_LIMIT.cleanupIdBytes) : '',
-    }),
-    connectSession: input => unary('connectSession', { accountName: readAccountName(input) }),
-    async deleteSession(input) {
-      try {
-        return await unary('deleteSession', { accountName: readAccountName(input) });
-      } catch (error) {
-        if (error.code === grpc.status.FAILED_PRECONDITION) throw new TelegramError(telegramMessages.cannotDeleteSession);
-        throw error;
-      }
-    },
-    setParticipation(input) {
-      if (typeof input?.enabled !== 'boolean') throw new TelegramError(telegramMessages.missingParticipation);
-      return unary('setParticipation', { accountName: readAccountName(input), enabled: input.enabled });
-    },
     startLogin(input) {
       const current = activeChannel();
       const start = {
@@ -59,7 +38,7 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
       };
       if (login) throw new TelegramError(telegramMessages.loginActive);
       loginError = undefined;
-      const stream = current.client.createSession(current.metadata, { deadline: Date.now() + REQUEST_TIMEOUT.loginStreamMs });
+      const stream = current.openLoginStream();
       login = createLogin(stream, loginIdleMs, error => {
         loginError = error;
         login = undefined;

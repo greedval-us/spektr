@@ -5,6 +5,40 @@
   gap: 4px 12px;
 }
 .rules-filter { flex: 0 1 18rem; }
+.rule-template-tools .ui-select { width: auto; }
+.rule-template-tools a { text-decoration: none; }
+.rule-template-tools a:hover { background: var(--control-hover); }
+.rule-import-dialog { inline-size: min(54rem, calc(100% - 24px)); }
+.rule-preview { display: grid; min-inline-size: 0; gap: 6px; }
+.rule-preview h3 { margin: 0; font-size: var(--type-label); }
+.rule-preview-scroll {
+  min-inline-size: 0;
+  max-block-size: 35dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+.rule-preview-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rule-preview-table {
+  inline-size: 100%;
+  min-inline-size: 42em;
+  table-layout: fixed;
+  border-spacing: 0;
+  user-select: text;
+}
+.rule-preview-table .preview-row-number { width: 5em; }
+.rule-preview-table .preview-id { width: 13em; }
+.rule-preview-table .preview-priority { width: 6.5em; }
+.rule-preview-table :is(th, td) { padding: 5px 8px; text-align: start; vertical-align: top; }
+.rule-preview-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--canvas);
+  border-block-end: 1px solid var(--line);
+}
+.rule-preview-table tbody th { font-weight: normal; color: var(--muted); }
+.rule-preview-table tbody tr + tr > * { border-block-start: 1px solid var(--line); }
+.rule-preview-table td { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rules-filter-row > .field-hint { margin-block-end: 5px; }
 .rules-fields {
   display: grid;

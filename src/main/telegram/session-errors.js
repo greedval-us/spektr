@@ -1,0 +1,37 @@
+import { ACCOUNT_NAME_PATTERN, isPositiveId, TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
+import { telegramMessages } from '../resources/telegram.js';
+import { TelegramError } from './errors.js';
+import { readAccountName } from './validation.js';
+
+const accountPattern = new RegExp('^' + ACCOUNT_NAME_PATTERN + '$');
+const utcTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+function isTimestamp(value) {
+  return typeof value === 'string' && utcTimestamp.test(value) && Number.isFinite(Date.parse(value));
+}
+
+export function sessionErrorQuery(input) {
+  const accountName = readAccountName(input);
+  const { beforeId = '', limit = 0 } = input;
+  if (!accountPattern.test(accountName) || (beforeId !== '' && !isPositiveId(beforeId))) {
+    throw new TelegramError(telegramMessages.invalidField);
+  }
+  if (!Number.isInteger(limit) || limit < 0 || limit > TELEGRAM_LIMIT.maxPageSize) {
+    throw new TelegramError(telegramMessages.invalidPageSize);
+  }
+  return { accountName, beforeId, limit };
+}
+
+function sessionErrorRow({ id, occurredAt, operation, method, reason, rpcCode, retryAt }) {
+  if (!isPositiveId(id) || !isTimestamp(occurredAt) || (retryAt && !isTimestamp(retryAt))) {
+    throw new TelegramError(telegramMessages.invalidErrorPage);
+  }
+  const row = { id, occurredAt, operation, method, reason, retryAt };
+  if (rpcCode !== undefined) row.rpcCode = rpcCode;
+  return row;
+}
+
+export function sessionErrorPage({ entries, nextBeforeId }) {
+  if (nextBeforeId && !isPositiveId(nextBeforeId)) throw new TelegramError(telegramMessages.invalidErrorPage);
+  return { entries: entries.map(sessionErrorRow), nextBeforeId };
+}

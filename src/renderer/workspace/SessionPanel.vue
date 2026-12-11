@@ -7,8 +7,10 @@ import { useSessionsStore } from '../stores/sessions.js';
 import SessionLogin from './SessionLogin.vue';
 import SessionCleanup from './SessionCleanup.vue';
 import SessionDeleteDialog from './SessionDeleteDialog.vue';
+import SessionErrorJournal from './SessionErrorJournal.vue';
 import SessionTargets from './SessionTargets.vue';
 import SessionRow from './SessionRow.vue';
+import { useSessionDialogs } from './useSessionDialogs.js';
 import { createPagePolling } from './pagePolling.js';
 
 const props = defineProps({
@@ -18,13 +20,9 @@ const props = defineProps({
 const emit = defineEmits(['request-login', 'login-opened']);
 const store = useSessionsStore();
 const { sessions, ready, busy, error, notice } = storeToRefs(store);
-const selectedSession = ref('');
-const cleanupAccount = ref('');
-const deleteAccount = ref('');
 const creating = ref(false);
 const newButton = ref(null);
-let groupsButton;
-let deleteButton;
+const { dialog, openDialog, closeDialog } = useSessionDialogs(sessions, newButton);
 
 function openForm() {
   if (!props.authorized) {
@@ -34,11 +32,6 @@ function openForm() {
   creating.value = true;
   notice.value = '';
   error.value = '';
-}
-
-function cleanupChanged(accountName) {
-  if (selectedSession.value === accountName) selectedSession.value = '';
-  store.refresh();
 }
 
 async function closeForm(accountName) {
@@ -53,39 +46,14 @@ function refreshCounts() {
   return store.refresh(undefined, true);
 }
 
-function openGroups(accountName, button) {
-  groupsButton = button;
-  selectedSession.value = accountName;
-}
-
-function openDeletion(accountName, button) {
-  deleteButton = button;
-  deleteAccount.value = accountName;
-}
-
-async function closeDeletion() {
-  deleteAccount.value = '';
-  await nextTick();
-  (deleteButton?.isConnected ? deleteButton : newButton.value)?.focus();
-}
-
-async function closeGroups() {
-  selectedSession.value = '';
+function closeGroups() {
+  closeDialog();
   refreshCounts();
-  await nextTick();
-  if (groupsButton?.isConnected) groupsButton.focus();
 }
-
-watch(sessions, rows => {
-  if (!rows.some(session => session.accountName === selectedSession.value)) selectedSession.value = '';
-  if (!rows.some(session => session.accountName === cleanupAccount.value && session.connected)) cleanupAccount.value = '';
-});
 
 watch([() => props.authorized, () => props.pendingLogin], ([authorized, pending]) => {
   if (!authorized) {
-    selectedSession.value = '';
-    cleanupAccount.value = '';
-    deleteAccount.value = '';
+    closeDialog();
     creating.value = false;
   } else if (pending) {
     openForm();
@@ -113,20 +81,21 @@ watch([() => props.authorized, creating], ([authorized, inLogin], _, onCleanup) 
       <slot v-if="!authorized" name="connection" />
       <ul v-else-if="sessions.length" class="session-list" :aria-label="sessionText.list">
         <SessionRow v-for="session in sessions" :key="session.accountName" :session="session" :busy="busy"
-          @open="openGroups(session.accountName, $event)" @cleanup="cleanupAccount = session.accountName"
-          @delete="openDeletion(session.accountName, $event)"
+          @open="openDialog('groups', session, $event)" @cleanup="openDialog('cleanup', session, $event)"
+          @delete="openDialog('delete', session, $event)" @journal="openDialog('journal', session, $event)"
           @connect="store.refresh(session.accountName)" @participation="store.setParticipation(session.accountName, $event)" />
       </ul>
       <p v-else-if="ready" class="field-hint" role="status">{{ sessionText.empty }}</p>
       <p v-else-if="busy" class="field-hint" role="status">{{ sessionText.loading }}</p>
       <p v-if="notice" data-session-notice class="field-hint" role="status">{{ notice }}</p>
-      <p v-if="error && !deleteAccount" class="field-hint server-error" role="alert">{{ error }}</p>
+      <p v-if="error && dialog?.kind !== 'delete'" class="field-hint server-error" role="alert">{{ error }}</p>
     </template>
-    <SessionTargets v-if="selectedSession" :key="selectedSession" :account-name="selectedSession"
+    <SessionTargets v-if="dialog?.kind === 'groups'" :key="dialog.accountName" :account-name="dialog.accountName"
       @synced="refreshCounts" @close="closeGroups" />
-    <SessionCleanup v-if="cleanupAccount" :key="cleanupAccount" :account-name="cleanupAccount"
-      @changed="cleanupChanged(cleanupAccount)" @close="cleanupAccount = ''" />
-    <SessionDeleteDialog v-if="deleteAccount" :account-name="deleteAccount" @close="closeDeletion" />
+    <SessionCleanup v-if="dialog?.kind === 'cleanup'" :key="dialog.accountName" :account-name="dialog.accountName"
+      @changed="store.refresh()" @close="closeDialog" />
+    <SessionDeleteDialog v-if="dialog?.kind === 'delete'" :account-name="dialog.accountName" @close="closeDialog" />
+    <SessionErrorJournal v-if="dialog?.kind === 'journal'" :key="dialog.accountName" :account-name="dialog.accountName"
+      @close="closeDialog" />
   </section>
 </template>
-

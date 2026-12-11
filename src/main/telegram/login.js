@@ -59,9 +59,9 @@ export function createLogin(stream, idleMs, onFinish) {
       cancel(new TelegramError(telegramMessages.unknownLoginStep));
     }
   });
-  stream.on('error', error => finish(rpcError(error.code)));
+  stream.on('error', error => finish(rpcError(error.code, 'createSession', error.metadata)));
   stream.on('status', status => {
-    if (status.code !== grpc.status.OK) finish(rpcError(status.code));
+    if (status.code !== grpc.status.OK) finish(rpcError(status.code, 'createSession', status.metadata));
     else finish(connected ? undefined : new TelegramError(telegramMessages.incompleteLogin));
   });
 

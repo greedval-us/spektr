@@ -3,10 +3,10 @@ import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 
 export function registerTelegramIpc({ ipcMain, rendererUrl, getContents, telegram }) {
-  const actions = ['state', 'restore', 'listSessions', 'connectSession', 'deleteSession', 'startLogin', 'answerLogin',
+  const actions = ['state', 'restore', 'listSessions', 'listSessionErrors', 'connectSession', 'deleteSession', 'startLogin', 'answerLogin',
     'cancelLogin', 'setParticipation', 'listTargets', 'listSessionTargets', 'listSessionMemberships', 'getSessionMembership',
     'addTarget', 'addTargets', 'deleteTarget', 'retryTarget',
-    'listRules', 'saveRule', 'deleteRule', 'saveCollection', 'deleteCollection', 'listMatches', 'openTelegramLink',
+    'listRules', 'saveRule', 'importRules', 'deleteRule', 'saveCollection', 'deleteCollection', 'listMatches', 'openTelegramLink',
     'getMatchUnreadCount', 'markMatchesViewed',
     'previewSessionCleanup', 'cleanSession', 'getSessionCleanup'];
   for (const action of actions) {

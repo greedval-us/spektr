@@ -142,3 +142,54 @@ test('a previous endpoint cannot mark rows or overwrite counts on the current en
   await store.markVisible(['7']);
   assert.equal(store.unreadCount, '3');
 });
+
+test('marks visible rows accumulated across feed pages in batches of at most 100 IDs', async t => {
+  const ids = Array.from({ length: 102 }, (_, i) => String(102 - i));
+  const store = setup(t, async ({ beforeId, limit }) => {
+    const start = beforeId ? ids.indexOf(beforeId) + 1 : 0;
+    const pageIds = ids.slice(start, start + limit);
+    return { items: pageIds.map(id => ({ id, viewed: false })), collections: [],
+      nextBeforeId: start + limit < ids.length ? pageIds.at(-1) : '' };
+  });
+  const firstWrite = Promise.withResolvers();
+  const batches = [];
+  window.spektrTelegram.markMatchesViewed = ({ ids }) => {
+    batches.push(ids);
+    return batches.length === 1 ? firstWrite.promise : Promise.resolve({ count: '0' });
+  };
+  await store.readPage();
+  const marking = store.markVisible([ids[0]]);
+  await store.markVisible(store.items.map(item => item.id));
+  while (store.nextBeforeId) {
+    await store.readPage('next');
+    await store.markVisible(store.items.map(item => item.id));
+  }
+  firstWrite.resolve({ count: '101' });
+  await marking;
+  assert.deepEqual(batches, [[ids[0]], ids.slice(1, 101), [ids[101]]]);
+  assert.ok(store.items.every(item => item.viewed));
+});
+
+test('changing filters discards queued rows and merges the active acknowledgement into the new page', async t => {
+  const rows = ['1', '2'].map(id => ({ id, viewed: false }));
+  const filteredPage = Promise.withResolvers();
+  const store = setup(t, ({ kind }) => kind ? filteredPage.promise : { ...page('1'), items: rows });
+  const firstWrite = Promise.withResolvers();
+  const batches = [];
+  window.spektrTelegram.markMatchesViewed = ({ ids }) => {
+    batches.push(ids);
+    return firstWrite.promise;
+  };
+  await store.readPage();
+  const marking = store.markVisible(['1']);
+  await store.markVisible(['2']);
+  store.setFilters({ kind: 'comment' });
+  const reading = store.readPage();
+  firstWrite.resolve({ count: '1' });
+  await marking;
+  filteredPage.resolve({ ...page('1'), items: rows });
+  await reading;
+  assert.equal(store.unreadCount, '1');
+  assert.deepEqual(batches, [['1']]);
+  assert.deepEqual(store.items.map(item => item.viewed), [true, false]);
+});

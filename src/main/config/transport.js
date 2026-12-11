@@ -1,3 +1,5 @@
+export const MAX_GRPC_REQUEST_BYTES = 8 * 1024;
+
 export const REQUEST_TIMEOUT = Object.freeze({
   healthMs: 5000,
   enrollmentMs: 5000,
@@ -23,6 +25,8 @@ export const LOCAL_DOCKER = Object.freeze({
   host: 'npipe:////./pipe/docker_engine',
   project: 'spektr-server',
   service: 'server',
+  replica: 1,
+  approvalScript: 'src/cli/approve-client.js',
   maxOutputBytes: 65536,
 });
 export const APPROVAL_CODE_PATTERN = /^[A-F0-9]{8}$/;

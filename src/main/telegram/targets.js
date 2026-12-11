@@ -2,20 +2,32 @@ import grpc from '@grpc/grpc-js';
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { rpcError, TelegramError } from './errors.js';
-import { field, readAccountName, readChatId, readTargetId, targetPage } from './validation.js';
+import { readAccountName, readChatId, readTargetId, targetPage } from './validation.js';
+
+function readReference(reference) {
+  if (typeof reference !== 'string' || !reference.length || reference.length > TELEGRAM_LIMIT.targetReferenceCodeUnits) {
+    throw rpcError(grpc.status.INVALID_ARGUMENT);
+  }
+  return reference;
+}
+
+export function parseTargetLines(text) {
+  let duplicates = 0;
+  const lines = new Map();
+  for (const [index, raw] of text.split(/\r\n|[\r\n]/).entries()) {
+    const reference = raw.trim();
+    if (!reference) continue;
+    if (lines.has(reference)) duplicates++;
+    else lines.set(reference, index + 1);
+  }
+  return { lines, duplicates };
+}
 
 export function createTargetActions({ unary, activeChannel, isCurrent }) {
   async function addTargets(text) {
     if (typeof text !== 'string') throw new TelegramError(telegramMessages.missingTargets);
-    const result = { accepted: 0, duplicates: 0, failures: [], remaining: [], interrupted: '' };
-    const lines = new Map();
-    for (const [index, raw] of text.split(/\r\n|[\r\n]/).entries()) {
-      const reference = raw.trim();
-      if (!reference) continue;
-      if (lines.has(reference)) result.duplicates++;
-      else lines.set(reference, index + 1);
-    }
-
+    const { lines, duplicates } = parseTargetLines(text);
+    const result = { accepted: 0, duplicates, failures: [], remaining: [], interrupted: '' };
     const acceptedIds = new Set();
     let current;
     for (const [reference, line] of lines) {
@@ -25,8 +37,7 @@ export function createTargetActions({ unary, activeChannel, isCurrent }) {
       }
       try {
         current ??= activeChannel();
-        if (Buffer.byteLength(reference) > TELEGRAM_LIMIT.targetReferenceBytes) throw rpcError(grpc.status.INVALID_ARGUMENT);
-        const target = await unary('addTarget', { reference, refreshMemberships: acceptedIds.size === 0 }, current);
+        const target = await unary('addTarget', { reference: readReference(reference), refreshMemberships: acceptedIds.size === 0 }, current);
         if (acceptedIds.has(target.id)) result.duplicates++;
         else acceptedIds.add(target.id);
       } catch (error) {
@@ -76,7 +87,7 @@ export function createTargetActions({ unary, activeChannel, isCurrent }) {
       accountName: readAccountName(input), chatId: readChatId(input),
     }),
     addTarget: input => unary('addTarget', {
-      reference: field(input?.reference, TELEGRAM_LIMIT.targetReferenceBytes), refreshMemberships: true,
+      reference: readReference(input?.reference), refreshMemberships: true,
     }),
   };
 }

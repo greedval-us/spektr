@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { app, session } from 'electron';
+import { ruleWorkbook } from '../ruleWorkbook.js';
 
-export async function checkRules({ click: clickControl, evaluate, settle, waitForPage }) {
+export async function checkRules({ click: clickControl, evaluate, settle, waitForPage, resizeTo }) {
   async function click(selector) {
     await settle(selector => {
       const control = document.querySelector(selector);
@@ -60,7 +64,11 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   await shows(phrase, 'начало встречи');
   await click('#rules-new');
   await fill('#rule-kind', 'sender');
+  await fill('#rule-value', '9223372036854775808');
+  await shows('dialog [role="alert"]', '9223372036854775807');
+  assert.equal(await evaluate(() => document.querySelector('#rule-submit').disabled), true);
   await fill('#rule-value', '1234567890');
+  await settle(() => !document.querySelector('dialog [role="alert"]') && !document.querySelector('#rule-submit').disabled);
   await fill('#rule-priority', '2');
   await fill('#rule-comment', 'Модератор');
   await click('#rule-submit');
@@ -107,4 +115,81 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   await waitForPage('Слова и ID');
   await shows('#rules-new');
   assert.equal(await evaluate(() => document.querySelectorAll('[data-rule-id]').length), 0);
+
+  async function chooseFile(name, bytes) {
+    await evaluate(([name, base64]) => {
+      const transfer = new DataTransfer();
+      const content = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+      transfer.items.add(new File([content], name));
+      const input = document.querySelector('#rule-file');
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, [name, Buffer.from(bytes).toString('base64')]);
+  }
+  const previewRows = () => evaluate(() =>
+    [...document.querySelectorAll('#rule-import-preview tbody tr')].map(row =>
+      [...row.cells].map(cell => cell.textContent.trim())));
+  await click('#rules-import');
+  for (const format of ['xlsx', 'csv']) {
+    await fill('#rule-template-format', format);
+    const name = 'Шаблон слов и ID.' + format;
+    const saved = join(app.getPath('userData'), name);
+    const download = new Promise((resolve, reject) => {
+      session.defaultSession.once('will-download', (_event, item) => {
+        item.setSavePath(saved);
+        item.once('done', (_event, state) => {
+          if (state === 'completed') resolve(item.getFilename());
+          else reject(new Error('Загрузка шаблона завершилась со статусом ' + state));
+        });
+      });
+    });
+    await click('#rule-template-download');
+    assert.equal(await download, name);
+    await chooseFile(name, await readFile(saved));
+    await shows('dialog [role="status"]', 'слов и фраз: 2, ID: 2');
+    assert.deepEqual(await previewRows(), [
+      ['2', 'расписание', '—', '2', 'Новости расписания'],
+      ['3', '—', '123456789', '1', 'Ведущий встречи'],
+      ['4', 'начало встречи', '987654321', '0', 'Напоминание'],
+    ]);
+    assert.equal(await evaluate(() => document.querySelectorAll('[data-rule-id]').length), 0);
+  }
+  await chooseFile('ошибка.csv', 'ID\n42\n-5');
+  await shows('dialog [role="alert"]', 'Строка 3');
+  assert.deepEqual(await previewRows(), []);
+  assert.equal(await evaluate(() => document.querySelector('#rule-import-submit').disabled), true);
+  await chooseFile('список.xlsx', ruleWorkbook());
+  await shows('dialog [role="status"]', 'слов и фраз: 1, ID: 2');
+  assert.deepEqual(await previewRows(), [
+    ['2', 'совещание', '9007199254740993', '0', '—'],
+    ['4', '—', '42', '0', '—'],
+  ]);
+  await click('#rule-import-submit');
+  await shows('#rules-panel-entries [role="status"]', 'Добавлено: 3');
+  await shows('[data-rule-id="9007199254740993"]');
+  await click('#rules-import');
+  await chooseFile('правила.csv', [
+    'Слово;ID;Приоритет;Комментарий', 'Совещание;42;9;Повтор', 'Событие;;6;Из CSV',
+    ...Array(23).fill(';42;;'), '', ';43;7;"<пример>\nВторая строка"',
+  ].join('\n'));
+  await shows('dialog [role="status"]', 'слов и фраз: 2, ID: 25');
+  assert.equal((await previewRows()).length, 25);
+  const initialSize = await evaluate(() => [window.innerWidth, window.innerHeight]);
+  await resizeTo(360, 600);
+  assert.equal(await evaluate(() => {
+    const dialog = document.querySelector('dialog[open]');
+    const scroll = document.querySelector('.rule-preview-scroll');
+    return dialog.scrollWidth <= dialog.clientWidth + 1 && scroll.scrollWidth > scroll.clientWidth;
+  }), true);
+  await click('[data-rule-preview-page="next"]');
+  assert.deepEqual(await previewRows(), [['28', '—', '43', '7', '<пример>\nВторая строка']]);
+  await click('[data-rule-preview-page="previous"]');
+  assert.equal((await previewRows())[0][0], '2');
+  await click('[data-rule-preview-page="next"]');
+  await resizeTo(...initialSize);
+  await click('#rule-import-submit');
+  await shows('#rules-panel-entries [role="status"]', 'Добавлено: 2. Пропущено повторов: 25.');
+  await shows('[data-rule-id="43"]', 'Вторая строка');
+  await settle(() => [...document.querySelectorAll('[data-rule-id]')].some(row =>
+    row.innerText.includes('Событие') && row.innerText.includes('Приоритет 6') && row.innerText.includes('Из CSV')));
 }

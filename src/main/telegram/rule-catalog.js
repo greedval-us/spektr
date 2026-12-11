@@ -1,6 +1,8 @@
-import { ruleLimits } from '../../shared/config/ruleCatalog.js';
+import { isRulePriority, ruleLimits } from '../../shared/config/ruleCatalog.js';
+import { isPositiveId } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
+import { importRuleRequests } from './import-rules.js';
 import { readTargetId } from './validation.js';
 
 function requireValid(condition) {
@@ -17,18 +19,29 @@ function ruleKind(kind) {
 }
 
 // Validate before protobuf encoding, which otherwise coerces strings and truncates numbers.
-export function createCatalogActions(unary) {
+function ruleRequest({ id, kind, value, priority, comment = '', collectionId } = {}) {
+  requireValid(typeof value === 'string' && typeof comment === 'string');
+  requireValid(kind === 'sender' ? isPositiveId(value) : value.trim().length > 0);
+  requireValid(isRulePriority(priority));
+  return { id: optionalId(id), kind: ruleKind(kind), value, priority, comment, collectionId: optionalId(collectionId) };
+}
+
+export function createCatalogActions({ unary, activeChannel }) {
   return {
     listRules({ offset = 0, limit, collectionId } = {}) {
       requireValid(Number.isInteger(offset) && offset >= 0 && offset <= ruleLimits.maxOffset);
       requireValid(limit === undefined || (Number.isInteger(limit) && limit > 0 && limit <= ruleLimits.maxPageSize));
       return unary('listRules', { offset, limit, collectionId: optionalId(collectionId) });
     },
-    saveRule({ id, kind, value, priority, comment = '', collectionId } = {}) {
-      requireValid(typeof value === 'string' && typeof comment === 'string');
-      requireValid(Number.isInteger(priority) && priority >= 0 && priority <= ruleLimits.maxPriority);
-      return unary('saveRule', { id: optionalId(id), kind: ruleKind(kind), value, priority, comment,
-        collectionId: optionalId(collectionId) });
+    saveRule(input) {
+      return unary('saveRule', ruleRequest(input));
+    },
+    async importRules({ rules, collectionId } = {}) {
+      requireValid(Array.isArray(rules) && rules.length > 0 && rules.length <= ruleLimits.maxImportEntries);
+      const requests = rules.map(({ kind, value, priority, comment }) =>
+        ruleRequest({ kind, value, priority, comment, collectionId }));
+      const current = activeChannel();
+      return importRuleRequests(requests, (method, payload) => unary(method, payload, current));
     },
     deleteRule(input) {
       return unary('deleteRule', { id: readTargetId(input), kind: ruleKind(input.kind) });

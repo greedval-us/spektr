@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import grpc from '@grpc/grpc-js';
+import { MAX_GRPC_REQUEST_BYTES } from '../config/transport.js';
 
 export function credentialsRejected(code) {
   return code === grpc.status.UNAUTHENTICATED || code === grpc.status.PERMISSION_DENIED;
@@ -13,5 +14,6 @@ export function createGrpcClient(Service, { ip, port, tls }) {
   return new Service(`${host}:${port}`, credentials, {
     'grpc.enable_http_proxy': 0,
     'grpc.enable_retries': 0,
+    'grpc.max_send_message_length': MAX_GRPC_REQUEST_BYTES,
   });
 }

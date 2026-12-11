@@ -1,5 +1,5 @@
 <script setup>
-import { DEFAULT_SERVER_IP, isLoopbackAddress, MIN_PORT, MAX_PORT } from '../../shared/config/network.js';
+import { DEFAULT_SERVER_IP, MIN_PORT, MAX_PORT, requiresTls } from '../../shared/config/network.js';
 import { serverFormText as text, serverStatusText } from '../resources/settings.js';
 import { useConnectionStore } from '../stores/connection.js';
 import { useServerEndpointStore } from '../stores/serverEndpoint.js';
@@ -36,7 +36,7 @@ const { ip, port, grpcPort, tls, sameEndpoint, status, submit } = useServerForm(
             <input id="grpc-port" v-model.number="grpcPort" class="server-input" type="number"
               :min="MIN_PORT" :max="MAX_PORT" required :disabled="!!server.pending" />
           </label>
-          <label class="workspace-checkbox"><input v-model="tls" type="checkbox" :disabled="!!server.pending || !isLoopbackAddress(ip)" />
+          <label class="workspace-checkbox"><input v-model="tls" type="checkbox" :disabled="!!server.pending || requiresTls(ip)" />
             {{ text.tls }}</label>
         </div>
       </details>

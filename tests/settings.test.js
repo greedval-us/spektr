@@ -102,6 +102,38 @@ test('a fresh profile starts with system colours and an expanded, visible menu',
   assert.deepEqual(createSettingsStore(profile(t).dir).read(), defaults);
 });
 
+test('the connection target follows endpoint and transport changes without exposing secrets', t => {
+  const { dir } = profile(t);
+  const store = createSettingsStore(dir, keyring());
+  const endpoint = { ip: '127.0.0.1', port: 3000 };
+  const transport = { port: 50123, tls: false };
+  const target = { ip: endpoint.ip, healthPort: endpoint.port, ...transport };
+  const proof = 'ab'.repeat(32);
+
+  assert.equal(store.readServerTarget(), null);
+  store.saveServerEndpoint(endpoint, transport);
+  store.saveEnrollmentProof(proof);
+  assert.deepEqual(store.readServerTarget(), target);
+  assert.equal(store.readEnrollmentProof(), proof);
+  store.saveServerCredentials({ ...target, token: 'test-device' });
+  assert.equal(store.readEnrollmentProof(), null);
+  assert.deepEqual(store.readServerTarget(), target);
+  store.saveServerEndpoint(endpoint, { ...transport });
+  assert.equal(store.readServerCredentials().token, 'test-device');
+
+  store.clearServerCredentials();
+  assert.equal(store.readServerCredentials(), null);
+  assert.deepEqual(store.readServerTarget(), target);
+  store.saveEnrollmentProof(proof);
+  store.saveServerEndpoint(endpoint, { ...transport, tls: true });
+  assert.equal(store.readEnrollmentProof(), null);
+  assert.deepEqual(store.readServerTarget(), { ...target, tls: true });
+  store.saveServerEndpoint({ ip: '192.0.2.1', port: 3001 });
+  assert.deepEqual(store.readServerTarget(), { ip: '192.0.2.1', healthPort: 3001, port: 50051, tls: true });
+  store.saveServerEndpoint(null);
+  assert.equal(store.readServerTarget(), null);
+});
+
 test('bad JSON and non-object files recover when the user saves a setting', t => {
   const { dir, file } = profile(t);
   for (const contents of ['{broken', 'null', '[]', '42']) {

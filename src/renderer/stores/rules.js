@@ -66,14 +66,15 @@ export const useRulesStore = defineStore('rules', () => {
     const version = generation;
     changing.value = true;
     try {
-      await window.spektrTelegram[method](payload);
+      const result = await window.spektrTelegram[method](payload);
       if (generation !== version) return false;
       if (method === 'deleteCollection' && payload.id === collectionId.value) {
         await read({ start: 0, collection: '' });
       } else {
         await read();
       }
-      return generation === version;
+      if (generation !== version) return false;
+      return method === 'importRules' ? result : true;
     } catch (cause) {
       if (generation === version) throw cause;
       return false;
@@ -85,6 +86,7 @@ export const useRulesStore = defineStore('rules', () => {
   return {
     rules, collections, collectionId, offset, limit, total, loaded, loading, changing, error, page, hasNext, read, reset,
     saveRule: payload => change('saveRule', payload),
+    importRules: payload => change('importRules', payload),
     deleteRule: payload => change('deleteRule', payload),
     saveCollection: payload => change('saveCollection', payload),
     deleteCollection: payload => change('deleteCollection', payload),

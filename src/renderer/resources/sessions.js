@@ -108,6 +108,10 @@ export function publicChatLink(username) {
   return 'https://t.me/' + encodeURIComponent(username);
 }
 
+const syncDateTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
+
 export function formatSyncedAt(value) {
-  return value ? new Date(value).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? date.toString() : syncDateTime.format(date);
 }

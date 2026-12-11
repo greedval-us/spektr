@@ -19,6 +19,7 @@
     "test": "node --test tests/*.test.js",
     "test:desktop": "node tests/desktop/startup.mjs",
     "check:files": "node scripts/checkRepositoryFiles.mjs",
+    "check:contract": "node scripts/checkServerContract.mjs",
     "check": "npm run check:files && npm test && npm run build && npm run test:desktop",
     "pack:win": "npm run build && electron-builder --win --x64 --dir --publish never",
     "build:win": "npm run build && electron-builder --win --x64 --publish never"
@@ -27,7 +28,10 @@
     "@vitejs/plugin-vue": "6.0.1",
     "electron": "45.4.1",
     "electron-builder": "26.18.0",
+    "fflate": "0.8.4",
+    "papaparse": "5.7.1",
     "pinia": "3.0.4",
+    "read-excel-file": "9.3.25",
     "vite": "7.3.7",
     "vue": "3.5.44"
   },

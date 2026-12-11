@@ -80,6 +80,8 @@ database-location.json
 *.xlsm
 *.csv
 *.tsv
+!/src/renderer/assets/templates/rule-import.xlsx
+!/src/renderer/assets/templates/rule-import.csv
 
 # Локальные учётные данные, подпись и публикация
 .env

@@ -1,10 +1,12 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { rulesText as text } from '../resources/rules.js';
+import { importText } from '../resources/ruleImport.js';
 import { actions } from '../resources/workspace.js';
 import { useRulesStore } from '../stores/rules.js';
 import GroupPagination from './GroupPagination.vue';
 import RuleDialog from './RuleDialog.vue';
+import RuleImportDialog from './RuleImportDialog.vue';
 import { useGroupPageSize } from './useGroupPageSize.js';
 
 defineProps({ tab: { type: String, required: true } });
@@ -55,6 +57,8 @@ watch(pageSize, refresh);
       :disabled="busy" @click="open('rule')">{{ text.add }}</button>
     <button v-else id="collection-new" ref="addButton" type="button" class="ui-button action-button action-primary"
       :disabled="busy" @click="open('collection')">{{ text.createCollection }}</button>
+    <button v-if="tab === 'entries'" id="rules-import" type="button" class="ui-button action-button"
+      :disabled="busy" @click="open('import')">{{ importText.open }}</button>
     <button type="button" class="ui-button action-button queue-refresh" :disabled="busy" @click="refresh">{{ actions.refresh }}</button>
   </div>
   <template v-if="tab === 'entries'">
@@ -107,5 +111,6 @@ watch(pageSize, refresh);
   <p v-if="store.loading && !store.loaded" class="field-hint" role="status">{{ text.loading }}</p>
   <p v-if="store.error" class="field-hint server-error" role="alert">{{ store.error }}</p>
   <p v-if="notice" class="field-hint" role="status">{{ notice }}</p>
-  <RuleDialog v-if="dialog" :mode="dialog.mode" :item="dialog.item" @close="close" />
+  <RuleImportDialog v-if="dialog?.mode === 'import'" @close="close" />
+  <RuleDialog v-else-if="dialog" :mode="dialog.mode" :item="dialog.item" @close="close" />
 </template>

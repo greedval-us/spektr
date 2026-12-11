@@ -1,43 +1,29 @@
 <script setup>
 import { storeToRefs } from 'pinia';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import SectionTabs from '../layout/SectionTabs.vue';
 import { pages } from '../resources/navigation.js';
 import { formatSyncedAt, membershipSyncMessage, membershipTabs as categories, membershipText } from '../resources/sessions.js';
 import { queueText, targetStatusLabel } from '../resources/targets.js';
 import { actions } from '../resources/workspace.js';
 import { useSessionTargetsStore } from '../stores/sessionTargets.js';
-import { createPagePolling } from './pagePolling.js';
 import MembershipDetails from './MembershipDetails.vue';
 import GroupPagination from './GroupPagination.vue';
-import { useGroupPageSize } from './useGroupPageSize.js';
+import { useSessionTargetPages } from './useSessionTargetPages.js';
 
 const props = defineProps({ accountName: { type: String, required: true } });
 const emit = defineEmits(['close', 'synced']);
 const store = useSessionTargetsStore();
 const { page, selectedChat } = storeToRefs(store);
+const { category, pageNumber, loading, error, selectCategory, navigate, refreshPage } =
+  useSessionTargetPages(() => props.accountName, store, () => emit('synced'));
 const dialog = ref(null);
 const closeButton = ref(null);
-const category = ref('joined');
-const pageSize = useGroupPageSize();
-const listSize = ref(pageSize.value);
-const cursors = ref(['']);
-const beforeId = computed(() => cursors.value.at(-1));
-const error = ref('');
 const actionNotice = ref('');
-const loading = ref(false);
-let refreshPage;
-let lastSyncedAt;
 let detailButton;
 
 const syncMessage = computed(() => category.value === 'joined' ? membershipSyncMessage(page.value) : '');
 const syncedTime = computed(() => formatSyncedAt(page.value?.syncedAt));
-
-function selectCategory(value) {
-  if (category.value === value) return;
-  cursors.value = [''];
-  category.value = value;
-}
 
 function openDetails(chat, button) {
   detailButton = button;
@@ -46,15 +32,9 @@ function openDetails(chat, button) {
 
 async function backToList() {
   store.closeDetails();
-  listSize.value = pageSize.value;
   await nextTick();
   (detailButton?.isConnected ? detailButton : closeButton.value)?.focus();
 }
-
-watch(pageSize, value => {
-  if (!selectedChat.value) listSize.value = value;
-});
-watch(listSize, () => { cursors.value = ['']; });
 
 async function afterRemoval(result) {
   actionNotice.value = queueText[result.status];
@@ -65,37 +45,6 @@ async function afterRemoval(result) {
 
 onMounted(() => dialog.value.showModal());
 onBeforeUnmount(() => dialog.value?.close());
-
-watch([() => props.accountName, category, beforeId, listSize], ([accountName, kind, cursor, limit], _, onCleanup) => {
-  const pageScope = store.reset();
-  error.value = '';
-  let active = true;
-
-  async function load(refresh = false) {
-    loading.value = true;
-    try {
-      const result = await store.load(accountName, kind, cursor, refresh, limit);
-      if (!active || !result) return;
-      error.value = '';
-      if (kind === 'joined' && result.syncedAt && lastSyncedAt !== result.syncedAt) {
-        lastSyncedAt = result.syncedAt;
-        emit('synced');
-      }
-      if (cursor && !(result.memberships ?? result.targets).length) cursors.value = [''];
-    } finally {
-      if (active) loading.value = false;
-    }
-  }
-
-  const polling = createPagePolling(load, cause => { error.value = cause.message; });
-  refreshPage = () => polling.refresh(() => load(true));
-  onCleanup(() => {
-    active = false;
-    polling.stop();
-    store.reset(pageScope);
-  });
-  polling.refresh();
-}, { immediate: true });
 </script>
 
 <template>
@@ -151,8 +100,8 @@ watch([() => props.accountName, category, beforeId, listSize], ([accountName, ki
             {{ category === 'joined' ? membershipText.joinedEmpty : membershipText.waitingEmpty }}
           </p>
           <p v-else-if="!page && !error" class="field-hint" role="status">{{ membershipText.loading }}</p>
-          <GroupPagination scope="session" :label="membershipText.pages" :page="cursors.length" :has-next="!!page?.nextBeforeId"
-            :busy="loading" @navigate="$event === 'previous' ? cursors.pop() : cursors.push(page.nextBeforeId)" />
+          <GroupPagination scope="session" :label="membershipText.pages" :page="pageNumber" :has-next="!!page?.nextBeforeId"
+            :busy="loading" @navigate="navigate" />
         </div>
       </div>
     </div>

@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { effectScope, nextTick, shallowRef } from 'vue';
+import { parseTargetLines } from '../src/main/telegram/targets.js';
+import { targetPresentation } from '../src/renderer/workspace/targetPresentation.js';
+import { useSessionDialogs } from '../src/renderer/workspace/useSessionDialogs.js';
+import { startOrRecoverCleanup, validatePreview, validateProgress } from '../src/renderer/workspace/sessionCleanup.js';
+import { queueText } from '../src/renderer/resources/targets.js';
+
+test('target import preserves the first source line across mixed newline styles', () => {
+  const { lines, duplicates } = parseTargetLines(' \r\n @a \r@b\n@a\r\n@c');
+  assert.deepEqual([...lines], [['@a', 2], ['@b', 3], ['@c', 5]]);
+  assert.equal(duplicates, 1);
+});
+
+test('target actions distinguish a retry, a removal retry and a pending approval', () => {
+  const row = status => targetPresentation({ status, nextCheckAt: 'check', nextAttemptAt: 'retry' });
+  assert.equal(row('failed').canRetry, true);
+  assert.equal(row('remove_failed').canRetry, false);
+  assert.equal(row('remove_failed').removeLabel, queueText.retryLeave);
+  assert.equal(row('removing').canRemove, false);
+  assert.equal(row('needs_invite').needsInvite, true);
+  assert.equal(row('awaiting_approval').scheduledAt, 'check');
+  assert.equal(row('assigned').scheduledAt, 'retry');
+  assert.equal(row('joining').status, queueText.retryScheduled);
+});
+
+test('session dialogs close on changed identity and restore focus only to a connected control', async t => {
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const session = { accountName: 'reader', userId: '12', connected: true };
+  const sessions = shallowRef([session]);
+  const focused = [];
+  const fallback = shallowRef({ focus: () => focused.push('new') });
+  const { dialog, openDialog, closeDialog } = scope.run(() => useSessionDialogs(sessions, fallback));
+  const trigger = { isConnected: true, focus: () => focused.push('row') };
+  openDialog('groups', session, trigger);
+  await closeDialog();
+  openDialog('journal', session, trigger);
+  trigger.isConnected = false;
+  sessions.value = [{ ...session, userId: '13' }];
+  await nextTick();
+  await nextTick();
+  assert.equal(dialog.value, null);
+  assert.deepEqual(focused, ['row', 'new']);
+});
+
+test('a lost cleanup reply recovers only the same job and never repeats the start', async () => {
+  const original = new Error('lost response');
+  let starts = 0;
+  const api = {
+    async cleanSession() { starts++; throw original; },
+    async getSessionCleanup({ accountName, jobId }) { return { accountName, jobId, status: 'running' }; },
+  };
+  const request = { accountName: 'reader', previewId: '42' };
+  assert.equal((await startOrRecoverCleanup(api, request, () => true)).jobId, '42');
+  api.getSessionCleanup = async () => ({ accountName: 'reader', jobId: 'other', status: 'running' });
+  await assert.rejects(startOrRecoverCleanup(api, request, () => true), error => error === original);
+  assert.equal(starts, 2);
+});
+
+test('cleanup previews and progress belong to the selected account and job', () => {
+  const preview = { accountName: 'reader', previewId: '42' };
+  const progress = { accountName: 'reader', jobId: '42', status: 'running' };
+  assert.equal(validatePreview(preview, 'reader'), preview);
+  assert.throws(() => validatePreview(preview, 'other'));
+  assert.throws(() => validatePreview({ accountName: 'reader' }, 'reader'));
+  assert.throws(() => validateProgress(progress, 'other', '42'));
+  assert.throws(() => validateProgress(progress, 'reader', '43'));
+  assert.throws(() => validateProgress({ ...progress, status: 'unknown' }, 'reader', '42'));
+});

@@ -4,10 +4,12 @@ export const telegramMessages = Object.freeze({
   invalidField: 'Проверьте введённые данные.',
   invalidChatId: 'Не удалось определить группу или канал.',
   invalidPageSize: 'Недопустимый размер страницы.',
+  invalidErrorPage: 'Сервер вернул некорректные данные журнала ошибок.',
   missingParticipation: 'Укажите, принимает ли сессия задания.',
   cannotSetParticipation: 'Не удалось изменить настройку автовступления. Обновите список сессий и попробуйте ещё раз.',
   cannotDeleteSession: 'Сессия активна или ещё выполняет операцию. Обновите список сессий.',
   loginActive: 'Завершите текущий вход или отмените его.',
+  loginRetryAfter: seconds => `Telegram ограничил число попыток. Повторите вход через ${seconds} с.`,
   restartLogin: 'Начните вход в сессию заново.',
   missingCategory: 'Выберите категорию групп и каналов.',
   invalidRefresh: 'Проверьте параметры обновления списка.',
@@ -16,6 +18,9 @@ export const telegramMessages = Object.freeze({
   invalidPostLink: 'Ссылка на сообщение Telegram недействительна.',
   openLinkFailed: 'Не удалось открыть ссылку Telegram в системе.',
   importFailed: 'Не удалось отправить список на сервер.',
+  invalidImportResult: 'Сервер вернул некорректный результат импорта.',
+  requestTooLarge: kib => `Размер запроса превышает ${kib} КиБ. Сократите введённый текст.`,
+  ruleTooLarge: kib => `Размер одной записи превышает лимит запроса ${kib} КиБ.`,
   invalidLoginOrder: 'Сервер нарушил порядок шагов входа.',
   unknownLoginStep: 'Сервер вернул неизвестный шаг входа.',
   incompleteLogin: 'Сервер завершил вход до подключения сессии.',
@@ -25,6 +30,7 @@ export const telegramMessages = Object.freeze({
 });
 
 export const participationMessages = Object.freeze({
+  telegram_restricted: 'Telegram ограничил действия аккаунта. Проверьте статус аккаунта в Telegram и обратитесь к администратору Spektr.',
   cleanup_running: 'Сейчас идёт очистка диалогов. Дождитесь её завершения и включите автовступление.',
   session_offline: 'Сессия отключена. Подключите её и повторите попытку.',
   identity_conflict: 'Имя сессии или аккаунт Telegram уже заняты. Проверьте, под каким именем сохранён аккаунт.',
@@ -32,7 +38,15 @@ export const participationMessages = Object.freeze({
   telegram_wait: 'Telegram временно ограничил вступления для этого аккаунта. Попробуйте позже.',
 });
 
-export const targetActionMessages = Object.freeze({
+export const rpcMethodMessages = Object.freeze({
+  createSession: {
+    [grpc.status.ABORTED]: 'Вход для этого номера уже выполняется. Дождитесь завершения текущей попытки.',
+  },
+  listSessionErrors: {
+    [grpc.status.ABORTED]: 'Данные сессии изменились. Нажмите «Обновить», чтобы перечитать журнал.',
+    [grpc.status.NOT_FOUND]: 'Сессия больше не сохранена на сервере.',
+    [grpc.status.UNIMPLEMENTED]: 'Обновите Spektr Server до версии с журналом ошибок Telegram.',
+  },
   deleteTarget: {
     [grpc.status.FAILED_PRECONDITION]: 'Сервер не смог подтвердить аккаунт для выхода. Проверьте сессию и обновите её список групп.',
     [grpc.status.NOT_FOUND]: 'Группа уже исчезла из списка сессии. Обновите список.',

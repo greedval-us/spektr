@@ -1,10 +1,9 @@
 import { once } from 'node:events';
 import { get } from 'node:http';
 import { isIP } from 'node:net';
-import { isValidPort } from '../../shared/config/network.js';
+import { isValidPort, isValidTls } from '../../shared/config/network.js';
 import { HEALTH_RESPONSE_MAX_BYTES, REQUEST_TIMEOUT } from '../config/transport.js';
 import { connectionMessages } from '../resources/connection.js';
-import { isLoopback } from './endpoint.js';
 
 export class ServerEndpointError extends Error {}
 
@@ -61,7 +60,7 @@ export function createServerConnection(store, onEndpointChange = () => {}) {
       let transport;
       if (value.grpcPort !== undefined || value.tls !== undefined) {
         const { port } = validateEndpoint({ ip: endpoint.ip, port: value.grpcPort });
-        if (typeof value.tls !== 'boolean' || (!value.tls && !isLoopback(endpoint.ip))) {
+        if (!isValidTls(endpoint.ip, value.tls)) {
           throw new ServerEndpointError(connectionMessages.tlsRequired);
         }
         transport = { port, tls: value.tls };

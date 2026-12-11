@@ -27,6 +27,7 @@ if (process.isMainFrame) {
       return () => ipcRenderer.removeListener('spektr:access-changed', handler);
     },
     listSessions: () => requestState('spektr:telegram:listSessions'),
+    listSessionErrors: page => requestState('spektr:telegram:listSessionErrors', page),
     connectSession: session => requestState('spektr:telegram:connectSession', session),
     deleteSession: session => requestState('spektr:telegram:deleteSession', session),
     setParticipation: preference => requestState('spektr:telegram:setParticipation', preference),
@@ -50,6 +51,7 @@ if (process.isMainFrame) {
     markMatchesViewed: input => requestState('spektr:telegram:markMatchesViewed', input),
     openTelegramLink: url => requestState('spektr:telegram:openTelegramLink', url),
     saveRule: input => requestState('spektr:telegram:saveRule', input),
+    importRules: input => requestState('spektr:telegram:importRules', input),
     deleteRule: input => requestState('spektr:telegram:deleteRule', input),
     saveCollection: input => requestState('spektr:telegram:saveCollection', input),
     deleteCollection: input => requestState('spektr:telegram:deleteCollection', input),

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 import { groupPages } from '../config/workspace.js';
 import { queueText } from '../resources/targets.js';
+import { pageCursors } from './cursorPagination.js';
 
 export const useTargetQueueStore = defineStore('target-queue', () => {
   const targets = shallowRef([]);
@@ -26,9 +27,7 @@ export const useTargetQueueStore = defineStore('target-queue', () => {
 
   async function readPage(direction = 'current', size = limit) {
     const id = ++requestId;
-    let path = size === limit ? cursors.value : [''];
-    if (direction === 'next' && size === limit && nextBeforeId.value) path = [...path, nextBeforeId.value];
-    if (direction === 'previous' && path.length > 1) path = path.slice(0, -1);
+    let path = size === limit ? pageCursors(cursors.value, direction, nextBeforeId.value) : [''];
     for (;;) {
       const result = await window.spektrTelegram.listTargets({ beforeId: path.at(-1), limit: size });
       if (id !== requestId) return;

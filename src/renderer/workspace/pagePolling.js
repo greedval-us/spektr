@@ -17,24 +17,32 @@ export function createPagePolling(poll, onError) {
   }
 
   function run(task, background) {
-    if (stopped || pending) return pending;
+    if (stopped) return Promise.resolve();
     clearTimeout(timer);
-    pending = task().then(() => {
-      delay = workspacePolling.intervalMs;
-    }).catch(error => {
+    async function execute() {
       if (stopped) return;
-      delay = Math.min(2 * delay, workspacePolling.maxDelayMs);
-      onError(error, background);
-    }).finally(() => {
-      pending = undefined;
-      schedule();
+      try {
+        await task();
+        delay = workspacePolling.intervalMs;
+      } catch (error) {
+        if (stopped) return;
+        delay = Math.min(2 * delay, workspacePolling.maxDelayMs);
+        onError(error, background);
+      }
+    }
+    const work = (pending ? pending.then(execute, execute) : execute()).finally(() => {
+      if (pending === work) {
+        pending = undefined;
+        schedule();
+      }
     });
-    return pending;
+    pending = work;
+    return work;
   }
 
   return {
     refresh(task = poll) {
-      return pending ? pending.then(() => run(task, false)) : run(task, false);
+      return run(task, false);
     },
     stop() {
       stopped = true;

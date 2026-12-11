@@ -1,4 +1,8 @@
+import { matchPreview } from '../config/workspace.js';
+
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const previewPrefix = new RegExp(`^.{0,${matchPreview.maxCharacters}}`, 'su');
+const leadingContext = new RegExp(`[^\n]{0,${matchPreview.contextCharacters}}$`, 'u');
 
 function phraseKey(text) {
   return text.normalize('NFC').toLowerCase().normalize('NFC');
@@ -63,8 +67,8 @@ function segments(text, ranges, start, end) {
 }
 
 function previewLength(text) {
-  const prefix = text.match(/^.{0,200}/su)[0];
-  return prefix.split('\n', 4).join('\n').length;
+  const prefix = text.match(previewPrefix)[0];
+  return prefix.split('\n', matchPreview.maxLines).join('\n').length;
 }
 
 export function matchBody(text, reasons) {
@@ -76,8 +80,9 @@ export function matchBody(text, reasons) {
 
   const first = ranges[0];
   if (first && first.end > end) {
-    const before = text.slice(0, first.start);
-    const context = before.match(/[^\n]{0,48}$/u)[0];
+    // A Unicode code point occupies at most two UTF-16 code units.
+    const before = text.slice(Math.max(0, first.start - 2 * matchPreview.contextCharacters), first.start);
+    const context = before.match(leadingContext)[0];
     start = first.start - context.length;
     end = start + previewLength(text.slice(start));
   }

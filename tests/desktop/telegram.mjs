@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import grpc from '@grpc/grpc-js';
 import loader from '@grpc/proto-loader';
 import { checkSessionTargets } from './sessionTargets.mjs';
+import { checkSessionErrors, journalFixture } from './sessionErrors.mjs';
 import { checkGroupActions } from './groupActions.mjs';
 import { checkSessionDelete } from './sessionDelete.mjs';
 import { checkSessionCleanup, cleanupFixture } from './sessionCleanup.mjs';
@@ -38,8 +39,10 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
   const deletions = [];
   const targetDeletes = [];
   const targetRetries = [];
+  const journal = journalFixture();
   server.addService(TelegramSessions.service, {
     ...cleanup.handlers,
+    listSessionErrors: journal.list,
     deleteTarget(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
       targetDeletes.push(call.request);
@@ -245,6 +248,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await fill('#session-answer', 'fixture-only');
     await click('#session-continue');
     await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === true);
+    await checkSessionErrors({ click, evaluate, settle, resizeTo, pressEscape }, journal);
     await click('[data-session-participation="desktop"]');
     await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === false);
     assert.equal(sessions[0].acceptsJoins, false);

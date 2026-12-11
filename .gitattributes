@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+src/renderer/assets/templates/rule-import.xlsx binary
+src/renderer/assets/templates/rule-import.csv text eol=crlf

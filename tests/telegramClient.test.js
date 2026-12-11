@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm';
 import grpc from '@grpc/grpc-js';
 import loader from '@grpc/proto-loader';
 import { createTelegramClient } from '../src/main/telegram/client.js';
+import { TelegramSessions as ClientSessions } from '../src/main/telegram/protocol.js';
 import { registerTelegramIpc } from '../src/main/telegram/ipc.js';
 import { openTelegramLink } from '../src/main/telegram/matches.js';
 import { createServerConnection } from '../src/main/server/connection.js';
@@ -80,6 +81,119 @@ test('authenticates to the selected endpoint and passes sessions and target pagi
   ]);
 });
 
+test('target lists accept 100 rows and reject 101 before sending an RPC', async t => {
+  const { telegram, port, received } = await fixture(t);
+  await telegram.configure({ port, token, tls: false });
+  await telegram.listTargets({ limit: 100 });
+  assert.throws(() => telegram.listTargets({ limit: 101 }));
+  assert.deepEqual(received.filter(([method]) => method === 'listTargets'),
+    [['listTargets', { beforeId: '', limit: 100 }]]);
+});
+
+function preloadTelegram(telegram, handlers = new Map()) {
+  const frame = { url: 'file:///spektr/index.html' };
+  const contents = { isDestroyed: () => false, mainFrame: frame };
+  const event = { sender: contents, senderFrame: frame };
+  registerTelegramIpc({ ipcMain: { handle: (name, fn) => handlers.set(name, fn) }, rendererUrl: frame.url,
+    getContents: () => contents, telegram });
+  const exposed = {};
+  runInNewContext(readFileSync(new URL('../src/main/preload.cjs', import.meta.url), 'utf8'), {
+    process: { isMainFrame: true },
+    require: () => ({
+      contextBridge: { exposeInMainWorld: (name, api) => { exposed[name] = api; } },
+      ipcRenderer: { invoke: (name, ...args) => handlers.get(name)(event, ...args) },
+    }),
+  });
+  return exposed.spektrTelegram;
+}
+
+test('every Telegram preload method reaches exactly its matching main handler', async () => {
+  const handlers = new Map();
+  const actions = new Proxy({}, { get: (_, action) => () => action });
+  const bridge = preloadTelegram(actions, handlers);
+  const methods = Object.keys(bridge).filter(name => name !== 'onAccessChanged');
+  assert.deepEqual(methods.map(name => 'spektr:telegram:' + name).sort(), [...handlers.keys()].sort());
+  for (const name of methods) assert.equal(await bridge[name](), name);
+});
+
+test('manual and fallback saves encode each SaveRule only once before sending', async t => {
+  const delivered = [];
+  const { telegram, port } = await fixture(t, {
+    saveRule(call, reply) {
+      delivered.push(call.request.value);
+      reply(null, {});
+    },
+  });
+  await telegram.configure({ port, token });
+  const serialize = t.mock.method(ClientSessions.service.SaveRule, 'requestSerialize');
+  const rule = { kind: 'phrase', value: 'manual', priority: 0 };
+  await telegram.saveRule(rule);
+  // The test server has no ImportRules handler, like a pre-batch server.
+  const result = await telegram.importRules({ rules: [{ ...rule, value: 'fallback' }] });
+  assert.equal(result.added, 1);
+  assert.deepEqual(delivered, ['manual', 'fallback']);
+  assert.equal(serialize.mock.callCount(), 2);
+});
+
+test('import preserves a row that just fits SaveRule, then stops before an oversized row', async t => {
+  const sent = [];
+  const { telegram, port } = await fixture(t, {
+    importRules(call, reply) {
+      sent.push('importRules');
+      reply(null, { added: call.request.rules.length });
+    },
+    saveRule(call, reply) {
+      sent.push('saveRule');
+      reply(null, {});
+    },
+  });
+  await telegram.configure({ port, token });
+  const phrase = (value, comment = '') => ({ kind: 'phrase', value, priority: 0, comment });
+  const result = await telegram.importRules({ rules: [
+    phrase('x'), phrase('y', 'a'.repeat(8172)), phrase('z', 'ю'.repeat(4096)), phrase('w'),
+  ] });
+  assert.deepEqual(sent, ['importRules', 'saveRule']);
+  assert.deepEqual([result.added, result.duplicates, result.failedRule], [2, 0, 3]);
+  assert.match(result.error, /8 КиБ/);
+});
+
+test('manual and imported SaveRule match the server boundary of 8192 bytes and reject byte 8193 locally', async t => {
+  const delivered = [];
+  const { telegram, port } = await fixture(t, {
+    saveRule(call, reply) {
+      delivered.push(TelegramSessions.service.SaveRule.requestSerialize(call.request).length);
+      reply(null, {});
+    },
+  });
+  await telegram.configure({ port, token });
+  const fits = { kind: 'phrase', value: 'x', priority: 0, comment: 'ю'.repeat(4086) };
+  const oversized = { ...fits, comment: fits.comment + 'x' };
+  await telegram.saveRule(fits);
+  const result = await telegram.importRules({ rules: [fits, oversized] });
+  assert.equal(result.failedRule, 2);
+  assert.match(result.error, /8 КиБ/);
+  await assert.rejects(telegram.saveRule(oversized), { message: result.error });
+  await assert.rejects(telegram.saveRule({ ...fits, id: '7' }), { message: result.error });
+  assert.deepEqual(delivered, [8192, 8192]);
+});
+
+test('bulk rule creation sends authenticated chunks and preserves exact sender IDs across IPC and gRPC', async t => {
+  const batches = [];
+  const { telegram, port } = await fixture(t, {
+    importRules(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      batches.push(call.request.rules);
+      reply(null, { added: call.request.rules.length });
+    },
+  });
+  await telegram.configure({ port, token });
+  const rule = { kind: 'sender', value: '9007199254740993', priority: 4, comment: 'метка' };
+  const result = await preloadTelegram(telegram).importRules({ rules: Array(101).fill(rule), collectionId: '5' });
+  assert.deepEqual(batches.map(rows => rows.length), [100, 1]);
+  assert.deepEqual(batches[1][0], { ...rule, collectionId: '5', id: '' });
+  assert.deepEqual(result, { added: 101, duplicates: 0, failedRule: 0, error: '' });
+});
+
 test('match history crosses the preload bridge with exact IDs, filters, reasons and cursor', async t => {
   const id = '9007199254740993';
   const url = 'https://t.me/c/123456/45';
@@ -108,24 +222,10 @@ test('match history crosses the preload bridge with exact IDs, filters, reasons 
   });
   await telegram.configure({ port, token });
   const opened = [];
-  const handlers = new Map();
-  const frame = { url: 'file:///spektr/index.html' };
-  const contents = { isDestroyed: () => false, mainFrame: frame };
-  const event = { sender: contents, senderFrame: frame };
-  registerTelegramIpc({ ipcMain: { handle: (name, fn) => handlers.set(name, fn) }, rendererUrl: frame.url,
-    getContents: () => contents, telegram: { ...telegram, openTelegramLink: link => openTelegramLink(link, async value => {
-      opened.push(value);
-      if (opened.length > 2) throw Error('private operating system details');
-    }) } });
-  const exposed = {};
-  runInNewContext(readFileSync(new URL('../src/main/preload.cjs', import.meta.url), 'utf8'), {
-    process: { isMainFrame: true },
-    require: () => ({
-      contextBridge: { exposeInMainWorld: (name, api) => { exposed[name] = api; } },
-      ipcRenderer: { invoke: (name, ...args) => handlers.get(name)(event, ...args) },
-    }),
-  });
-  const bridge = exposed.spektrTelegram;
+  const bridge = preloadTelegram({ ...telegram, openTelegramLink: link => openTelegramLink(link, async value => {
+    opened.push(value);
+    if (opened.length > 2) throw Error('private operating system details');
+  }) });
   assert.deepEqual(await bridge.getMatchUnreadCount(), { count: '2' });
   assert.deepEqual(await bridge.markMatchesViewed({ ids: [id, id] }), { count: '1' });
   await assert.rejects(bridge.markMatchesViewed({ ids: [Number(id)] }));
@@ -152,6 +252,49 @@ test('match history crosses the preload bridge with exact IDs, filters, reasons 
   await bridge.openTelegramLink('https://t.me/Public_News/42');
   assert.deepEqual(opened, [item.commentUrl, 'https://t.me/Public_News/42']);
   await assert.rejects(bridge.openTelegramLink(url), /Не удалось открыть ссылку Telegram в системе\./);
+});
+
+test('match view requests accept 100 IDs and reject 101 before sending an RPC', async t => {
+  const batches = [];
+  const { telegram, port } = await fixture(t, {
+    markMatchesViewed(call, reply) {
+      batches.push(call.request.ids);
+      reply(null, { count: '0' });
+    },
+  });
+  await telegram.configure({ port, token });
+  const bridge = preloadTelegram(telegram);
+  const ids = Array.from({ length: 100 }, (_, i) => String(i + 1));
+  assert.deepEqual(await bridge.markMatchesViewed({ ids }), { count: '0' });
+  await assert.rejects(bridge.markMatchesViewed({ ids: [...ids, '101'] }), /данные/);
+  assert.deepEqual(batches, [ids]);
+});
+
+test('session error pages cross authenticated IPC with precise IDs, dates and optional RPC codes', async t => {
+  const entry = { id: '9007199254740995', occurredAt: '2026-12-10T12:00:00.000Z', operation: 'rpc',
+    method: 'channels.JoinChannel', reason: 'FLOOD_WAIT', rpcCode: 420, retryAt: '2026-12-10T12:02:00.000Z' };
+  const unknown = { id: '9007199254740994', occurredAt: entry.occurredAt, operation: 'connect',
+    method: '', reason: 'UNAVAILABLE', retryAt: '' };
+  const page = { entries: [entry, unknown], nextBeforeId: unknown.id };
+  const requests = [];
+  const { telegram, port } = await fixture(t, {
+    listSessionErrors(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      requests.push(call.request);
+      reply(null, page);
+    },
+  });
+  await telegram.configure({ port, token });
+  const bridge = preloadTelegram(telegram);
+  const query = { accountName: 'reader', beforeId: '9223372036854775807', limit: 2 };
+  assert.deepEqual(await bridge.listSessionErrors(query), page);
+  for (const invalid of [{ accountName: '' }, { accountName: '../reader' },
+    { ...query, beforeId: '9223372036854775808' }, { ...query, beforeId: 0 }, { ...query, limit: 101 }]) {
+    await assert.rejects(bridge.listSessionErrors(invalid), /данные|страницы/);
+  }
+  assert.deepEqual(requests, [query]);
+  entry.retryAt = 'invalid timestamp';
+  await assert.rejects(bridge.listSessionErrors(query), /журнал/i);
 });
 
 test('shows a specific participation reason when available and hides unknown server details', async t => {
@@ -358,6 +501,7 @@ test('reports an unsupported session list on older servers without reading the g
   await telegram.configure({ port, token });
   await assert.rejects(telegram.listSessionTargets({ accountName: 'reader', category: 'waiting' }), /Обновите Spektr Server/);
   await assert.rejects(telegram.listSessionMemberships({ accountName: 'reader' }), /Обновите Spektr Server/);
+  await assert.rejects(telegram.listSessionErrors({ accountName: 'reader' }), /Обновите Spektr Server.*журнал/);
   await assert.rejects(telegram.getSessionMembership({ accountName: 'reader', chatId: '-202' }), /Обновите Spektr Server/);
   await assert.rejects(telegram.deleteSession({ accountName: 'reader' }), /Обновите Spektr Server/);
   await assert.rejects(telegram.deleteTarget({ id: '1' }), /Обновите Spektr Server/);
@@ -533,6 +677,19 @@ test('disconnect immediately cancels an in-flight login and restoring the old en
   await assert.rejects(telegram.listSessions(), /Подключите службу/);
 });
 
+test('a login rate limit presents only the validated retry interval', async t => {
+  const { telegram, port } = await fixture(t, {
+    createSession(call) {
+      const metadata = new grpc.Metadata();
+      metadata.set('spektr-retry-after-seconds', '432');
+      call.once('data', () => call.emit('error', { code: grpc.status.RESOURCE_EXHAUSTED, details: 'private', metadata }));
+    },
+  });
+  await telegram.configure({ port, token });
+  await assert.rejects(telegram.startLogin({ accountName: 'reader', phoneNumber: '+10000000000' }),
+    error => /432/.test(error.message) && !/private/.test(error.message));
+});
+
 test('waiting for an answer times out, and an unexpected server error cannot disclose its details', async t => {
   let calls = 0;
   const timedOut = Promise.withResolvers();
@@ -577,4 +734,29 @@ test('remote endpoints require TLS and IPC checks the caller before forwarding a
   assert.deepEqual(offline.state.remaining, ['@offline']);
   assert.equal(offline.state.accepted, 0);
   assert.match(offline.state.interrupted, /Подключите службу/);
+});
+
+test('oversized collection and match filters stop before gRPC while real rate limits keep their message', async t => {
+  const delivered = [];
+  const { telegram, port } = await fixture(t, {
+    saveCollection(call, done) {
+      delivered.push(['collection', TelegramSessions.service.SaveCollection.requestSerialize(call.request).length]);
+      done(null, {});
+    },
+    listMatches(call, done) {
+      if (call.request.search === 'limited') return done({ code: grpc.status.RESOURCE_EXHAUSTED });
+      delivered.push(['matches', TelegramSessions.service.ListMatches.requestSerialize(call.request).length]);
+      done(null, { items: [] });
+    },
+  });
+  await telegram.configure({ port, token });
+  const collection = 'ю'.repeat(4093) + 'x';
+  const search = 'ю'.repeat(4089) + 'x';
+  await telegram.saveCollection({ name: collection });
+  await telegram.listMatches({ search, limit: 25 });
+  assert.deepEqual(delivered, [['collection', 8192], ['matches', 8192]]);
+  await assert.rejects(telegram.saveCollection({ name: collection + 'x' }), /8 КиБ/);
+  await assert.rejects(telegram.listMatches({ search: search + 'x', limit: 25 }), /8 КиБ/);
+  await assert.rejects(telegram.listMatches({ search: 'limited' }), /Повторите попытку позже/);
+  assert.equal(delivered.length, 2);
 });

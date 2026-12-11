@@ -21,3 +21,11 @@ export function isLoopbackAddress(ip) {
     return false;
   }
 }
+
+export function requiresTls(ip) {
+  return !isLoopbackAddress(ip);
+}
+
+export function isValidTls(ip, tls) {
+  return typeof tls === 'boolean' && (tls || !requiresTls(ip));
+}

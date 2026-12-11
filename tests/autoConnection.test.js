@@ -3,6 +3,15 @@ import { setImmediate as flush } from 'node:timers/promises';
 import test from 'node:test';
 import grpc from '@grpc/grpc-js';
 import { createAutoConnection } from '../src/main/server/autoConnection.js';
+import { dockerDesktopExecutable } from '../src/main/server/localDeviceApproval.js';
+
+test('local approval resolves Docker Desktop on the Windows installation drive', () => {
+  const expected = 'D:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe';
+  assert.equal(dockerDesktopExecutable({ ProgramFiles: 'D:\\Program Files' }), expected);
+  assert.equal(dockerDesktopExecutable({ ProgramW6432: 'D:\\Program Files' }), expected);
+  assert.equal(dockerDesktopExecutable({ SystemRoot: 'D:\\Windows' }), expected);
+  assert.equal(dockerDesktopExecutable({}), null);
+});
 
 function fixture(t, savedToken = null) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
@@ -14,9 +23,7 @@ function fixture(t, savedToken = null) {
   const published = [];
   const network = { up: true, token: 'device-secret', approval: '', canApprove: true, enroll: null };
   const store = {
-    readServerEndpoint: () => endpoint,
-    readServerTransport: () => ({ port: 50052, tls: false }),
-    readServerCredentials: () => saved && { token: saved, port: 50052, tls: false },
+    readServerTarget: () => endpoint && { ip: endpoint.ip, healthPort: endpoint.port, port: 50052, tls: false },
     clearServerCredentials() { saved = null; },
     readEnrollmentProof: () => pendingProof,
     saveEnrollmentProof(proof) { pendingProof = proof; },
@@ -61,7 +68,10 @@ function fixture(t, savedToken = null) {
       if (!network.up) throw Object.assign(new Error('offline'), { code: grpc.status.UNAVAILABLE });
       return network.approval ? { approvalCode: network.approval } : { token: network.token };
     },
-    async approve(target, code) { calls.push(['approve', target.ip, code]); return network.canApprove; },
+    async approve(target, code) {
+      calls.push(['approve', target.ip, code]);
+      return network.approve ? network.approve(target) : network.canApprove;
+    },
   });
   t.after(manager.stop);
   return {
@@ -206,4 +216,20 @@ test('switching addresses discards delayed enrollment; disconnect cancels schedu
   assert.deepEqual(calls.map(call => call[0]), ['enroll', 'enroll']);
   assert.equal(manager.state().ip, '');
   assert.equal(manager.state().approvalCode, '');
+});
+
+test('a late approval from the previous server cannot suppress retries on the new one', async t => {
+  const { manager, network, advance, calls, switchEndpoint } = fixture(t);
+  const oldApproval = Promise.withResolvers();
+  network.approval = '9B1683FC';
+  network.approve = target => target.ip === '127.0.0.1' ? oldApproval.promise : false;
+  manager.sync();
+  await advance(0);
+  switchEndpoint('127.0.0.2');
+  await advance(0);
+  oldApproval.resolve(true);
+  await flush();
+  await advance(30_000);
+  assert.deepEqual(calls.filter(([method]) => method === 'approve').map(([, ip]) => ip),
+    ['127.0.0.1', '127.0.0.2', '127.0.0.2']);
 });

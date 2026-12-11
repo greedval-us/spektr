@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
 import { workspacePolling } from '../config/workspace.js';
-import { cleanupErrors, cleanupTitles as titles } from '../resources/sessionCleanup.js';
+import { startOrRecoverCleanup, validatePreview, validateProgress } from './sessionCleanup.js';
 
 export function useSessionCleanup(accountName, onChange) {
   const preview = shallowRef(null);
@@ -33,8 +33,6 @@ export function useSessionCleanup(accountName, onChange) {
 
   function showProgress(result) {
     if (!mounted) return;
-    if (result.accountName !== accountName || !result.jobId || !Object.hasOwn(titles, result.status) ||
-        (jobId.value && jobId.value !== result.jobId)) throw new Error(cleanupErrors.status);
     if (result.status !== progress.value?.status || result.jobId !== progress.value?.jobId) onChange();
     progress.value = result;
     jobId.value = result.jobId;
@@ -44,8 +42,7 @@ export function useSessionCleanup(accountName, onChange) {
   async function readPreview() {
     const result = await api.previewSessionCleanup({ accountName });
     if (!mounted) return;
-    if (result.accountName !== accountName || !result.previewId) throw new Error(cleanupErrors.preview);
-    preview.value = result;
+    preview.value = validatePreview(result, accountName);
   }
 
   function inspect(fresh = false) {
@@ -56,15 +53,16 @@ export function useSessionCleanup(accountName, onChange) {
       progress.value = null;
       const current = await api.getSessionCleanup({ accountName });
       if (!mounted) return;
-      if (current.status === 'running' || (!fresh && current.status !== 'idle')) showProgress(current);
-      else await readPreview();
+      if (current.status === 'running' || (!fresh && current.status !== 'idle')) {
+        showProgress(validateProgress(current, accountName));
+      } else await readPreview();
     });
   }
 
   function checkStatus() {
     return request(async () => {
       const result = await api.getSessionCleanup({ accountName, jobId: jobId.value });
-      showProgress(result);
+      if (mounted) showProgress(validateProgress(result, accountName, jobId.value));
     });
   }
 
@@ -74,19 +72,8 @@ export function useSessionCleanup(accountName, onChange) {
       jobId.value = preview.value.previewId;
       preview.value = null;
       confirmation.value = '';
-      try {
-        const result = await api.cleanSession({ accountName, previewId: jobId.value });
-        showProgress(result);
-      } catch (cause) {
-        if (!mounted) return;
-        // The server may already be working even if its initial reply did not arrive.
-        try {
-          const result = await api.getSessionCleanup({ accountName, jobId: jobId.value });
-          showProgress(result);
-        } catch {
-          throw cause;
-        }
-      }
+      const result = await startOrRecoverCleanup(api, { accountName, previewId: jobId.value }, () => mounted);
+      showProgress(result);
     });
   }
 

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ruleLimits } from '../../shared/config/ruleCatalog.js';
+import { isPositiveId } from '../../shared/config/telegram.js';
 import { rulesText as text } from '../resources/rules.js';
 import { actions } from '../resources/workspace.js';
 import { useRulesStore } from '../stores/rules.js';
@@ -15,6 +16,7 @@ const dialog = ref(null);
 const error = ref('');
 const kind = ref(props.item?.kind || 'phrase');
 const value = ref(props.item?.value || '');
+const invalidSender = computed(() => kind.value === 'sender' && value.value !== '' && !isPositiveId(value.value.trim()));
 const priority = ref(props.item?.priority ?? 0);
 const comment = ref(props.item?.comment || '');
 const collectionId = ref(props.item?.collectionId ?? store.collectionId);
@@ -35,6 +37,7 @@ async function submit() {
     const identity = props.item ? { id: props.item.id } : {};
     switch (props.mode) {
       case 'rule':
+        if (invalidSender.value) return;
         saved = await store.saveRule({ ...identity, kind: kind.value, value: value.value.trim(),
           priority: priority.value, comment: comment.value, collectionId: collectionId.value });
         notice = text.ruleSaved;
@@ -74,8 +77,10 @@ onBeforeUnmount(() => dialog.value?.close());
         </label>
         <label class="server-field preference-label" for="rule-value">{{ text[kind] }}
           <input id="rule-value" v-model="value" class="server-input" type="text" required autofocus
-            :inputmode="kind === 'sender' ? 'numeric' : 'text'" :pattern="kind === 'sender' ? '[1-9][0-9]*' : undefined" />
+            :inputmode="kind === 'sender' ? 'numeric' : 'text'" :aria-invalid="invalidSender"
+            :aria-describedby="invalidSender ? 'rule-sender-error' : undefined" />
         </label>
+        <p v-if="invalidSender" id="rule-sender-error" class="field-hint server-error" role="alert">{{ text.badSenderId }}</p>
         <div class="rules-fields">
           <label class="server-field preference-label" for="rule-priority">{{ text.priority }}
             <input id="rule-priority" v-model.number="priority" class="server-input" type="number" min="0"
@@ -103,7 +108,7 @@ onBeforeUnmount(() => dialog.value?.close());
         <button v-if="deleting" type="submit" class="ui-button action-button action-danger" data-confirm-delete
           :disabled="store.changing">{{ text.remove }}</button>
         <button v-else type="submit" :id="mode === 'rule' ? 'rule-submit' : 'collection-submit'"
-          class="ui-button action-button action-primary" :disabled="store.changing || !(mode === 'rule' ? value.trim() : name.trim())">
+          class="ui-button action-button action-primary" :disabled="store.changing || !(mode === 'rule' ? value.trim() && !invalidSender : name.trim())">
           {{ text.save }}
         </button>
       </div>

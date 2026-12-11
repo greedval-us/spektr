@@ -1,5 +1,5 @@
 import { computed, onMounted, ref, watch } from 'vue';
-import { DEFAULT_GRPC_PORT, DEFAULT_HEALTH_PORT, DEFAULT_SERVER_IP, isLoopbackAddress } from '../../shared/config/network.js';
+import { DEFAULT_GRPC_PORT, DEFAULT_HEALTH_PORT, DEFAULT_SERVER_IP, requiresTls } from '../../shared/config/network.js';
 import { useConnectionStore } from '../stores/connection.js';
 import { useServerEndpointStore } from '../stores/serverEndpoint.js';
 
@@ -9,10 +9,11 @@ export function useServerForm() {
   const ip = ref(server.health?.endpoint?.ip ?? DEFAULT_SERVER_IP);
   const port = ref(server.health?.endpoint?.port ?? DEFAULT_HEALTH_PORT);
   const grpcPort = ref(connection.access?.port ?? DEFAULT_GRPC_PORT);
-  const tls = ref(connection.access?.ip === ip.value ? connection.access.tls : !isLoopbackAddress(ip.value));
+  const tlsForHost = host => connection.access?.ip === host ? connection.access.tls : requiresTls(host);
+  const tls = ref(tlsForHost(ip.value));
 
   watch(ip, host => {
-    tls.value = connection.access?.ip === host ? connection.access.tls : !isLoopbackAddress(host);
+    tls.value = tlsForHost(host);
   }, { flush: 'sync' });
   watch([() => connection.access?.ip, () => connection.access?.port, () => connection.access?.tls], ([host, rpcPort, secure]) => {
     if (host && host === ip.value) {
@@ -25,7 +26,7 @@ export function useServerForm() {
     port.value = health.endpoint?.port ?? DEFAULT_HEALTH_PORT;
     if (!health.endpoint) {
       grpcPort.value = DEFAULT_GRPC_PORT;
-      tls.value = false;
+      tls.value = requiresTls(DEFAULT_SERVER_IP);
     } else if (connection.access?.ip === ip.value) {
       grpcPort.value = connection.access.port;
       tls.value = connection.access.tls;

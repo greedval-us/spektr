@@ -67,6 +67,13 @@
 .session-row-actions { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 3px 10px; }
 .session-row-actions label { min-block-size: 30px; min-inline-size: 0; cursor: pointer; }
 .session-row-actions input { flex: none; margin-inline: 0; }
+.session-journal-button {
+  min-block-size: 32px;
+  max-inline-size: 100%;
+  padding: 4px 7px;
+  color: var(--accent);
+  font-size: var(--type-control);
+}
 .session-cleanup-button {
   min-block-size: 30px;
   max-inline-size: 100%;

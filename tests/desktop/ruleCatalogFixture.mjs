@@ -24,6 +24,10 @@ export function ruleCatalogHandlers(token) {
       const { id, kind, value, priority, comment, collectionId } = request;
       const existing = rules.find(row => row.kind === kind && row.id === id);
       if (id && !existing) return done({ code: grpc.status.NOT_FOUND });
+      if (rules.some(row => row !== existing && row.kind === kind &&
+        row.value.toLowerCase().normalize('NFC') === value.toLowerCase().normalize('NFC'))) {
+        return done({ code: grpc.status.ALREADY_EXISTS });
+      }
       const key = kind === 'sender' ? value : existing?.id ?? String(nextPhraseId++);
       const row = { id: key, kind, value, priority, comment, collectionId, enabled: true };
       if (existing) Object.assign(existing, row);
