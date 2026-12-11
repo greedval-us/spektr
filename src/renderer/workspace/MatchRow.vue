@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import type { matchKinds } from '../../shared/config/telegram.js';
 import { formatMatchTime, matchesText as text } from '../resources/matches.js';
 import { rulesText } from '../resources/rules.js';
 import { matchBody } from './matchHighlights.js';
@@ -8,7 +9,7 @@ type Reason = {
   kind: 'phrase' | 'sender'; value: string; matchedText: string; priority: number; collection: string; comment: string;
 };
 type Observation = {
-  id: string; account: string; chatTitle: string; sender: string; sentAt: string; kind: 'message' | 'comment';
+  id: string; account: string; chatTitle: string; sender: string; sentAt: string; kind: keyof typeof matchKinds;
   text: string; postUrl: string; commentUrl: string; priority: number; reasons: Reason[];
 };
 const props = defineProps<{ item: Observation }>();

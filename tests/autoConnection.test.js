@@ -85,6 +85,26 @@ function fixture(t, savedToken = null) {
   };
 }
 
+test('retries reach their cap, then a successful restore resets the next failure delay', async t => {
+  const { manager, network, calls, advance } = fixture(t, 'device-secret');
+  network.up = false;
+  manager.sync();
+  await advance(0);
+  for (const delay of [1000, 2000, 4000, 8000, 16000, 30000]) await advance(delay);
+  assert.equal(calls.length, 7);
+  network.up = true;
+  await advance(29999);
+  assert.equal(manager.state().configured, false);
+  await advance(1);
+  assert.equal(manager.state().configured, true);
+  network.up = false;
+  await advance(8000);
+  assert.equal(manager.state().configured, false);
+  network.up = true;
+  await advance(1000);
+  assert.equal(manager.state().configured, true);
+});
+
 test('a remembered endpoint connects when the server starts late and recovers after an idle connection drops', async t => {
   const { manager, network, calls, telegram, advance, published } = fixture(t, 'device-secret');
   network.up = false;

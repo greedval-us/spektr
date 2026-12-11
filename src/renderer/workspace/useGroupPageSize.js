@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref } from 'vue';
+import { onScopeDispose, ref } from 'vue';
 import { groupPages } from '../config/workspace.js';
 
 export function useGroupPageSize() {
@@ -7,6 +7,6 @@ export function useGroupPageSize() {
   const size = ref(read());
   const resize = () => { size.value = read(); };
   viewport.addEventListener('change', resize);
-  onBeforeUnmount(() => viewport.removeEventListener('change', resize));
+  onScopeDispose(() => viewport.removeEventListener('change', resize));
   return size;
 }

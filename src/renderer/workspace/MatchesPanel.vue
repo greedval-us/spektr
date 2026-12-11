@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ruleLimits } from '../../shared/config/ruleCatalog.js';
+import { matchKinds } from '../../shared/config/telegram.js';
 import { matchFeed } from '../config/workspace.js';
 import { matchesText as text } from '../resources/matches.js';
 import { rulesText } from '../resources/rules.js';
@@ -73,8 +74,7 @@ onBeforeUnmount(() => {
       <select id="matches-kind" class="ui-select" :value="store.filters.kind"
         @change="filter('kind', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ text.allKinds }}</option>
-        <option value="message">{{ text.message }}</option>
-        <option value="comment">{{ text.comment }}</option>
+        <option v-for="kind in matchKinds" :key="kind" :value="kind">{{ text[kind] }}</option>
       </select>
     </label>
     <label class="preference-label" for="matches-collection">{{ rulesText.collection }}
@@ -85,13 +85,13 @@ onBeforeUnmount(() => {
       </select>
     </label>
     <label class="preference-label" for="matches-priority">{{ text.minPriority }}
-      <input id="matches-priority" class="server-input" type="number" min="0" step="1" :max="ruleLimits.maxPriority"
+      <input id="matches-priority" class="server-input" type="number" :min="ruleLimits.minPriority" step="1" :max="ruleLimits.maxPriority"
         :placeholder="text.anyPriority" :value="store.filters.minPriority" :aria-invalid="invalidPriority"
         :aria-describedby="invalidPriority ? 'matches-priority-error' : undefined" @input="priorityInput" />
     </label>
   </div>
   <p v-if="invalidPriority" id="matches-priority-error" class="field-hint server-error" role="alert">
-    {{ text.priorityHint(ruleLimits.maxPriority) }}
+    {{ text.priorityHint(ruleLimits.minPriority, ruleLimits.maxPriority) }}
   </p>
   <div class="queue-toolbar">
     <GroupPagination scope="matches" :label="text.navigation" :page="store.pageNumber" :has-next="!!store.nextBeforeId"

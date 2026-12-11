@@ -71,6 +71,18 @@ test('a restart restores the verified connection only for its original HTTP endp
   assert.deepEqual(store.readServerEndpoint(), endpoint);
 });
 
+test('a profile moved to a different keyring cannot recover or overwrite a pending approval proof on read', t => {
+  const { dir, file } = profile(t);
+  const proof = 'ab'.repeat(32);
+  const original = createSettingsStore(dir, keyring());
+  original.saveEnrollmentProof(proof);
+  const saved = readFileSync(file, 'utf8');
+  assert.equal(saved.includes(proof), false);
+  assert.equal(createSettingsStore(dir, keyring()).readEnrollmentProof(), null);
+  assert.equal(readFileSync(file, 'utf8'), saved);
+  assert.equal(original.readEnrollmentProof(), proof);
+});
+
 test('a locked keyring, unreadable credentials and failed writes never store a plaintext token', t => {
   const { dir, file } = profile(t);
   const endpoint = { ip: '::1', port: 3000 };

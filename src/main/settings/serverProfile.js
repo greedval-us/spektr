@@ -1,8 +1,8 @@
 import { isIP } from 'node:net';
 import { DEFAULT_GRPC_PORT, isValidPort, requiresTls } from '../../shared/config/network.js';
-import { ENROLLMENT_PROOF_PATTERN } from '../config/transport.js';
 import { connectionMessages } from '../resources/connection.js';
 import { matchesEndpoint, validServerToken } from '../server/endpoint.js';
+import { createProfileSecrets } from './profileSecrets.js';
 
 function validTransport(transport) {
   return isValidPort(transport.port) && typeof transport.tls === 'boolean';
@@ -14,24 +14,13 @@ function validCredentials(credentials, endpoint) {
 }
 
 export function createServerProfile(profile, safeStorage) {
-  function encryptionAvailable() {
-    return safeStorage?.isEncryptionAvailable() &&
-      (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
-  }
-
-  function seal(value) {
-    return safeStorage.encryptString(value).toString('base64');
-  }
-
-  function unseal(value) {
-    return safeStorage.decryptString(Buffer.from(value, 'base64'));
-  }
+  const secrets = createProfileSecrets(safeStorage);
 
   function readCredentials(data) {
     try {
       const { serverEndpoint, serverCredentials } = data ?? profile.read();
-      if (!serverEndpoint || typeof serverCredentials !== 'string' || !encryptionAvailable()) return null;
-      const credentials = JSON.parse(unseal(serverCredentials));
+      if (!serverEndpoint) return null;
+      const credentials = secrets.readCredentials(serverCredentials);
       return validCredentials(credentials, serverEndpoint) ? credentials : null;
     } catch {
       // A profile copied from another OS account cannot decrypt its saved connection.
@@ -70,22 +59,17 @@ export function createServerProfile(profile, safeStorage) {
     readServerCredentials: () => readCredentials(),
     readEnrollmentProof() {
       try {
-        const encrypted = profile.read().enrollmentProof;
-        if (!encrypted || !encryptionAvailable()) return null;
-        const proof = unseal(encrypted);
-        return ENROLLMENT_PROOF_PATTERN.test(proof) ? proof : null;
+        return secrets.readProof(profile.read().enrollmentProof);
       } catch { return null; }
     },
     saveEnrollmentProof(proof) {
-      if (!ENROLLMENT_PROOF_PATTERN.test(proof) || !encryptionAvailable()) return;
-      profile.write({ ...profile.read(), enrollmentProof: seal(proof) });
+      const enrollmentProof = secrets.sealProof(proof);
+      if (enrollmentProof) profile.write({ ...profile.read(), enrollmentProof });
     },
     saveServerCredentials(credentials) {
       const data = profile.read();
       if (!validCredentials(credentials, data.serverEndpoint)) throw new Error(connectionMessages.credentialsMismatch);
-      if (!encryptionAvailable()) throw new Error(connectionMessages.keyringUnavailable);
-      const { ip, healthPort, port, tls, token } = credentials;
-      data.serverCredentials = seal(JSON.stringify({ ip, healthPort, port, tls, token }));
+      data.serverCredentials = secrets.sealCredentials(credentials);
       delete data.enrollmentProof;
       delete data.serverTransport;
       profile.write(data);

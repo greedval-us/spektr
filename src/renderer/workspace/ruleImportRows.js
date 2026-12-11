@@ -46,7 +46,7 @@ export function parseRuleRows(rows) {
       continue;
     }
     if (sender && !isPositiveId(sender)) throw new Error(text.atRow(row, rulesText.badSenderId));
-    const numericPriority = Number(priority ?? 0);
+    const numericPriority = Number(priority ?? ruleLimits.defaultPriority);
     if (priority && (!/^\d+$/.test(priority) || !isRulePriority(numericPriority))) {
       throw new Error(text.atRow(row, text.badPriority));
     }

@@ -1,5 +1,5 @@
 import { isRulePriority } from '../../shared/config/ruleCatalog.js';
-import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
+import { matchKinds, TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { readTargetId } from './validation.js';
@@ -17,7 +17,7 @@ export function matchPage(input = {}) {
   for (const text of [search, collection]) {
     if (typeof text !== 'string' || !text.isWellFormed() || text.includes('\0')) throw new TelegramError(telegramMessages.invalidField);
   }
-  if (!['', 'message', 'comment'].includes(kind)) throw new TelegramError(telegramMessages.invalidField);
+  if (kind !== '' && !Object.values(matchKinds).includes(kind)) throw new TelegramError(telegramMessages.invalidField);
   if (minPriority !== '' && (typeof minPriority !== 'string' || !/^(0|[1-9]\d{0,9})$/.test(minPriority)
       || !isRulePriority(Number(minPriority)))) throw new TelegramError(telegramMessages.invalidField);
   if (beforeId !== '') readTargetId({ id: beforeId });

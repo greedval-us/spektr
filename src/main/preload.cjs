@@ -44,6 +44,7 @@ if (process.isMainFrame) {
     listCaptureScenarios: () => requestState('spektr:telegram:listCaptureScenarios'),
     saveCaptureScenario: input => requestState('spektr:telegram:saveCaptureScenario', input),
     deleteCaptureScenario: input => requestState('spektr:telegram:deleteCaptureScenario', input),
+    getChatCapture: input => requestState('spektr:telegram:getChatCapture', input),
     setChatCapture: input => requestState('spektr:telegram:setChatCapture', input),
     addTarget: target => requestState('spektr:telegram:addTarget', target),
     addTargets: text => requestState('spektr:telegram:addTargets', text),

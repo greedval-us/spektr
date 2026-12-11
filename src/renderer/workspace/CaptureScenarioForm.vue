@@ -8,11 +8,11 @@ const props = defineProps({ scenario: Object, collections: Array, busy: Boolean 
 const emit = defineEmits(['save', 'cancel']);
 const name = ref(props.scenario?.name ?? '');
 const collectionId = ref(props.scenario?.collectionId ?? '');
-const minPriority = ref(props.scenario?.minPriority ?? 0);
+const minPriority = ref(props.scenario?.minPriority ?? ruleLimits.defaultPriority);
 </script>
 
 <template>
-  <form @submit.prevent="emit('save', { id: scenario?.id, name: name.trim(), collectionId, minPriority })">
+  <form @submit.prevent="emit('save', { name: name.trim(), collectionId, minPriority })">
     <fieldset class="capture-form" :disabled="busy">
       <legend>{{ scenario ? text.editTitle : text.new }}</legend>
       <p v-if="scenario?.usageCount" class="field-hint">{{ text.linked(scenario.usageCount) }}</p>
@@ -28,7 +28,7 @@ const minPriority = ref(props.scenario?.minPriority ?? 0);
         </label>
         <label class="server-field preference-label">{{ text.priority }}
           <input v-model.number="minPriority" class="server-input" type="number" data-scenario-priority
-            required min="0" step="1" :max="ruleLimits.maxPriority" />
+            required :min="ruleLimits.minPriority" step="1" :max="ruleLimits.maxPriority" />
         </label>
       </div>
       <p class="field-hint">{{ text.threshold }}</p>

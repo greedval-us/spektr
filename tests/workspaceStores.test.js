@@ -94,14 +94,15 @@ test('a refreshed chat updates capture settings and a replaced account invalidat
   await refresh();
   const scope = effectScope();
   t.after(() => scope.stop());
-  const selection = scope.run(() => useChatSelection(() => 'reader', () => store.page, () => 'joined'));
+  const selection = scope.run(() => useChatSelection(() => 'reader', () => store.snapshotUserId, () => 'joined'));
   selection.toggle(chat);
   const reading = store.openDetails('reader', chat);
   current = { ...chat, paused: true, scenarioName: 'Срочное', scenarioId: '3' };
   await refresh();
   assert.deepEqual(store.selectedChat, current);
   selection.configure();
-  assert.deepEqual(selection.selection.value.chats, [current]);
+  assert.equal(selection.chosen.value.has(chat.chatId), true);
+  assert.deepEqual(selection.selection.value.chatIds, [chat.chatId]);
   snapshotUserId = '22';
   await refresh();
   pending.resolve({ membership: chat });

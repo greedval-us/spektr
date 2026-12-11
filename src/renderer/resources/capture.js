@@ -1,3 +1,4 @@
+import { captureFilters, membershipKinds } from '../../shared/config/capture.js';
 import { pages } from './navigation.js';
 
 export const captureText = {
@@ -10,7 +11,14 @@ export const captureText = {
   retry: 'Повторить',
   search: 'Название, @имя, ID или сценарий',
   filter: 'Фильтр чатов',
-  filters: { '': 'Все чаты', group: 'Группы', channel: 'Каналы', scenario: 'Со сценарием', paused: 'На паузе', default: 'Без настроек' },
+  filters: {
+    '': 'Все чаты',
+    [membershipKinds.group]: 'Группы',
+    [membershipKinds.channel]: 'Каналы',
+    [captureFilters.scenario]: 'Со сценарием',
+    [captureFilters.paused]: 'На паузе',
+    [captureFilters.default]: 'Без настроек',
+  },
   noResults: 'Нет чатов по этому запросу.',
   reset: 'Сбросить фильтры',
   mode: 'Состояние сбора',
@@ -40,7 +48,16 @@ export const captureText = {
   removed: 'Сценарий удалён.',
   updated: 'Изменения сценария сохранены для всех связанных чатов.',
   usage: count => 'Чатов — ' + count,
-  missing: 'Сценарий изменился. Обновите список чатов.',
+  missing: 'Сценарий недоступен. Обновите список сценариев или выберите другой.',
+  changed: 'Настройки чатов изменились. Проверьте их перед применением. Ваши правки сохранены в форме.',
+  scenarioChanged: 'Выбранный сценарий изменился. Проверьте коллекцию и порог приоритета перед назначением.',
+  departed: count => 'Недоступные чаты исключены из выбора (' + count + '). Проверьте оставшиеся чаты.',
+  noneLeft: 'Выбранные чаты больше недоступны. Вернитесь к списку и выберите другие.',
+  acknowledge: 'Продолжить с этим выбором',
+  currentSettings: 'Текущие настройки чатов',
+  checking: 'Проверяем выбранные чаты…',
+  refreshScenarios: 'Обновить список сценариев',
+  reloadScenario: 'Загрузить с сервера и сбросить правки',
   failure: 'Не удалось обновить настройки сбора.',
   loading: 'Загружаем сценарии…',
   outdated: 'Обновите Spektr Server для настройки сбора.',

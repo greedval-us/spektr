@@ -1,45 +1,40 @@
-import { computed, shallowRef, ref, watch } from 'vue';
+import { computed, shallowRef, ref, toValue, watch } from 'vue';
 import { captureLimits } from '../../shared/config/capture.js';
 
-export function useChatSelection(accountName, page, category) {
+export function useChatSelection(accountName, snapshotUserId, category) {
   const selecting = ref(false);
-  const chosen = shallowRef(new Map());
+  const chosen = shallowRef(new Set());
   const selection = shallowRef(null);
   const full = computed(() => chosen.value.size >= captureLimits.maxChats);
-  let identity;
 
   function reset() {
     selecting.value = false;
     selection.value = null;
-    chosen.value = new Map();
+    chosen.value = new Set();
   }
 
-  watch([accountName, category], reset);
-  watch(page, current => {
-    if (!current) return; // Paging temporarily clears the list.
-    if (identity !== current.snapshotUserId) reset();
-    identity = current.snapshotUserId;
-    if (chosen.value.size && current.memberships) {
-      const next = new Map(chosen.value);
-      for (const chat of current.memberships) {
-        if (next.has(chat.chatId)) next.set(chat.chatId, chat);
-      }
-      chosen.value = next;
-    }
-  }, { immediate: true });
+  // Paging can clear the current rows, but only a change of identity invalidates the selection.
+  watch([accountName, snapshotUserId, category], reset, { flush: 'sync' });
 
   function toggle(chat) {
-    const next = new Map(chosen.value);
+    const next = new Set(chosen.value);
     if (next.has(chat.chatId)) next.delete(chat.chatId);
-    else if (!full.value) next.set(chat.chatId, chat);
+    else if (!full.value) next.add(chat.chatId);
     chosen.value = next;
   }
 
   function configure(chat) {
-    const chats = chat ? [chat] : [...chosen.value.values()];
-    if (!identity || !chats.length) return;
-    selection.value = { accountName: accountName(), userId: identity, chats };
+    const chatIds = chat ? [chat.chatId] : [...chosen.value];
+    const userId = toValue(snapshotUserId);
+    if (!userId || !chatIds.length) return;
+    selection.value = { accountName: accountName(), userId, chatIds };
   }
 
-  return { selecting, chosen, selection, full, toggle, configure, reset };
+  function reconcile(chats) {
+    if (!selection.value || !chosen.value.size || chats.length === chosen.value.size) return;
+    chosen.value = new Set(chats.map(chat => chat.chatId));
+  }
+
+  return { selecting, chosen, selection, full, toggle, configure, reconcile, reset,
+    isCurrent: target => selection.value === target };
 }

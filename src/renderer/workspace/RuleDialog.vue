@@ -17,7 +17,7 @@ const error = ref('');
 const kind = ref(props.item?.kind || 'phrase');
 const value = ref(props.item?.value || '');
 const invalidSender = computed(() => kind.value === 'sender' && value.value !== '' && !isPositiveId(value.value.trim()));
-const priority = ref(props.item?.priority ?? 0);
+const priority = ref(props.item?.priority ?? ruleLimits.defaultPriority);
 const comment = ref(props.item?.comment || '');
 const collectionId = ref(props.item?.collectionId ?? store.collectionId);
 const name = ref(props.item?.name || '');
@@ -83,7 +83,7 @@ onBeforeUnmount(() => dialog.value?.close());
         <p v-if="invalidSender" id="rule-sender-error" class="field-hint server-error" role="alert">{{ text.badSenderId }}</p>
         <div class="rules-fields">
           <label class="server-field preference-label" for="rule-priority">{{ text.priority }}
-            <input id="rule-priority" v-model.number="priority" class="server-input" type="number" min="0"
+            <input id="rule-priority" v-model.number="priority" class="server-input" type="number" :min="ruleLimits.minPriority"
               :max="ruleLimits.maxPriority" step="1" required />
           </label>
           <label class="server-field preference-label" for="rule-collection">{{ text.collection }}

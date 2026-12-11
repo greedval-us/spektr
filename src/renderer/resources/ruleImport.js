@@ -31,7 +31,7 @@ export const importText = {
   missingHeader: 'Проверьте заголовки заполненных колонок.',
   missingValue: 'Заполните слово или ID.',
   numericId: 'Задайте текстовый формат ячейки и заново введите полный ID.',
-  badPriority: `Укажите целый приоритет от 0 до ${ruleLimits.maxPriority}.`,
+  badPriority: `Укажите целый приоритет от ${ruleLimits.minPriority} до ${ruleLimits.maxPriority}.`,
   badText: 'Проверьте текст ячейки.',
   atRow: (row, message) => `Строка ${row}. ${message}`,
 };

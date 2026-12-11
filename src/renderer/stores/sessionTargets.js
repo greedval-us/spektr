@@ -5,11 +5,13 @@ import { membershipDetailsText } from '../resources/sessions.js';
 
 export const useSessionTargetsStore = defineStore('session-targets', () => {
   const page = shallowRef(null);
+  const snapshotUserId = ref('');
   const selectedChat = shallowRef(null);
   const details = shallowRef(null);
   const detailsLoading = ref(false);
   const detailsError = ref('');
   let requestId = 0;
+  let viewId = 0;
   let detailsRequest = 0;
 
   function closeDetails() {
@@ -38,30 +40,36 @@ export const useSessionTargetsStore = defineStore('session-targets', () => {
     }
   }
 
-  function reset(expected = requestId) {
-    if (expected !== requestId) return;
+  function resetPage() {
+    ++requestId;
     page.value = null;
+  }
+
+  function reset(expected = viewId) {
+    if (expected !== viewId) return;
+    resetPage();
+    snapshotUserId.value = '';
     closeDetails();
-    return ++requestId;
+    return ++viewId;
   }
 
   async function load(accountName, category, beforeId, refresh = false, limit = groupPages.regular, filters = {}) {
-    const id = requestId;
+    const id = ++requestId;
     const query = { accountName, beforeId, limit };
     const result = category === 'joined'
       ? await window.spektrTelegram.listSessionMemberships({ ...query, refresh, ...filters })
       : await window.spektrTelegram.listSessionTargets({ ...query, category });
     if (id !== requestId) return;
+    if (snapshotUserId.value !== (result.snapshotUserId ?? '')) closeDetails();
+    snapshotUserId.value = result.snapshotUserId ?? '';
     if (selectedChat.value) {
-      if (page.value?.snapshotUserId !== result.snapshotUserId) closeDetails();
-      else {
-        const updated = result.memberships?.find(chat => chat.chatId === selectedChat.value.chatId);
-        if (updated) selectedChat.value = updated;
-      }
+      const updated = result.memberships?.find(chat => chat.chatId === selectedChat.value.chatId);
+      if (updated) selectedChat.value = updated;
     }
     page.value = result;
     return result;
   }
 
-  return { page, selectedChat, details, detailsLoading, detailsError, reset, load, closeDetails, openDetails };
+  return { page, snapshotUserId, selectedChat, details, detailsLoading, detailsError,
+    reset, resetPage, load, closeDetails, openDetails };
 });

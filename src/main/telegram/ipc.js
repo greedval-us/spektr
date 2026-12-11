@@ -6,7 +6,7 @@ export function registerTelegramIpc({ ipcMain, rendererUrl, getContents, telegra
   const actions = ['state', 'restore', 'listSessions', 'listSessionErrors', 'connectSession', 'deleteSession', 'startLogin', 'answerLogin',
     'cancelLogin', 'setParticipation', 'listTargets', 'listSessionTargets', 'listSessionMemberships', 'getSessionMembership',
     'addTarget', 'addTargets', 'deleteTarget', 'retryTarget',
-    'listCaptureScenarios', 'saveCaptureScenario', 'deleteCaptureScenario', 'setChatCapture',
+    'listCaptureScenarios', 'saveCaptureScenario', 'deleteCaptureScenario', 'getChatCapture', 'setChatCapture',
     'listRules', 'saveRule', 'importRules', 'deleteRule', 'saveCollection', 'deleteCollection', 'listMatches', 'openTelegramLink',
     'getMatchUnreadCount', 'markMatchesViewed',
     'previewSessionCleanup', 'cleanSession', 'getSessionCleanup'];

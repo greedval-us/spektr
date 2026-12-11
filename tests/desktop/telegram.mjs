@@ -144,17 +144,42 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     saveCaptureScenario({ request }, done) {
       assert.equal(request.collectionId, '12');
       assert.equal(request.minPriority, 4);
-      scenario = { ...request, id: '3', usageCount: 0 };
+      if (request.id) {
+        assert.equal(request.id, scenario.id);
+        assert.equal(request.version, scenario.version);
+        if (scenario.version === '1') {
+          scenario = { ...scenario, name: 'Обновлено на сервере', version: '2' };
+          return done({ code: grpc.status.ABORTED });
+        }
+      }
+      scenario = { ...request, id: '3', usageCount: 0, version: request.id ? '3' : '1' };
       done(null, scenario);
+    },
+    getChatCapture({ request }, done) {
+      assert.equal(request.accountName, 'desktop');
+      assert.equal(request.userId, '42');
+      done(null, { memberships: existingChats.filter(chat => request.chatIds.includes(chat.chatId)) });
     },
     setChatCapture({ request }, done) {
       assert.equal(request.accountName, 'desktop');
+      if (request.scenarioId) {
+        assert.equal(request.expectedScenarioVersion, scenario.version);
+        if (scenario.version === '3') {
+          scenario = { ...scenario, minPriority: 9, version: '4' };
+          return done({ code: grpc.status.ABORTED });
+        }
+      }
       assert.equal(request.userId, '42');
+      assert.deepEqual(request.expected, request.chatIds.map(chatId => {
+        const chat = existingChats.find(chat => chat.chatId === chatId);
+        return { chatId, paused: Boolean(chat.paused), scenarioId: chat.scenarioId || '' };
+      }));
       for (const id of request.chatIds) {
         const chat = existingChats.find(chat => chat.chatId === id);
         if (request.scenarioId !== undefined) {
           chat.scenarioId = request.scenarioId;
           chat.scenarioName = request.scenarioId ? scenario.name : '';
+          chat.scenarioVersion = request.scenarioId ? scenario.version : '';
         }
         if (request.paused !== undefined) chat.paused = request.paused;
       }

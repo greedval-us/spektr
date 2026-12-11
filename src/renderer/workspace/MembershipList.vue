@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { membershipKinds } from '../../shared/config/capture.js';
+import { captureText } from '../resources/capture.js';
+import { formatSyncedAt, membershipSyncMessage, membershipText } from '../resources/sessions.js';
+
+const props = defineProps({
+  page: { type: Object, required: true },
+  label: { type: String, required: true },
+  chosen: { type: Set, required: true },
+  selecting: Boolean,
+  full: Boolean,
+  filtered: Boolean,
+});
+defineEmits(['open', 'reset']);
+const syncMessage = computed(() => membershipSyncMessage(props.page));
+const syncedTime = computed(() => formatSyncedAt(props.page.syncedAt));
+</script>
+
+<template>
+  <p v-if="page.syncedAt && !page.snapshotUserId" class="field-hint">{{ captureText.outdated }}</p>
+  <div :data-membership-sync-state="page.syncState">
+    <p v-if="syncMessage" class="field-hint" role="status">{{ syncMessage }}</p>
+    <p v-if="syncedTime" class="field-hint">{{ membershipText.updated }} <time :datetime="page.syncedAt">{{ syncedTime }}</time></p>
+  </div>
+  <ul v-if="page.memberships.length" class="membership-list" :aria-label="label">
+    <li v-for="chat in page.memberships" :key="chat.chatId" :data-session-target-id="chat.chatId">
+      <button type="button" class="ui-button membership-open" :data-membership-open="chat.chatId"
+        :aria-pressed="selecting ? chosen.has(chat.chatId) : undefined" :disabled="selecting && full && !chosen.has(chat.chatId)"
+        @click="$emit('open', chat, $event.currentTarget)">
+        <span v-if="selecting" class="chat-check" aria-hidden="true">{{ chosen.has(chat.chatId) ? '✓' : '' }}</span>
+        <span class="membership-name">
+          <strong>{{ chat.title }}</strong>
+          <span class="field-hint">{{ chat.kind === membershipKinds.channel ? membershipText.channel : membershipText.group }}<template v-if="chat.username"> · @{{ chat.username }}</template></span>
+        </span>
+        <span v-if="chat.paused || chat.scenarioName" class="capture-badge" :class="{ paused: chat.paused }">
+          {{ chat.paused ? captureText.paused : chat.scenarioName }}
+        </span>
+        <span v-if="!selecting" class="disclosure-chevron" aria-hidden="true"></span>
+      </button>
+    </li>
+  </ul>
+  <p v-else-if="page.syncedAt" class="field-hint" role="status">
+    <template v-if="filtered">
+      {{ captureText.noResults }}
+      <button type="button" class="ui-button action-button" @click="$emit('reset')">{{ captureText.reset }}</button>
+    </template>
+    <template v-else>{{ membershipText.joinedEmpty }}</template>
+  </p>
+</template>

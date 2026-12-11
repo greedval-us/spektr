@@ -19,11 +19,26 @@ async function checkCaptureControls({ click, settle, evaluate, waitForId, readId
   await click('[data-configure-selected]');
   await settle(() => !!document.querySelector('[data-scenario-new]'));
   await click('[data-scenario-new]');
-  await input('[data-scenario-name]', 'Подборка');
+  await input('[data-scenario-name]', 'Черновик');
   await input('[data-scenario-collection]', '12');
   await input('[data-scenario-priority]', '4');
   await click('[data-scenario-save]');
   await settle(() => document.querySelector('[data-capture-scenario]')?.value === '3');
+  await click('[data-scenario-edit]');
+  await input('[data-scenario-name]', 'Подборка');
+  await click('[data-scenario-save]');
+  await settle(() => !!document.querySelector('[data-scenario-reload]'));
+  assert.equal(await evaluate(() => document.querySelector('[data-scenario-name]').value), 'Подборка');
+  await click('[data-scenario-reload]');
+  await settle(() => document.querySelector('[data-scenario-name]')?.value === 'Обновлено на сервере');
+  await input('[data-scenario-name]', 'Подборка');
+  await click('[data-scenario-save]');
+  await settle(() => document.querySelector('[data-capture-scenario]')?.selectedOptions[0]?.textContent === 'Подборка');
+  await click('[data-capture-apply]');
+  await settle(() => !!document.querySelector('[data-capture-review]') &&
+    document.querySelector('.capture-summary')?.textContent.includes('· 9'));
+  assert.equal(await evaluate(() => document.querySelector('[data-capture-apply]').disabled), true);
+  await click('[data-capture-acknowledge]');
   await click('[data-capture-apply]');
   await settle(() => document.querySelector('[data-membership-open="-1007"]')?.innerText.includes('Подборка'));
   await input('[data-chat-filter]', 'scenario');
@@ -77,8 +92,15 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   await click('[data-session-page="previous"]');
   await waitForId('-1001');
   await checkCaptureControls({ click, settle, evaluate, waitForId, readIds });
-  await click('[data-membership-open="-1001"]');
-  await settle(() => document.querySelector('[data-membership-detail="-1001"]')?.innerText.includes('Читаем и обсуждаем книги'));
+  // Open the card in the same turn as the input, before the debounced search runs.
+  await evaluate(() => {
+    const search = document.querySelector('[data-chat-search]');
+    search.value = 'подключения 0';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('[data-membership-open="-1001"]').click();
+  });
+  await settle(() => document.querySelectorAll('[data-membership-open]').length === 1 &&
+    document.querySelector('[data-membership-detail="-1001"]')?.innerText.includes('Читаем и обсуждаем книги'));
   const details = await evaluate(() => document.querySelector('[data-membership-detail="-1001"]').innerText);
   assert.match(details, /-1001/);
   assert.match(details, /132/);
@@ -98,6 +120,12 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   });
   await click('[data-capture-apply]');
   await settle(() => document.querySelector('[data-membership-open="-1001"] .paused')?.innerText.includes('На паузе'));
+  await evaluate(() => {
+    const search = document.querySelector('[data-chat-search]');
+    search.value = '';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await waitForId('-1002');
   await click('[data-membership-open="-1001"]');
   await settle(() => !!document.querySelector('[data-membership-detail="-1001"]'));
   await resizeTo(360, 600);

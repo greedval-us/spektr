@@ -7,7 +7,7 @@ export const matchesText = {
   comment: 'Комментарий',
   minPriority: 'Приоритет от',
   anyPriority: 'Любой',
-  priorityHint: maximum => 'Введите целое число от 0 до ' + maximum + '.',
+  priorityHint: (minimum, maximum) => 'Введите целое число от ' + minimum + ' до ' + maximum + '.',
   source: 'Время и источник',
   content: 'Событие',
   reasons: 'Сработавшие правила',

@@ -38,19 +38,31 @@ export const participationMessages = Object.freeze({
   telegram_wait: 'Telegram временно ограничил вступления для этого аккаунта. Попробуйте позже.',
 });
 
+const scenarioChanged = 'Сценарий уже изменён. Загрузите актуальную версию и проверьте свои изменения.';
+const sessionChanged = 'Сменился аккаунт Telegram. Откройте список заново.';
+const updateCaptureServer = 'Обновите Spektr Server для работы с версиями сценариев.';
+
 export const rpcMethodMessages = Object.freeze({
   saveCaptureScenario: {
+    [grpc.status.ABORTED]: scenarioChanged,
     [grpc.status.ALREADY_EXISTS]: 'Сценарий с таким названием уже существует.',
     [grpc.status.NOT_FOUND]: 'Сценарий или коллекция удалены. Откройте настройки заново.',
   },
   deleteCaptureScenario: {
+    [grpc.status.ABORTED]: scenarioChanged,
+    [grpc.status.NOT_FOUND]: 'Сценарий уже удалён. Обновите список.',
     [grpc.status.FAILED_PRECONDITION]: 'Сценарий используется. Сначала снимите его со всех чатов.',
   },
   deleteCollection: {
     [grpc.status.FAILED_PRECONDITION]: 'Коллекция используется в сценарии сбора. Сначала измените или удалите сценарий.',
   },
+  getChatCapture: {
+    [grpc.status.ABORTED]: sessionChanged,
+    [grpc.status.UNIMPLEMENTED]: updateCaptureServer,
+  },
   setChatCapture: {
-    [grpc.status.ABORTED]: 'Сменился аккаунт Telegram. Откройте список заново.',
+    [grpc.status.ABORTED]: 'Изменился аккаунт, сценарий или настройки чатов. Проверьте актуальные данные перед сохранением.',
+    [grpc.status.FAILED_PRECONDITION]: 'Для назначения сценария обновите клиент и заново откройте настройки сбора.',
     [grpc.status.NOT_FOUND]: 'Чат или сценарий больше недоступен. Обновите список и повторите выбор.',
   },
   createSession: {

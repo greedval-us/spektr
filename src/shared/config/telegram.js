@@ -1,3 +1,5 @@
+export const matchKinds = Object.freeze({ message: 'message', comment: 'comment' });
+
 export const TELEGRAM_LIMIT = Object.freeze({
   accountNameBytes: 64,
   phoneNumberBytes: 64,
