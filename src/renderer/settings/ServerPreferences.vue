@@ -1,15 +1,17 @@
-<script setup>
+<script setup lang="ts">
+import { onMounted } from 'vue';
 import { DEFAULT_SERVER_IP, MIN_PORT, MAX_PORT, requiresTls } from '../../shared/config/network.js';
 import { serverFormText as text, serverStatusText } from '../resources/settings.js';
 import { useConnectionStore } from '../stores/connection.ts';
 import { useServerEndpointStore } from '../stores/serverEndpoint.ts';
 import { useServerForm } from './useServerForm.js';
 
-defineProps({ returnLabel: String });
-defineEmits(['return']);
+defineProps<{ returnLabel?: string }>();
+defineEmits<{ return: [] }>();
 const connection = useConnectionStore();
 const server = useServerEndpointStore();
 const { ip, port, grpcPort, tls, sameEndpoint, status, submit } = useServerForm();
+onMounted(server.read);
 </script>
 
 <template>

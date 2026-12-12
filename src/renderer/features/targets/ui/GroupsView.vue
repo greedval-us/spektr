@@ -1,5 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { nextTick } from 'vue';
+import type { Access } from '../../../api/types.ts';
 import { pages } from '../../../resources/navigation.js';
 import { groupTabs as tabs, queueText } from '../../../resources/targets.js';
 import ConnectionPrompt from '../../../layout/ConnectionPrompt.vue';
@@ -7,9 +8,9 @@ import SectionTabs from '../../../layout/SectionTabs.vue';
 import TargetImport from './TargetImport.vue';
 import TargetQueue from './TargetQueue.vue';
 
-defineProps({ access: { type: Object, default: null }, restoring: Boolean });
-defineEmits(['open-connection', 'open-sessions', 'retry']);
-const active = defineModel('tab', { type: String, default: 'queue' });
+defineProps<{ access: Access | null; restoring: boolean }>();
+defineEmits<{ 'open-connection': []; 'open-sessions': [] }>();
+const active = defineModel<string>('tab', { required: true });
 
 async function showQueue() {
   active.value = 'queue';
@@ -35,8 +36,7 @@ async function openImport() {
           <TargetQueue v-if="tab.id === 'queue'" @open-sessions="$emit('open-sessions')" @open-import="openImport" />
           <TargetImport v-else @show-queue="showQueue" />
         </template>
-        <ConnectionPrompt v-else-if="access && !restoring" :access="access"
-          @retry="$emit('retry')" @connect="$emit('open-connection')" />
+        <ConnectionPrompt v-else-if="access && !restoring" :access="access" @connect="$emit('open-connection')" />
         <p v-else class="field-hint" role="status">{{ queueText.checking }}</p>
       </div>
     </div>

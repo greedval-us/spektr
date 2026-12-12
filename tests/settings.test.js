@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createSettingsStore } from '../src/main/settings/store.js';
+import { createServerProfile } from '../src/main/settings/serverProfile.js';
 import { registerSettingsIpc } from '../src/main/settings/ipc.js';
+import { DEFAULT_GRPC_PORT } from '../src/shared/config/network.js';
 
 const defaults = {
   theme: 'system', hidden: false, fontFamily: 'system', fontSize: 'standard', palette: 'blue',
@@ -144,6 +146,75 @@ test('the connection target follows endpoint and transport changes without expos
   assert.deepEqual(store.readServerTarget(), { ip: '192.0.2.1', healthPort: 3001, port: 50051, tls: true });
   store.saveServerEndpoint(null);
   assert.equal(store.readServerTarget(), null);
+});
+
+for (const [field, changed] of Object.entries({ ip: '127.0.0.2', healthPort: 3001, port: 50124, tls: true })) {
+  test(`changing only ${field} invalidates the encrypted connection and pending approval once`, t => {
+    const { dir, file } = profile(t);
+    const vault = keyring();
+    const decrypt = t.mock.method(vault, 'decryptString');
+    const store = createSettingsStore(dir, vault);
+    const target = { ip: '127.0.0.1', healthPort: 3000, port: 50123, tls: false };
+    store.saveServerEndpoint({ ip: target.ip, port: target.healthPort }, target);
+    store.saveServerCredentials({ ...target, token: 'private' });
+    store.saveEnrollmentProof('ab'.repeat(32));
+    const before = store.serverEndpointRevision();
+    const next = { ...target, [field]: changed };
+    const address = { ip: next.ip, port: next.healthPort };
+    store.saveServerEndpoint(address, next);
+    assert.equal(decrypt.mock.callCount(), field === 'ip' || field === 'healthPort' ? 0 : 1);
+    assert.equal(store.serverEndpointRevision(), before + 1);
+    assert.deepEqual(store.readServerTarget(), next);
+    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    assert.deepEqual(saved.serverTransport, { port: next.port, tls: next.tls });
+    assert.ok(!Object.hasOwn(saved, 'serverCredentials'));
+    assert.ok(!Object.hasOwn(saved, 'enrollmentProof'));
+    store.saveServerEndpoint(address, next);
+    assert.equal(store.serverEndpointRevision(), before + 1);
+  });
+}
+
+test('legacy HTTP-only profiles keep the pending approval when explicitly saving their default transport', t => {
+  for (const [ip, tls] of [['127.0.0.1', false], ['192.0.2.1', true]]) {
+    const { dir, file } = profile(t);
+    const endpoint = { ip, port: 3000 };
+    const vault = keyring();
+    const proof = 'ab'.repeat(32);
+    writeFileSync(file, JSON.stringify({ serverEndpoint: endpoint, future: true }));
+    createSettingsStore(dir, vault).saveEnrollmentProof(proof);
+    const store = createSettingsStore(dir, vault);
+    const previous = store.readServerTarget();
+    store.saveServerEndpoint(endpoint, { port: DEFAULT_GRPC_PORT, tls });
+    assert.deepEqual(store.readServerTarget(), previous);
+    assert.equal(store.readEnrollmentProof(), proof);
+    assert.equal(store.serverEndpointRevision(), 0);
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).future, true);
+  }
+});
+
+test('saving the HTTP address alone preserves encrypted custom transport, even when locked', t => {
+  const { dir, file } = profile(t);
+  const endpoint = { ip: '127.0.0.1', port: 3000 };
+  const credentials = { ip: endpoint.ip, healthPort: endpoint.port, port: 50123, tls: true, token: 'private' };
+  const store = createSettingsStore(dir, keyring());
+  store.saveServerEndpoint(endpoint);
+  store.saveServerCredentials(credentials);
+  const locked = createSettingsStore(dir);
+  locked.saveServerEndpoint(endpoint);
+  assert.equal(locked.serverEndpointRevision(), 0);
+  assert.deepEqual(store.readServerCredentials(), credentials);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).serverTransport, undefined);
+  locked.saveServerEndpoint(endpoint, { port: DEFAULT_GRPC_PORT, tls: false });
+  assert.equal(locked.serverEndpointRevision(), 1);
+  assert.equal(store.readServerCredentials(), null);
+});
+
+test('a failed save neither changes the loaded settings nor increments the revision', () => {
+  const data = Object.freeze({ serverEndpoint: { ip: '127.0.0.1', port: 3000 }, enrollmentProof: 'sealed' });
+  const store = createServerProfile({ read: () => data, write() { throw new Error('failed write'); } });
+  assert.throws(() => store.saveServerEndpoint(null), /failed write/);
+  assert.equal(store.serverEndpointRevision(), 0);
+  assert.deepEqual(store.readServerEndpoint(), data.serverEndpoint);
 });
 
 test('bad JSON and non-object files recover when the user saves a setting', t => {

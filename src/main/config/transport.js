@@ -1,11 +1,11 @@
-import { transportLimits } from '../../shared/contracts/transport.js';
+import { healthEndpoint, transportLimits } from '../../shared/contracts/transport.js';
 
 export const MAX_GRPC_REQUEST_BYTES = transportLimits.maxRequestBytes;
 export const MAX_GRPC_RESPONSE_BYTES = transportLimits.maxFeedPageBytes;
 export const MAX_RESPONSE_STREAM_BYTES = 64 * 1024 * 1024;
 
 export const REQUEST_TIMEOUT = Object.freeze({
-  healthMs: 5000,
+  healthMs: healthEndpoint.timeoutMs,
   enrollmentMs: 5000,
   dockerMs: 5000,
   probeMs: 5000,

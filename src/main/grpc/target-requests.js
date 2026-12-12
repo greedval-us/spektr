@@ -1,19 +1,24 @@
+// @ts-check
+/** @import { BoundCall, WireOutput } from './wire.ts' */
 import grpc from '@grpc/grpc-js';
 import { isPositiveId, TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { MAX_GRPC_REQUEST_BYTES } from '../config/transport.js';
 import { telegramMessages } from '../resources/telegram.js';
-import { rpcError, TelegramError } from './errors.js';
+import { hasRpcCode, TelegramError } from './errors.js';
 import { TelegramSessions } from './protocol.js';
 
+/** @param {unknown} reference @returns {reference is string} */
 export function validReference(reference) {
   return typeof reference === 'string' && reference.length > 0 && reference.length <= TELEGRAM_LIMIT.targetReferenceCodeUnits;
 }
 
+/** @param {unknown} reference */
 export function readReference(reference) {
-  if (!validReference(reference)) throw rpcError(grpc.status.INVALID_ARGUMENT);
+  if (!validReference(reference)) throw TelegramError.invalidInput(telegramMessages.invalidReference);
   return reference;
 }
 
+/** @param {string[]} entries @param {number} start @param {boolean} refreshMemberships */
 function nextBatch(entries, start, refreshMemberships) {
   const { requestSerialize } = TelegramSessions.service.AddTargets;
   const references = [];
@@ -28,19 +33,24 @@ function nextBatch(entries, start, refreshMemberships) {
   return { references, refreshMemberships };
 }
 
+/** @param {WireOutput<'addTargets'>} reply @param {number} size */
 function validatedReply(reply, size) {
   const { targetIds, errorCode } = reply ?? {};
-  const complete = errorCode === '' && targetIds?.length === size;
-  const interrupted = targetIds?.length < size && Object.hasOwn(grpc.status, errorCode) && grpc.status[errorCode] > 0;
-  if ((!complete && !interrupted) || !Array.isArray(targetIds) || !targetIds.every(id => id === '' || isPositiveId(id))) {
-    throw new TelegramError(telegramMessages.invalidImportResult);
+  if (Array.isArray(targetIds) && targetIds.every(id => id === '' || isPositiveId(id))) {
+    if (errorCode === '' && targetIds.length === size) return { targetIds, status: grpc.status.OK };
+    if (targetIds.length < size && Object.hasOwn(grpc.status, errorCode)) {
+      const status = grpc.status[/** @type {keyof typeof grpc.status} */ (errorCode)];
+      if (Number.isInteger(status) && status > grpc.status.OK) return { targetIds, status };
+    }
   }
-  return reply;
+  throw TelegramError.invalidResponse(telegramMessages.invalidImportResult);
 }
 
 // Capability detection is scoped to this import and its original channel.
+/** @param {BoundCall<'addTarget' | 'addTargets'>} call */
 export function createTargetSender(call) {
   let batchSupported = true;
+  /** @param {string[]} entries @param {number} start @param {boolean} refreshMemberships */
   return async (entries, start, refreshMemberships) => {
     if (batchSupported) {
       const batch = nextBatch(entries, start, refreshMemberships);
@@ -48,16 +58,18 @@ export function createTargetSender(call) {
         try {
           return validatedReply(await call('addTargets', batch), batch.references.length);
         } catch (error) {
-          if (error.code !== grpc.status.UNIMPLEMENTED) throw error;
+          if (!hasRpcCode(error, grpc.status.UNIMPLEMENTED)) throw error;
           batchSupported = false;
         }
       }
     }
     try {
-      const target = await call('addTarget', { reference: entries[start], refreshMemberships });
+      const target = await call('addTarget', { reference: readReference(entries[start]), refreshMemberships });
       return validatedReply({ targetIds: [target?.id], errorCode: '' }, 1);
     } catch (error) {
-      if (error.code === grpc.status.INVALID_ARGUMENT) return { targetIds: [''], errorCode: '' };
+      if (hasRpcCode(error, grpc.status.INVALID_ARGUMENT)) {
+        return validatedReply({ targetIds: [''], errorCode: '' }, 1);
+      }
       throw error;
     }
   };

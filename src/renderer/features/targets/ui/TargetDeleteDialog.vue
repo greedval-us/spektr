@@ -1,17 +1,14 @@
-<script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import type { DeleteTarget } from '../../../api/types.ts';
 import { queueText as text } from '../../../resources/targets.js';
 import { actions } from '../../../resources/workspace.js';
-import { useTargetQueueStore } from '../stores/targetQueue.ts';
+import { useTargetQueueStore, type RemovalResult } from '../stores/targetQueue.ts';
 
-const props = defineProps({
-  name: { type: String, required: true },
-  request: { type: Object, required: true },
-  accountName: { type: String, default: '' },
-});
-const emit = defineEmits(['close', 'complete']);
+const props = defineProps<{ name: string; request: DeleteTarget; accountName: string }>();
+const emit = defineEmits<{ close: []; complete: [result: RemovalResult] }>();
 const queue = useTargetQueueStore();
-const dialog = ref(null);
+const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const error = ref('');
 
 async function submit() {
@@ -19,11 +16,11 @@ async function submit() {
   try {
     const result = await queue.remove(props.request);
     if (result) emit('complete', result);
-  } catch (cause) { error.value = cause.message; }
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : text.invalidResult; }
 }
 
 watch(() => queue.generation, () => emit('close'), { flush: 'sync' });
-onMounted(() => dialog.value.showModal());
+onMounted(() => dialog.value?.showModal());
 onBeforeUnmount(() => dialog.value?.close());
 </script>
 

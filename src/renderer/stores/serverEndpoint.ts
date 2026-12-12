@@ -5,11 +5,13 @@ import { ref, shallowRef } from 'vue';
 import { connectionText } from '../resources/settings.js';
 import { useConnectionStore } from './connection.ts';
 
+type OperationStatus = 'checking' | 'loading' | 'disconnecting';
+
 export const useServerEndpointStore = defineStore('server-endpoint', () => {
   const api = useServerApi();
   const connection = useConnectionStore();
   const health = shallowRef<Health | Disconnected | null>(null);
-  const pending = ref('');
+  const pending = ref<OperationStatus | ''>('');
   const error = ref('');
   let currentRequest: Promise<void> | undefined;
 
@@ -23,7 +25,7 @@ export const useServerEndpointStore = defineStore('server-endpoint', () => {
     }
   }
 
-  function request(status: 'checking' | 'loading' | 'disconnecting', operation: ServerApi['read'], changesEndpoint = false) {
+  function request(status: OperationStatus, operation: ServerApi['read'], changesEndpoint = false) {
     if (currentRequest) return currentRequest;
     pending.value = status;
     error.value = '';

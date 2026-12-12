@@ -1,7 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { storeToRefs } from 'pinia';
 import { shallowRef, useTemplateRef, watch } from 'vue';
-import { connectedNotice, sessionText } from '../../../resources/sessions.js';
+import { sessionText } from '../../../resources/sessions.js';
+import type { ConnectedSession } from '../../../api/types.ts';
 import { actions } from '../../../resources/workspace.js';
 import { useSessionsStore } from '../stores/sessions.ts';
 import SessionLogin from './SessionLogin.vue';
@@ -13,15 +14,12 @@ import SessionRow from './SessionRow.vue';
 import { useSessionDialogs } from '../useSessionDialogs.ts';
 import { useSessionPolling } from '../useSessionPolling.ts';
 
-const props = defineProps({
-  authorized: { type: Boolean, required: true },
-  pendingLogin: { type: Boolean, default: false },
-});
-const emit = defineEmits(['request-login', 'login-opened']);
+const props = defineProps<{ authorized: boolean; pendingLogin?: boolean }>();
+const emit = defineEmits<{ 'request-login': []; 'login-opened': [] }>();
 const store = useSessionsStore();
 const { sessions, ready, busy, error, notice } = storeToRefs(store);
 const creating = shallowRef(false);
-const newButton = useTemplateRef('newButton');
+const newButton = useTemplateRef<HTMLButtonElement>('newButton');
 const { dialog, openDialog, closeDialog } = useSessionDialogs(sessions, newButton);
 
 function openForm() {
@@ -30,14 +28,13 @@ function openForm() {
     return;
   }
   creating.value = true;
-  notice.value = '';
+  store.clearNotice();
   error.value = '';
 }
 
-async function closeForm(accountName) {
+async function closeForm(connected?: ConnectedSession) {
   creating.value = false;
-  if (accountName) notice.value = connectedNotice(accountName);
-  await waitForList();
+  await waitForList(connected);
   newButton.value?.focus();
 }
 
@@ -85,7 +82,7 @@ const { pollError, refreshCounts, waitForList } = useSessionPolling(store, () =>
     <SessionCleanup v-if="dialog?.kind === 'cleanup'" :key="dialog.accountName" :account-name="dialog.accountName"
       @changed="store.refresh()" @close="closeDialog" />
     <SessionDeleteDialog v-if="dialog?.kind === 'delete'" :account-name="dialog.accountName"
-      :expected-revision="dialog.revision" @close="closeDialog" />
+      :expected-revision="dialog.revision ?? ''" @close="closeDialog" />
     <SessionErrorJournal v-if="dialog?.kind === 'journal'" :key="dialog.accountName" :account-name="dialog.accountName"
       @close="closeDialog" />
   </section>

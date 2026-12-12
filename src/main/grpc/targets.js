@@ -1,5 +1,9 @@
+// @ts-check
+/** @import { TargetsApi } from '../../shared/desktop.ts' */
+/** @import { UnaryTransport, WireInput } from './wire.ts' */
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
+import { membershipDetails, membershipPage } from './membership-replies.js';
 import { membershipFilters } from './capture.js';
 import { importTargets } from './import-targets.js';
 import { readReference } from './target-requests.js';
@@ -7,6 +11,7 @@ import { readAccountName, readChatId, readExpectedUserId, readTargetId, targetPa
 
 export { parseTargetLines } from './import-targets.js';
 
+/** @param {UnaryTransport} transport @returns {TargetsApi} */
 export function createTargetActions(transport) {
   const { unary } = transport;
   return {
@@ -17,6 +22,7 @@ export function createTargetActions(transport) {
         if (input.accountName !== undefined || input.chatId !== undefined || input.expectedUserId !== undefined) {
           throw TelegramError.invalidInput();
         }
+        /** @type {WireInput<'deleteTarget'>} */
         const selection = { id: readTargetId(input) };
         if (input.expectedAccountName !== undefined) selection.expectedAccountName = input.expectedAccountName === ''
           ? '' : readAccountName({ accountName: input.expectedAccountName });
@@ -33,18 +39,19 @@ export function createTargetActions(transport) {
     listSessionTargets(input) {
       const accountName = readAccountName(input);
       const category = input?.category;
-      if (category !== 'joined' && category !== 'waiting') throw new TelegramError(telegramMessages.missingCategory);
+      if (category !== 'joined' && category !== 'waiting') throw TelegramError.invalidInput(telegramMessages.missingCategory);
       return unary('listSessionTargets', { accountName, category, ...targetPage(input) });
     },
     listSessionMemberships(input) {
       const accountName = readAccountName(input);
       const refresh = input?.refresh ?? false;
-      if (typeof refresh !== 'boolean') throw new TelegramError(telegramMessages.invalidRefresh);
-      return unary('listSessionMemberships', { accountName, ...targetPage(input), refresh, ...membershipFilters(input) });
+      if (typeof refresh !== 'boolean') throw TelegramError.invalidInput(telegramMessages.invalidRefresh);
+      return unary('listSessionMemberships', { accountName, ...targetPage(input), refresh, ...membershipFilters(input) })
+        .then(membershipPage);
     },
     getSessionMembership: input => unary('getSessionMembership', {
       accountName: readAccountName(input), chatId: readChatId(input),
-    }),
+    }).then(membershipDetails),
     addTarget: input => unary('addTarget', {
       reference: readReference(input?.reference), refreshMemberships: true,
     }),

@@ -1,8 +1,8 @@
 import { onScopeDispose, shallowRef } from 'vue';
 import type { loginFields } from '../../resources/sessions.js';
-import type { LoginApi } from '../../api/types.ts';
+import type { ConnectedSession, LoginApi } from '../../api/types.ts';
 
-export function useSessionLogin(api: LoginApi, onConnected: (name: string) => void, onCancel: () => void) {
+export function useSessionLogin(api: LoginApi, onConnected: (account: ConnectedSession) => void, onCancel: () => void) {
   const name = shallowRef('');
   const phone = shallowRef('');
   const challenge = shallowRef<'' | keyof typeof loginFields>('');
@@ -28,7 +28,7 @@ export function useSessionLogin(api: LoginApi, onConnected: (name: string) => vo
       if (attempt !== current) return;
       if (step.connected) {
         active = false;
-        onConnected(step.connected.accountName);
+        onConnected(step.connected);
         return;
       }
       challenge.value = step.challenge.kind;

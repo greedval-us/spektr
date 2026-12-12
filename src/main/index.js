@@ -11,8 +11,7 @@ import { registerServerIpc } from './connection/ipc.js';
 import { registerSettingsIpc } from './settings/ipc.js';
 import { createSettingsStore } from './settings/store.js';
 import { createTelegramClient } from './grpc/client.js';
-import { registerTelegramIpc } from './grpc/ipc.js';
-import { openTelegramLink } from './grpc/matches.js';
+import { registerTelegramIpc, telegramHandlers } from './grpc/ipc.js';
 
 app.setName(DESKTOP_APP.name);
 app.setAppUserModelId(DESKTOP_APP.windowsAppId);
@@ -49,8 +48,7 @@ function start() {
     connection: createServerConnection(store, connection.sync),
   });
   registerTelegramIpc({ ipcMain, rendererUrl, getContents,
-    telegram: { ...telegram, state: connection.state, restore: connection.wake,
-      openTelegramLink: url => openTelegramLink(url, link => shell.openExternal(link)) } });
+    telegram: telegramHandlers(telegram, connection, url => shell.openExternal(url)) });
   app.once('before-quit', connection.stop);
   connection.sync();
   const showWindow = () => mainWindow.open().catch(reportStartupError);

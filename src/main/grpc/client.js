@@ -1,3 +1,8 @@
+// @ts-check
+/** @import { Endpoint, TelegramCalls } from '../../shared/desktop.ts' */
+/** @import { Profile, Transport } from '../connection/ports.ts' */
+/** @import { UnaryTransport } from './wire.ts' */
+/** @import { LoginStream } from './login.js' */
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { REQUEST_TIMEOUT } from '../config/transport.js';
 import { telegramMessages } from '../resources/telegram.js';
@@ -11,8 +16,23 @@ import { createCaptureActions } from './capture.js';
 import { createTelegramTransport } from './transport.js';
 import { field, readAccountName } from './validation.js';
 
+/** @typedef {ReturnType<typeof import('../settings/serverProfile.js').createServerProfile>} ServerProfile */
+/** @typedef {Pick<ServerProfile, 'readServerEndpoint'> & Partial<Pick<ServerProfile,
+ *   'serverEndpointRevision' | 'readServerCredentials' | 'saveServerCredentials' | 'clearServerCredentials'>>} ClientStore */
+/** @typedef {Transport & {refreshEndpoint(snapshot?: Profile): Endpoint | null}} ClientConnection */
+/** @typedef {ClientConnection & Omit<UnaryTransport, 'activeChannel'> & {
+ *   activeChannel(): {openLoginStream(): LoginStream}
+ * }} ClientTransport */
+// The IPC adapter supplies the connection state and external link handler.
+// Cancellation runs synchronously when the channel is reset.
+/** @typedef {ClientConnection & Omit<TelegramCalls, 'state' | 'restore' | 'openTelegramLink' | 'cancelLogin'>
+ *   & {cancelLogin(): void}} TelegramClient */
+
+/** @param {ClientStore} store @param {{loginIdleMs?: number}} [options] @returns {TelegramClient} */
 export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.loginIdleMs } = {}) {
+  /** @type {ReturnType<typeof createLogin> | undefined} */
   let login;
+  /** @type {TelegramError | undefined} */
   let loginError;
 
   function cancelLogin() {
@@ -20,6 +40,7 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
     loginError = undefined;
   }
 
+  /** @type {ClientTransport} */
   const transport = createTelegramTransport(store, cancelLogin);
   const { state, configure, restore, reset, refreshEndpoint, activeChannel, unary } = transport;
 

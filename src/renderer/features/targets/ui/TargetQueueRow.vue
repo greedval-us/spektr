@@ -1,21 +1,26 @@
-<script setup>
-import { computed, ref } from 'vue';
+<script setup lang="ts">
+import { computed, useTemplateRef } from 'vue';
+import type { Target } from '../../../api/types.ts';
 import { formatSyncedAt, membershipDetailsText } from '../../../resources/sessions.js';
 import { queueText as text } from '../../../resources/targets.js';
 import { targetPresentation } from '../targetPresentation.js';
 import { actions } from '../../../resources/workspace.js';
 
-const props = defineProps({ target: { type: Object, required: true }, busy: Boolean });
-defineEmits(['remove', 'retry', 'open-import']);
+const props = defineProps<{ target: Target; busy: boolean }>();
+const emit = defineEmits<{ remove: [button: HTMLButtonElement]; retry: []; 'open-import': [] }>();
 const row = computed(() => targetPresentation(props.target));
-const details = ref(null);
+const details = useTemplateRef<HTMLDialogElement>('details');
+
+function selectForRemoval(event: MouseEvent) {
+  if (event.currentTarget instanceof HTMLButtonElement) emit('remove', event.currentTarget);
+}
 </script>
 
 <template>
   <li class="target-row" :data-target-id="target.id">
     <div class="target-row-info">
       <button class="ui-button target-name" type="button" :title="row.name" :data-target-info="target.id"
-        aria-haspopup="dialog" @click="details.showModal()">{{ row.name }}</button>
+        aria-haspopup="dialog" @click="details?.showModal()">{{ row.name }}</button>
       <span class="target-state" :data-queue-status="target.status" :title="row.status">
         {{ row.status }}<template v-if="target.accountName"> · {{ target.accountName }}</template>
       </span>
@@ -41,7 +46,7 @@ const details = ref(null);
       <button v-if="row.canRemove" type="button" :data-target-delete="target.id" class="ui-button target-delete"
         :aria-label="text.actionFor(row.removeLabel, row.name)"
         :title="row.removeLabel"
-        :disabled="busy" aria-haspopup="dialog" @click="$emit('remove', $event.currentTarget)">
+        :disabled="busy" aria-haspopup="dialog" @click="selectForRemoval">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <path v-if="row.retryRemoval" d="M5 9a7.2 7.2 0 1 1 0 7M5 4v5h5"/>

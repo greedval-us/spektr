@@ -1,4 +1,4 @@
-import type { Session } from '../../../api/types.ts';
+import type { ConnectedSession, Session } from '../../../api/types.ts';
 import { defineStore } from 'pinia';
 import { computed, shallowRef } from 'vue';
 import { workspacePolling } from '../../../config/workspace.js';
@@ -16,7 +16,8 @@ export const useSessionsStore = defineStore('sessions', () => {
   const { busy, error, request, reset: resetRequests } = useSessionRequests(ready, () => {
     participationCheckedAt.value = null;
   });
-  const notice = shallowRef('');
+  const outcome = shallowRef<ConnectedSession | string>('');
+  const notice = computed(() => typeof outcome.value === 'string' ? outcome.value : connectedNotice(outcome.value.accountName));
   const acceptsJoins = computed(() => participationCheckedAt.value !== null
     ? sessions.value.some(session => session.connected && session.acceptsJoins) : null);
 
@@ -25,21 +26,38 @@ export const useSessionsStore = defineStore('sessions', () => {
     participationCheckedAt.value = null;
     sessions.value = [];
     ready.value = false;
-    notice.value = '';
+    clearNotice();
+  }
+
+  function clearNotice() { outcome.value = ''; }
+
+  function isConnected({ accountName, userId }: ConnectedSession) {
+    return Boolean(userId) && sessions.value.some(row => row.connected && row.accountName === accountName && row.userId === userId);
+  }
+
+  function confirmConnection(identity: ConnectedSession) {
+    if (!isConnected(identity)) {
+      clearNotice();
+      error.value = sessionText.changed;
+      return;
+    }
+    outcome.value = identity;
   }
 
   function refresh(accountName?: string, background = false) {
     return request(async current => {
-      if (accountName) {
-        await api.connectSession({ accountName });
-        if (!current()) return;
-        notice.value = connectedNotice(accountName);
-      }
+      if (accountName) clearNotice();
+      const connected = accountName ? await api.connectSession({ accountName }) : null;
+      if (!current()) return;
       const result = await api.listSessions();
       if (!current()) return;
       sessions.value = result.sessions;
       participationCheckedAt.value = performance.now();
       ready.value = true;
+      if (accountName) {
+        if (connected?.accountName !== accountName) throw new Error(sessionText.changed);
+        confirmConnection(connected);
+      } else if (typeof outcome.value !== 'string' && !isConnected(outcome.value)) clearNotice();
     }, accountName ? 'write' : background ? 'poll' : 'read');
   }
 
@@ -53,7 +71,7 @@ export const useSessionsStore = defineStore('sessions', () => {
 
   // Capture the clicked identity before waiting for an active session poll.
   function setParticipation({ accountName, userId: expectedUserId }: Pick<Session, 'accountName' | 'userId'>, enabled: boolean) {
-    notice.value = '';
+    clearNotice();
     return request(async current => {
       const selected = sessions.value.find(row => row.accountName === accountName);
       if (!expectedUserId || !selected?.connected || selected.userId !== expectedUserId) throw new Error(sessionText.changed);
@@ -76,10 +94,11 @@ export const useSessionsStore = defineStore('sessions', () => {
       if (result?.accountName !== accountName) throw new Error(deleteSessionText.invalidResult);
       sessions.value = sessions.value.filter(row => row.accountName !== accountName || row.revision !== expectedRevision);
       queue.reset();
-      notice.value = deleteSessionText.completed(result);
+      outcome.value = deleteSessionText.completed(result);
       return true;
     });
   }
 
-  return { sessions, ready, busy, error, notice, acceptsJoins, reset, refresh, refreshParticipation, setParticipation, deleteSession };
+  return { sessions, ready, busy, error, notice, acceptsJoins, reset, refresh, refreshParticipation,
+    clearNotice, confirmConnection, setParticipation, deleteSession };
 });

@@ -9,11 +9,11 @@ import { rpcError, TelegramError } from './errors.js';
 import { createSavedAccess } from './saved-access.js';
 
 function connectionParameters(endpoint, options) {
-  if (!isIP(endpoint?.ip ?? '')) throw new TelegramError(connectionMessages.missingIp);
+  if (!isIP(endpoint?.ip ?? '')) throw TelegramError.invalidInput(connectionMessages.missingIp);
   const { port = DEFAULT_GRPC_PORT, tls = requiresTls(endpoint.ip), token } = options ?? {};
-  if (!isValidPort(port)) throw new TelegramError(connectionMessages.invalidPort);
-  if (!isValidTls(endpoint.ip, tls)) throw new TelegramError(connectionMessages.tlsRequired);
-  if (!validServerToken(token)) throw new TelegramError(connectionMessages.invalidToken);
+  if (!isValidPort(port)) throw TelegramError.invalidInput(connectionMessages.invalidPort);
+  if (!isValidTls(endpoint.ip, tls)) throw TelegramError.invalidInput(connectionMessages.tlsRequired);
+  if (!validServerToken(token)) throw TelegramError.invalidInput(connectionMessages.invalidToken);
   return { target: { ip: endpoint.ip, healthPort: endpoint.port, port, tls }, token };
 }
 

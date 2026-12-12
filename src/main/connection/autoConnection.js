@@ -4,14 +4,14 @@ import { connectionMessages } from '../resources/connection.js';
 import { attemptConnection } from './connectionAttempt.js';
 import { createDeviceEnrollment } from './deviceEnrollment.js';
 import { createReconnectSchedule } from './reconnectSchedule.js';
+import { sameServerAddress, serverAddress } from '../../shared/serverAddress.js';
 
 /** @import { ConnectionOptions, ConnectionPhase, ConnectionServices, Profile, Publish, ServerTarget } from './ports.ts' */
 
 /** @param {ServerTarget | null | undefined} previous @param {ServerTarget | null} next */
 function sameTarget(previous, next) {
   if (!previous || !next) return previous === next;
-  return previous.ip === next.ip && previous.healthPort === next.healthPort &&
-    previous.port === next.port && previous.tls === next.tls;
+  return sameServerAddress(serverAddress(previous), serverAddress(next));
 }
 
 class AutoConnection {

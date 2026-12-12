@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import ApplicationLayout from './layout/ApplicationLayout.vue';
 import { pages, settingsTabs } from './resources/navigation.js';
@@ -27,13 +27,15 @@ watch([workspaceKey, () => connection.access?.configured], ([, configured], _, o
 }, { immediate: true, flush: 'sync' });
 const page = ref(pages.sessions.id);
 const settingsTab = ref(settingsTabs.general.id);
-const groupsTab = ref();
-const returnTo = ref(null);
+const groupsTab = ref('queue');
+const returnTo = ref<{ page: string; createSession: boolean } | null>(null);
 const pendingLogin = ref(false);
-const returnLabel = computed(() => Object.values(pages).find(item => item.id === returnTo.value?.page)?.returnLabel
-  ?? pages.sessions.returnLabel);
+const returnLabel = computed(() => {
+  const source = Object.values(pages).find(item => item.id === returnTo.value?.page);
+  return source && 'returnLabel' in source ? source.returnLabel : pages.sessions.returnLabel;
+});
 
-function navigate(destination) {
+function navigate(destination: string) {
   if (page.value === destination) return;
   returnTo.value = null;
   pendingLogin.value = false;
@@ -84,13 +86,13 @@ onBeforeUnmount(connection.stop);
       <SettingsView v-if="page === pages.settings.id" v-model:tab="settingsTab"
         :return-label="returnLabel" @return="returnFromSettings" />
       <GroupsView v-else-if="page === pages.groups.id" v-model:tab="groupsTab" :access="connection.access" :restoring="connection.restoring"
-        @open-connection="openConnection()" @open-sessions="navigate(pages.sessions.id)" @retry="connection.restore()" />
+        @open-connection="openConnection()" @open-sessions="navigate(pages.sessions.id)" />
       <RulesView v-else-if="page === pages.rules.id" :access="connection.access" :restoring="connection.restoring"
         @open-connection="openConnection()" />
       <MatchesView v-else-if="page === pages.matches.id" :access="connection.access" :restoring="connection.restoring"
         @open-connection="openConnection()" />
       <SessionsView v-else :access="connection.access" :restoring="connection.restoring" :pending-login="pendingLogin"
-        @open-connection="openConnection" @login-opened="pendingLogin = false" @retry="connection.restore()" />
+        @open-connection="openConnection" @login-opened="pendingLogin = false" />
     </div>
   </ApplicationLayout>
 </template>

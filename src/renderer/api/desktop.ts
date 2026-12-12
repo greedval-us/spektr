@@ -2,10 +2,9 @@ import type { RpcErrorCode, RpcReply } from '../../shared/rpc.ts';
 import { hasInjectionContext, inject, type InjectionKey } from 'vue';
 import type {
   CaptureApi, ConnectionApi, LoginApi, MatchesApi, RulesApi, ServerApi, SessionsApi, SettingsApi, TargetsApi,
+  TelegramApi, TelegramCalls,
 } from './types.ts';
 
-type TelegramApi = SessionsApi & RulesApi & TargetsApi & MatchesApi & ConnectionApi & CaptureApi & LoginApi;
-type TelegramCalls = Omit<TelegramApi, 'onAccessChanged'>;
 export type ResultCalls = {
   [K in keyof TelegramCalls]: (...args: Parameters<TelegramCalls[K]>) => Promise<RpcReply<Awaited<ReturnType<TelegramCalls[K]>>>>;
 };

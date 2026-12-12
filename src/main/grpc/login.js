@@ -1,26 +1,53 @@
+// @ts-check
+/** @import { ConnectedSession, LoginApi, LoginStep } from '../../shared/desktop.ts' */
+/** @import { WireInput, WireOutput } from './wire.ts' */
 import grpc from '@grpc/grpc-js';
 import { telegramMessages } from '../resources/telegram.js';
 import { rpcError, TelegramError } from './errors.js';
 import { challengeKinds } from './protocol.js';
 
+/** @typedef {WireInput<'createSession'>} LoginRequest */
+/** @typedef {WireOutput<'createSession'>} LoginEvent */
+/** @typedef {grpc.ClientDuplexStream<LoginRequest, LoginEvent>} LoginStream */
+/** @typedef {PromiseWithResolvers<LoginStep>} Exchange */
+/** @typedef {{phase: 'idle' | 'challenge' | 'finished'}
+ *   | {phase: 'waiting', pending: Exchange}
+ *   | {phase: 'connected', pending: Exchange, session: ConnectedSession}} LoginState */
+
+/** @param {string | undefined} kind @returns {kind is NonNullable<LoginStep['challenge']>['kind']} */
+function isChallenge(kind) {
+  return challengeKinds.has(kind);
+}
+
+/**
+ * @param {LoginStream} stream
+ * @param {number} idleMs
+ * @param {(error?: TelegramError) => void} onFinish
+ */
 export function createLogin(stream, idleMs, onFinish) {
-  let pending;
-  let awaitingAnswer = false;
-  let connected;
-  let finished = false;
+  /** @type {LoginState} */
+  let state = { phase: 'idle' };
+  /** @type {NodeJS.Timeout | undefined} */
   let timer;
 
+  /** @param {TelegramError} [error] */
   function finish(error) {
-    if (finished) return;
-    finished = true;
+    if (state.phase === 'finished') return;
+    const previous = state;
+    state = { phase: 'finished' };
     clearTimeout(timer);
-    if (error) pending?.reject(error);
-    else pending?.resolve({ connected });
-    onFinish(error);
+    // gRPC can still report a failure after delivering the connected frame.
+    if (!error && previous.phase === 'connected') {
+      previous.pending.resolve({ connected: previous.session });
+      return onFinish();
+    }
+    const failure = error ?? new TelegramError(telegramMessages.incompleteLogin);
+    if ('pending' in previous) previous.pending.reject(failure);
+    onFinish(failure);
   }
 
   function cancel(error = rpcError(grpc.status.CANCELLED)) {
-    if (finished) return;
+    if (state.phase === 'finished') return;
     finish(error);
     stream.cancel();
   }
@@ -31,44 +58,59 @@ export function createLogin(stream, idleMs, onFinish) {
     timer.unref();
   }
 
+  /** @param {LoginRequest} message */
   function exchange(message) {
-    pending = Promise.withResolvers();
-    const { promise } = pending;
+    /** @type {Exchange} */
+    const pending = Promise.withResolvers();
+    state = { phase: 'waiting', pending };
     resetTimer();
     try {
       stream.write(message);
     } catch {
       cancel(rpcError(grpc.status.UNAVAILABLE));
     }
-    return promise;
+    return pending.promise;
   }
 
-  stream.on('data', event => {
-    if (finished) return;
-    if (!pending || connected) return cancel(new TelegramError(telegramMessages.invalidLoginOrder));
-    if (event.payload === 'challenge' && challengeKinds.has(event.challenge.kind)) {
-      awaitingAnswer = true;
-      pending.resolve({ challenge: { kind: event.challenge.kind } });
-      pending = undefined;
+  /** @param {LoginEvent} event */
+  function receive({ payload, challenge, connected }) {
+    if (state.phase === 'finished') return;
+    if (state.phase !== 'waiting') return cancel(new TelegramError(telegramMessages.invalidLoginOrder));
+    const { pending } = state;
+    const kind = challenge?.kind;
+    if (payload === 'challenge' && isChallenge(kind)) {
+      state = { phase: 'challenge' };
+      pending.resolve({ challenge: { kind } });
       resetTimer();
-    } else if (event.payload === 'connected' && event.connected.accountName && event.connected.userId) {
-      connected = { accountName: event.connected.accountName, userId: event.connected.userId };
+    } else if (payload === 'connected' && connected?.accountName && connected.userId) {
+      const { accountName, userId } = connected;
+      state = { phase: 'connected', pending, session: { accountName, userId } };
       stream.end();
     } else {
       cancel(new TelegramError(telegramMessages.unknownLoginStep));
     }
-  });
-  stream.on('error', error => finish(rpcError(error.code, 'createSession', error.metadata)));
+  }
+
+  /** @param {grpc.ServiceError} error */
+  function fail({ code, metadata }) {
+    finish(rpcError(code, 'createSession', metadata));
+  }
+
+  stream.on('data', receive);
+  stream.on('error', fail);
   stream.on('status', status => {
-    if (status.code !== grpc.status.OK) finish(rpcError(status.code, 'createSession', status.metadata));
-    else finish(connected ? undefined : new TelegramError(telegramMessages.incompleteLogin));
+    finish(status.code === grpc.status.OK ? undefined : rpcError(status.code, 'createSession', status.metadata));
   });
 
   return {
-    start: start => exchange({ start }),
+    /** @param {Parameters<LoginApi['startLogin']>[0]} credentials */
+    start(credentials) {
+      if (state.phase !== 'idle') throw new TelegramError(telegramMessages.loginActive);
+      return exchange({ start: credentials });
+    },
+    /** @param {string} value */
     answer(value) {
-      if (!awaitingAnswer) throw new TelegramError(telegramMessages.waitLoginStep);
-      awaitingAnswer = false;
+      if (state.phase !== 'challenge') throw new TelegramError(telegramMessages.waitLoginStep);
       return exchange({ answer: { value } });
     },
     cancel,

@@ -4,6 +4,7 @@ import { isIP } from 'node:net';
 import { isValidPort, isValidTls } from '../../shared/config/network.js';
 import { HEALTH_RESPONSE_MAX_BYTES, REQUEST_TIMEOUT } from '../config/transport.js';
 import { connectionMessages } from '../resources/connection.js';
+import { healthEndpoint } from '../../shared/contracts/transport.js';
 
 export class ServerEndpointError extends Error {}
 
@@ -18,12 +19,13 @@ function validateEndpoint(value) {
 async function checkHealth({ ip, port }) {
   try {
     const request = get({
-      hostname: ip, port, path: '/health', headers: { Accept: 'application/json' },
+      hostname: ip, port, path: healthEndpoint.path, headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT.healthMs),
     });
     const [response] = await once(request, 'response');
     try {
-      if (response.statusCode !== 200 && response.statusCode !== 503) return 'invalid_response';
+      const { ok, unavailable } = healthEndpoint;
+      if (response.statusCode !== ok.code && response.statusCode !== unavailable.code) return 'invalid_response';
       const chunks = [];
       let size = 0;
       for await (const chunk of response) {
@@ -32,8 +34,8 @@ async function checkHealth({ ip, port }) {
         chunks.push(chunk);
       }
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if (response.statusCode === 200 && body?.status === 'ok') return 'connected';
-      if (response.statusCode === 503 && body?.status === 'database_unavailable') return 'database_unavailable';
+      if (response.statusCode === ok.code && body?.status === ok.status) return 'connected';
+      if (response.statusCode === unavailable.code && body?.status === unavailable.status) return unavailable.status;
       return 'invalid_response';
     } finally {
       response.destroy();
