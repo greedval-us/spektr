@@ -1,9 +1,11 @@
+import { useTargetsApi } from '../api/desktop.ts';
 import { defineStore } from 'pinia';
 import { ref, shallowRef } from 'vue';
 import { groupPages } from '../config/workspace.js';
 import { membershipDetailsText } from '../resources/sessions.js';
 
 export const useSessionTargetsStore = defineStore('session-targets', () => {
+  const api = useTargetsApi();
   const page = shallowRef(null);
   const snapshotUserId = ref('');
   const selectedChat = shallowRef(null);
@@ -29,7 +31,7 @@ export const useSessionTargetsStore = defineStore('session-targets', () => {
     detailsLoading.value = true;
     detailsError.value = '';
     try {
-      const result = await window.spektrTelegram.getSessionMembership({ accountName, chatId: chat.chatId });
+      const result = await api.getSessionMembership({ accountName, chatId: chat.chatId });
       if (id !== detailsRequest) return;
       if (result?.membership?.chatId !== chat.chatId) throw new Error(membershipDetailsText.invalid);
       details.value = result;
@@ -57,8 +59,8 @@ export const useSessionTargetsStore = defineStore('session-targets', () => {
     const id = ++requestId;
     const query = { accountName, beforeId, limit };
     const result = category === 'joined'
-      ? await window.spektrTelegram.listSessionMemberships({ ...query, refresh, ...filters })
-      : await window.spektrTelegram.listSessionTargets({ ...query, category });
+      ? await api.listSessionMemberships({ ...query, refresh, ...filters })
+      : await api.listSessionTargets({ ...query, category });
     if (id !== requestId) return;
     if (snapshotUserId.value !== (result.snapshotUserId ?? '')) closeDetails();
     snapshotUserId.value = result.snapshotUserId ?? '';

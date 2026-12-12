@@ -1,15 +1,16 @@
+import { useSessionsApi } from '../api/desktop.ts';
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
 import { workspacePolling } from '../config/workspace.js';
 import { startOrRecoverCleanup, validatePreview, validateProgress } from './sessionCleanup.js';
 
 export function useSessionCleanup(accountName, onChange) {
+  const api = useSessionsApi();
   const preview = shallowRef(null);
   const progress = shallowRef(null);
   const confirmation = ref('');
   const busy = ref(false);
   const error = ref('');
   const jobId = ref('');
-  const api = window.spektrTelegram;
   const processed = computed(() => progress.value ? progress.value.removed + progress.value.skipped + progress.value.failed : 0);
   let mounted = true;
   let timer;

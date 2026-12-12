@@ -1,11 +1,8 @@
 <script setup>
-import { storeToRefs } from 'pinia';
-import { shallowRef, watch } from 'vue';
-import { useMembershipDialog } from './useMembershipDialog.js';
+import { useMembershipActions } from './useMembershipActions.js';
 import SectionTabs from '../layout/SectionTabs.vue';
 import { pages } from '../resources/navigation.js';
 import { membershipTabs as categories, membershipText } from '../resources/sessions.js';
-import { queueText } from '../resources/targets.js';
 import { actions } from '../resources/workspace.js';
 import { captureText } from '../resources/capture.js';
 import MembershipFilters from './MembershipFilters.vue';
@@ -13,64 +10,16 @@ import MembershipBulkControls from './MembershipBulkControls.vue';
 import MembershipList from './MembershipList.vue';
 import WaitingTargetList from './WaitingTargetList.vue';
 import ChatCapture from './ChatCapture.vue';
-import { useChatSelection } from './useChatSelection.js';
-import { useSessionTargetsStore } from '../stores/sessionTargets.js';
 import MembershipDetails from './MembershipDetails.vue';
 import GroupPagination from './GroupPagination.vue';
-import { useSessionTargetPages } from './useSessionTargetPages.js';
 
 const props = defineProps({ accountName: { type: String, required: true } });
 const emit = defineEmits(['close', 'synced']);
-const store = useSessionTargetsStore();
-const { page, selectedChat, snapshotUserId } = storeToRefs(store);
-const account = () => props.accountName;
-const category = shallowRef('joined');
-const { selecting, chosen, selection, full, toggle, configure, reconcile, reset, isCurrent } =
-  useChatSelection(account, snapshotUserId, category);
-const { pageNumber, loading, error, search, filter, navigate, overviewVisible, refreshPage } =
-  useSessionTargetPages(account, store, () => emit('synced'), { category, selection });
-const { rememberTrigger, focusCaptureAction, backToList } = useMembershipDialog(store);
-const actionNotice = shallowRef('');
-watch([category, search, filter, pageNumber, account], () => {
-  actionNotice.value = '';
-});
-
-function refreshSelection(chats) {
-  reconcile(chats);
-  if (!selectedChat.value) return;
-  if (chats.length) selectedChat.value = chats[0];
-  else store.closeDetails();
-}
-
-function toggleSelection() {
-  actionNotice.value = '';
-  if (selecting.value) reset();
-  else selecting.value = true;
-}
-
-function openDetails(chat, button) {
-  if (selecting.value) return toggle(chat);
-  actionNotice.value = '';
-  rememberTrigger(button);
-  store.openDetails(props.accountName, chat);
-}
-
-async function closeCapture(count) {
-  selection.value = null;
-  if (count) {
-    reset();
-    store.closeDetails();
-    actionNotice.value = captureText.applied(count);
-  }
-  await focusCaptureAction();
-}
-
-async function afterRemoval(result) {
-  actionNotice.value = queueText[result.status];
-  refreshPage();
-  await backToList({ removed: true });
-  emit('synced');
-}
+const {
+  page, selectedChat, snapshotUserId, category, selecting, chosen, selection, full, configure, isCurrent,
+  pageNumber, loading, error, search, filter, navigate, overviewVisible, refreshPage, backToList,
+  actionNotice, refreshSelection, toggleSelection, openDetails, closeCapture, afterRemoval,
+} = useMembershipActions(() => props.accountName, () => emit('synced'));
 </script>
 
 <template>

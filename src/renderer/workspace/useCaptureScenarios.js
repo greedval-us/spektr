@@ -1,8 +1,10 @@
+import { useCaptureApi } from '../api/desktop.ts';
 import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { captureText as text } from '../resources/capture.js';
 import { useScenarioCatalog } from './useScenarioCatalog.js';
 
 export function useCaptureScenarios(scenarioId, initial, chats, applying) {
+  const api = useCaptureApi();
   const { catalog, selected, missing, stale, update } = useScenarioCatalog(scenarioId);
   const editing = shallowRef(null);
   const confirming = ref(false);
@@ -36,7 +38,7 @@ export function useCaptureScenarios(scenarioId, initial, chats, applying) {
 
   function reload() {
     return run(async () => {
-      const fresh = await window.spektrTelegram.listCaptureScenarios();
+      const fresh = await api.listCaptureScenarios();
       if (!active) return;
       catalog.value = fresh;
       confirming.value = false;
@@ -55,7 +57,7 @@ export function useCaptureScenarios(scenarioId, initial, chats, applying) {
     return run(async () => {
       const { item } = editing.value;
       if (item && !item.version) throw new Error(text.outdated);
-      const saved = await window.spektrTelegram.saveCaptureScenario({
+      const saved = await api.saveCaptureScenario({
         ...input, ...(item && { id: item.id, version: item.version }),
       });
       if (!active) return;
@@ -70,7 +72,7 @@ export function useCaptureScenarios(scenarioId, initial, chats, applying) {
     return run(async () => {
       const { id, version } = selected.value;
       if (!version) throw new Error(text.outdated);
-      await window.spektrTelegram.deleteCaptureScenario({ id, version });
+      await api.deleteCaptureScenario({ id, version });
       if (!active) return;
       update(id);
       if (scenarioId.value === id) scenarioId.value = initial.value.scenarioId;

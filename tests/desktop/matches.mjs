@@ -67,4 +67,10 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => !!document.querySelector('[data-match-id="22"]'));
   await evaluate(() => document.querySelector('[data-match-id="22"]').scrollIntoView({ block: 'center' }));
   await badge('0');
+  const countReasons = () => evaluate(() => document.querySelectorAll('[data-match-id="22"] .match-reason').length);
+  assert.equal(await countReasons(), 5);
+  await click('[data-match-id="22"] [data-more-reasons]');
+  assert.equal(await countReasons(), 7);
+  await click('[data-match-id="22"] [data-more-reasons]');
+  assert.equal(await countReasons(), 5);
 }

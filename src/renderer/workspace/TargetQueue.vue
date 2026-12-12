@@ -1,5 +1,6 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { targetStatus } from '../../shared/contracts/targets.js';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { pages } from '../resources/navigation.js';
 import { queueText as text } from '../resources/targets.js';
 import { actions } from '../resources/workspace.js';
@@ -14,6 +15,7 @@ import { useGroupPageSize } from './useGroupPageSize.js';
 defineEmits(['open-sessions', 'open-import']);
 const queue = useTargetQueueStore();
 const sessions = useSessionsStore();
+const pending = computed(() => queue.targets.some(target => target.status === targetStatus.pending));
 const busy = ref(false);
 const error = ref('');
 const notice = ref('');
@@ -23,8 +25,10 @@ const pageSize = useGroupPageSize();
 let trigger;
 let mounted = true;
 
-async function load(direction = 'current') {
+async function load(direction = 'current', manual = false) {
   await queue.readPage(direction, pageSize.value);
+  if (!mounted) return;
+  if (pending.value) await sessions.refreshParticipation(manual);
   if (mounted) error.value = '';
 }
 
@@ -36,10 +40,7 @@ async function refresh(direction = 'current') {
   if (busy.value) return;
   busy.value = true;
   try {
-    await polling.refresh(async () => {
-      await load(direction);
-      if (mounted && direction === 'current') await sessions.refresh();
-    });
+    await polling.refresh(() => load(direction, direction === 'current'));
   } finally { busy.value = false; }
 }
 
@@ -82,7 +83,7 @@ onBeforeUnmount(() => { mounted = false; polling.stop(); });
   </div>
   <p v-if="queue.loaded && !queue.targets.length" class="field-hint">{{ text.empty }}</p>
   <p v-else-if="!queue.loaded && busy" class="field-hint" role="status">{{ text.loading }}</p>
-  <div v-if="sessions.acceptsJoins === false && queue.targets.some(target => target.status === 'pending')" class="connection-prompt">
+  <div v-if="!error && pending && sessions.acceptsJoins === false" class="connection-prompt">
     <p class="field-hint">{{ text.participationHint }}</p>
     <button type="button" class="ui-button target-text-action" @click="$emit('open-sessions')">{{ pages.sessions.returnLabel }}</button>
   </div>

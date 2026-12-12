@@ -1,3 +1,4 @@
+import { useMatchesApi } from '../api/desktop.ts';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 import { matchFeed } from '../config/workspace.js';
@@ -11,6 +12,7 @@ function applyViews(rows, acknowledged) {
 }
 
 export const useMatchesStore = defineStore('matches', () => {
+  const api = useMatchesApi();
   const filters = shallowRef(initialFilters);
   const items = shallowRef([]);
   const collections = shallowRef([]);
@@ -62,7 +64,7 @@ export const useMatchesStore = defineStore('matches', () => {
     const path = pageCursors(cursors.value, direction, nextBeforeId.value);
     loading.value = true;
     try {
-      const result = await window.spektrTelegram.listMatches({
+      const result = await api.listMatches({
         ...filters.value, beforeId: path.at(-1), limit: matchFeed.pageSize,
       });
       if (id !== requestId) return;

@@ -1,9 +1,11 @@
+import { useRulesApi } from '../api/desktop.ts';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 import { groupPages } from '../config/workspace.js';
 import { rulesText } from '../resources/rules.js';
 
 export const useRulesStore = defineStore('rules', () => {
+  const api = useRulesApi();
   const rules = shallowRef([]);
   const collections = shallowRef([]);
   const collectionId = ref('');
@@ -42,7 +44,7 @@ export const useRulesStore = defineStore('rules', () => {
     loading.value = true;
     error.value = '';
     try {
-      const result = await window.spektrTelegram.listRules({ offset: start, limit: size, collectionId: collection });
+      const result = await api.listRules({ offset: start, limit: size, collectionId: collection });
       if (request !== readId) return;
       collections.value = result.collections;
       // Another client can remove a collection or the last entry on a page.
@@ -61,20 +63,20 @@ export const useRulesStore = defineStore('rules', () => {
     }
   }
 
-  async function change(method, payload) {
+  async function change(operation, { removedId, importing = false } = {}) {
     if (changing.value) return false;
     const version = generation;
     changing.value = true;
     try {
-      const result = await window.spektrTelegram[method](payload);
+      const result = await operation();
       if (generation !== version) return false;
-      if (method === 'deleteCollection' && payload.id === collectionId.value) {
+      if (removedId && removedId === collectionId.value) {
         await read({ start: 0, collection: '' });
       } else {
         await read();
       }
       if (generation !== version) return false;
-      return method === 'importRules' ? result : true;
+      return importing ? result : true;
     } catch (cause) {
       if (generation === version) throw cause;
       return false;
@@ -85,10 +87,10 @@ export const useRulesStore = defineStore('rules', () => {
 
   return {
     rules, collections, collectionId, offset, limit, total, loaded, loading, changing, error, page, hasNext, read, reset,
-    saveRule: payload => change('saveRule', payload),
-    importRules: payload => change('importRules', payload),
-    deleteRule: payload => change('deleteRule', payload),
-    saveCollection: payload => change('saveCollection', payload),
-    deleteCollection: payload => change('deleteCollection', payload),
+    saveRule: payload => change(() => api.saveRule(payload)),
+    importRules: payload => change(() => api.importRules(payload), { importing: true }),
+    deleteRule: payload => change(() => api.deleteRule(payload)),
+    saveCollection: payload => change(() => api.saveCollection(payload)),
+    deleteCollection: payload => change(() => api.deleteCollection(payload), { removedId: payload.id }),
   };
 });

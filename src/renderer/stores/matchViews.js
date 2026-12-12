@@ -1,7 +1,9 @@
+import { useMatchesApi } from '../api/desktop.ts';
 import { ref } from 'vue';
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 
 export function useMatchViews(onAcknowledged) {
+  const api = useMatchesApi();
   const unreadCount = ref(null);
   const queued = new Set();
   let pending;
@@ -21,7 +23,7 @@ export function useMatchViews(onAcknowledged) {
   async function readUnreadCount() {
     if (pending) return;
     const revision = ++countRevision;
-    const result = await window.spektrTelegram.getMatchUnreadCount();
+    const result = await api.getMatchUnreadCount();
     if (revision === countRevision) unreadCount.value = result.count;
   }
 
@@ -45,7 +47,7 @@ export function useMatchViews(onAcknowledged) {
       const batch = takeBatch();
       pending = batch;
       try {
-        const result = await window.spektrTelegram.markMatchesViewed({ ids: [...batch] });
+        const result = await api.markMatchesViewed({ ids: [...batch] });
         // A reset can switch servers while the previous write is in flight.
         if (pending !== batch) return;
         unreadCount.value = result.count;

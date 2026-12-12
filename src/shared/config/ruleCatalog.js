@@ -1,18 +1,17 @@
+import { ruleCatalogLimits, telegramPages } from '../contracts/limits.js';
+import { MAX_RULE_PRIORITY } from '../contracts/validation.js';
+export { isRulePriority } from '../contracts/validation.js';
+
 export const MEBIBYTE = 1024 ** 2;
 export const EXCEL_SIGNIFICANT_DIGITS = 15;
 
 export const ruleLimits = Object.freeze({
-  maxPageSize: 100,
-  maxOffset: 0xffffffff,
+  ...ruleCatalogLimits,
+  maxPageSize: telegramPages.maxSize,
   minPriority: 0,
   defaultPriority: 0,
-  maxPriority: 0x7fffffff,
+  maxPriority: MAX_RULE_PRIORITY,
   maxImportEntries: 5000,
-  maxBatchEntries: 100,
   maxImportBytes: 5 * MEBIBYTE,
   maxUnpackedWorkbookBytes: 32 * MEBIBYTE,
 });
-
-export function isRulePriority(value) {
-  return Number.isInteger(value) && value >= ruleLimits.minPriority && value <= ruleLimits.maxPriority;
-}

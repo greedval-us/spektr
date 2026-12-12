@@ -1,51 +1,21 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import csvTemplate from '../assets/templates/rule-import.csv?url&no-inline';
 import excelTemplate from '../assets/templates/rule-import.xlsx?url&no-inline';
 import { importText as text } from '../resources/ruleImport.js';
 import { rulesText } from '../resources/rules.js';
 import { actions } from '../resources/workspace.js';
 import { useRulesStore } from '../stores/rules.js';
+import { useRuleFile } from './useRuleFile.js';
 import RuleImportPreview from './RuleImportPreview.vue';
 
 const emit = defineEmits(['close']);
 const store = useRulesStore();
 const dialog = ref(null);
-const rules = shallowRef([]);
+const { rules, reading, error, selectFile } = useRuleFile();
 const collectionId = ref(store.collectionId);
-const reading = ref(false);
 const templateFormat = ref('xlsx');
-const error = ref('');
 const phrases = computed(() => rules.value.filter(rule => rule.kind === 'phrase').length);
-let reader;
-
-function selectFile(event) {
-  reader?.terminate();
-  reader = undefined;
-  const input = event.target;
-  const file = input.files[0];
-  rules.value = [];
-  error.value = '';
-  reading.value = Boolean(file);
-  if (!file) return;
-  const worker = new Worker(new URL('./ruleFile.worker.js', import.meta.url), { type: 'module' });
-  reader = worker;
-  function finish(result) {
-    if (reader !== worker) return;
-    worker.terminate();
-    reader = undefined;
-    reading.value = false;
-    if (result.error) {
-      error.value = result.error;
-      input.value = '';
-    } else {
-      rules.value = result.rules;
-    }
-  }
-  worker.onmessage = event => finish(event.data);
-  worker.onerror = () => finish({ error: text.badFile });
-  worker.postMessage(file);
-}
 
 async function submit() {
   if (!rules.value.length || reading.value || store.changing) return;
@@ -65,7 +35,6 @@ async function submit() {
 
 onMounted(() => dialog.value.showModal());
 onBeforeUnmount(() => {
-  reader?.terminate();
   dialog.value?.close();
 });
 </script>

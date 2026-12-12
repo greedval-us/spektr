@@ -1,3 +1,4 @@
+import { useSessionsApi } from '../api/desktop.ts';
 import { computed, onScopeDispose, ref, shallowRef, watch, watchEffect } from 'vue';
 import { sessionJournalPageSize } from '../config/workspace.js';
 import { describeSessionError, journalDateTime, journalText } from '../resources/sessionErrors.js';
@@ -5,6 +6,7 @@ import { describeSessionError, journalDateTime, journalText } from '../resources
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
 export function useSessionErrorJournal(accountName) {
+  const api = useSessionsApi();
   const entries = shallowRef([]);
   const nextBeforeId = ref('');
   const loading = ref(false);
@@ -36,7 +38,7 @@ export function useSessionErrorJournal(accountName) {
     loading.value = true;
     error.value = '';
     try {
-      const page = await window.spektrTelegram.listSessionErrors({
+      const page = await api.listSessionErrors({
         accountName: accountName(), beforeId: append ? nextBeforeId.value : '', limit: sessionJournalPageSize,
       });
       if (generation !== current) return;

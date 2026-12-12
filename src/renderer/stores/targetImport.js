@@ -1,8 +1,10 @@
+import { useTargetsApi } from '../api/desktop.ts';
 import { defineStore } from 'pinia';
 import { ref, shallowRef } from 'vue';
 import { useTargetQueueStore } from './targetQueue.js';
 
 export const useTargetImportStore = defineStore('target-import', () => {
+  const api = useTargetsApi();
   const queue = useTargetQueueStore();
   const draft = ref('');
   const submitting = ref(false);
@@ -25,7 +27,7 @@ export const useTargetImportStore = defineStore('target-import', () => {
     error.value = '';
     result.value = null;
     try {
-      const reply = await window.spektrTelegram.addTargets(draft.value);
+      const reply = await api.addTargets(draft.value);
       if (version !== generation) return;
       draft.value = reply.remaining.join('\n');
       result.value = reply;

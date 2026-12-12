@@ -1,7 +1,7 @@
 import grpc from '@grpc/grpc-js';
 import { REQUEST_TIMEOUT } from '../config/transport.js';
 import { createGrpcClient } from '../server/grpcClient.js';
-import { rpcError, TelegramError } from './errors.js';
+import { isLegacyOversize, rpcError, TelegramError } from './errors.js';
 import { encodeRequest, TelegramSessions } from './protocol.js';
 import { readMatchStream } from './match-stream.js';
 
@@ -39,7 +39,7 @@ export function createTelegramChannel(target, token) {
             return readMatchStream(client, request, metadata, deadline, calls);
           }
           // Only retry the legacy server's oversized response, never a rate limit.
-          if (error.code === grpc.status.RESOURCE_EXHAUSTED && error.details?.startsWith('Received message larger than max')) {
+          if (isLegacyOversize(error)) {
             if (request.limit === 1) throw rpcError(grpc.status.OUT_OF_RANGE, name);
             request = { ...request, limit: Math.max(1, Math.floor(request.limit / 2)) };
             continue;

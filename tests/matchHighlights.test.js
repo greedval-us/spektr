@@ -49,3 +49,13 @@ test('a missing literal or sender-only reason preserves the initial four-line, 2
     assert.equal(content(body.preview), expected);
   }
 });
+
+test('dense overlaps are merged by start while adjacent matches remain distinct', () => {
+  const text = 'а'.repeat(4096);
+  const reasons = Array.from({ length: 256 }, (_, i) => phrase('а'.repeat(i + 1)));
+  const body = matchBody(text, reasons);
+  assert.equal(body.truncated, true);
+  assert.deepEqual(marked(body.full), [text]);
+  assert.equal(body.full, body.full);
+  assert.deepEqual(marked(matchBody('абаб', [phrase('аб')]).full), ['аб', 'аб']);
+});

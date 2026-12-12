@@ -21,7 +21,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     { accountName: 'archive', userId: '84', connected: false, acceptsJoins: false, joinedCount: 1 },
     { accountName: 'empty', userId: '85', connected: false, acceptsJoins: false, joinedCount: 0 },
     { accountName: 'unsynced', connected: false, acceptsJoins: false },
-    { accountName: 'retired', connected: false, acceptsJoins: false, joinedCount: 2 },
+    { accountName: 'retired', connected: false, acceptsJoins: false, joinedCount: 2, revision: 'retired-v1' },
   ];
   const existingChats = Array.from({ length: 26 }, (_, i) => ({
     chatId: String(-1001 - i), title: 'Группа до подключения ' + i, username: '', kind: 'group',
@@ -77,8 +77,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       Object.assign(target, { status: 'pending', failureReason: '', attemptCount: 0, nextAttemptAt: '' });
       done(null, target);
     },
-    deleteSession(call, done) {
+    deleteSessionChecked(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
+      assert.equal(call.request.expectedRevision, 'retired-v1');
       const { accountName } = call.request;
       deletions.push(accountName);
       const index = sessions.findIndex(session => session.accountName === accountName);

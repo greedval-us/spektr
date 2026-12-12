@@ -1,3 +1,4 @@
+import { useCaptureApi } from '../api/desktop.ts';
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
 import { captureText as text } from '../resources/capture.js';
 import { captureChanges, captureDefaults, captureRequest, captureSnapshot } from './captureSettings.js';
@@ -5,6 +6,7 @@ import { createPagePolling } from './pagePolling.js';
 import { useCaptureScenarios } from './useCaptureScenarios.js';
 
 export function useCaptureForm(selection, { isCurrent, onUpdate, onApplied }) {
+  const api = useCaptureApi();
   const chats = shallowRef(null);
   const mode = ref('');
   const scenarioId = ref('');
@@ -23,7 +25,7 @@ export function useCaptureForm(selection, { isCurrent, onUpdate, onApplied }) {
 
   async function read() {
     if (!active()) return;
-    const { memberships } = await window.spektrTelegram.getChatCapture(request);
+    const { memberships } = await api.getChatCapture(request);
     if (!active()) return;
     const { chats: current, removed, changed } = captureSnapshot(request.chatIds, memberships, chats.value);
     const draft = changes.value;
@@ -63,7 +65,7 @@ export function useCaptureForm(selection, { isCurrent, onUpdate, onApplied }) {
         await read();
         if (!active() || !canApply.value) return;
         try {
-          await window.spektrTelegram.setChatCapture(captureRequest(request, chats.value, changes.value, version));
+          await api.setChatCapture(captureRequest(request, chats.value, changes.value, version));
         } catch (cause) {
           if (!active()) return;
           submitError.value = cause.message || text.failure;

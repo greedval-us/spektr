@@ -40,11 +40,24 @@ function ruleRequest({ id, version, kind, value, priority, comment = '', collect
 }
 
 export function createCatalogActions({ unary, activeChannel }) {
+  const directories = new WeakMap();
   return {
-    listRules({ offset = 0, limit, collectionId } = {}) {
+    async listRules({ offset = 0, limit, collectionId } = {}) {
       requireValid(Number.isInteger(offset) && offset >= 0 && offset <= ruleLimits.maxOffset);
       requireValid(limit === undefined || (Number.isInteger(limit) && limit > 0 && limit <= ruleLimits.maxPageSize));
-      return unary('listRules', { offset, limit, collectionId: optionalId(collectionId) });
+      const request = { offset, limit, collectionId: optionalId(collectionId) };
+      const channel = activeChannel();
+      // A concurrent response may replace the cache while this call is in flight.
+      const previous = directories.get(channel);
+      const page = await unary('listRules', { ...request, knownCollectionsVersion: previous?.version ?? '' }, channel);
+      const version = page.collectionsVersion;
+      if (!version) {
+        directories.delete(channel);
+        return page;
+      }
+      if (previous?.version === version) return { ...page, collections: previous.collections };
+      directories.set(channel, { version, collections: page.collections });
+      return page;
     },
     saveRule(input) {
       return unary('saveRule', ruleRequest(input));

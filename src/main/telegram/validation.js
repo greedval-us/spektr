@@ -1,4 +1,4 @@
-import { CHAT_ID_PATTERN, isPositiveId, MIN_CHAT_ID, TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
+import { isNegativeId, isPositiveId, TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 
@@ -30,7 +30,7 @@ export function readTargetId(input) {
 
 export function readChatId(input) {
   const chatId = input?.chatId;
-  if (typeof chatId !== 'string' || !CHAT_ID_PATTERN.test(chatId) || BigInt(chatId) < MIN_CHAT_ID) {
+  if (!isNegativeId(chatId)) {
     throw new TelegramError(telegramMessages.invalidChatId);
   }
   return chatId;

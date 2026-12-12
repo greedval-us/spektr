@@ -1,4 +1,3 @@
-import grpc from '@grpc/grpc-js';
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { REQUEST_TIMEOUT } from '../config/transport.js';
 import { telegramMessages } from '../resources/telegram.js';
@@ -20,12 +19,12 @@ export function createSessionActions({ unary, activeChannel }) {
     }),
     connectSession: input => unary('connectSession', { accountName: readAccountName(input) }),
     async deleteSession(input) {
-      try {
-        return await unary('deleteSession', { accountName: readAccountName(input) });
-      } catch (error) {
-        if (error.code === grpc.status.FAILED_PRECONDITION) throw new TelegramError(telegramMessages.cannotDeleteSession);
-        throw error;
-      }
+      const accountName = readAccountName(input);
+      const { expectedRevision } = input;
+      if (!expectedRevision) throw new TelegramError(telegramMessages.updateSessionServer);
+      if (typeof expectedRevision !== 'string') throw new TelegramError(telegramMessages.invalidField);
+      // An older server would silently ignore a new field on DeleteSession.
+      return unary('deleteSessionChecked', { accountName, expectedRevision });
     },
     setParticipation(input) {
       if (typeof input?.enabled !== 'boolean') throw new TelegramError(telegramMessages.missingParticipation);

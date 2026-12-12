@@ -45,6 +45,25 @@ test('session dialogs close on changed identity and restore focus only to a conn
   assert.deepEqual(focused, ['row', 'new']);
 });
 
+test('a delete dialog closes on removal or reuse of an offline session name', async t => {
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const original = { accountName: 'work', connected: false, userId: '', revision: 'first' };
+  const sessions = shallowRef([original]);
+  const { dialog, openDialog } = scope.run(() => useSessionDialogs(sessions, shallowRef(null)));
+  openDialog('delete', original);
+  sessions.value = [{ ...original }];
+  await nextTick();
+  assert.equal(dialog.value.revision, original.revision);
+  sessions.value = [{ ...original, revision: 'second' }];
+  await nextTick();
+  assert.equal(dialog.value, null);
+  openDialog('delete', sessions.value[0]);
+  sessions.value = [];
+  await nextTick();
+  assert.equal(dialog.value, null);
+});
+
 test('a lost cleanup reply recovers only the same job and never repeats the start', async () => {
   const original = new Error('lost response');
   let starts = 0;

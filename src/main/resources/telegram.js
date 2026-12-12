@@ -7,7 +7,7 @@ export const telegramMessages = Object.freeze({
   invalidErrorPage: 'Сервер вернул некорректные данные журнала ошибок.',
   missingParticipation: 'Укажите, принимает ли сессия задания.',
   cannotSetParticipation: 'Не удалось изменить настройку автовступления. Обновите список сессий и попробуйте ещё раз.',
-  cannotDeleteSession: 'Сессия активна или ещё выполняет операцию. Обновите список сессий.',
+  updateSessionServer: 'Обновите Spektr Server для безопасного удаления сессий.',
   loginActive: 'Завершите текущий вход или отмените его.',
   loginRetryAfter: seconds => `Telegram ограничил число попыток. Повторите вход через ${seconds} с.`,
   restartLogin: 'Начните вход в сессию заново.',
@@ -49,6 +49,12 @@ const catalogChanges = Object.freeze({
 });
 
 export const rpcMethodMessages = Object.freeze({
+  deleteSessionChecked: {
+    [grpc.status.UNIMPLEMENTED]: telegramMessages.updateSessionServer,
+    [grpc.status.FAILED_PRECONDITION]: 'Сессия активна или ещё выполняет операцию. Обновите список сессий.',
+    [grpc.status.ABORTED]: 'Сессия изменилась или занята. Обновите список и подтвердите удаление заново.',
+    [grpc.status.NOT_FOUND]: 'Сессия больше не сохранена на сервере.',
+  },
   saveCaptureScenario: {
     [grpc.status.ABORTED]: scenarioChanged,
     [grpc.status.ALREADY_EXISTS]: 'Сценарий с таким названием уже существует.',

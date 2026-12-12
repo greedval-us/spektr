@@ -210,13 +210,14 @@ test('a read requested after a waiting write runs after that write, even when a 
 
 test('removing an offline session invalidates its queue assignments and keeps the other sessions', async t => {
   const active = { accountName: 'alpha', connected: true, acceptsJoins: false };
-  const offline = { accountName: 'archive', connected: false };
+  const offline = { accountName: 'archive', connected: false, revision: 'original' };
   let deletions = 0;
   workspace(t, {
     listSessions: async () => ({ sessions: [active, offline] }),
     listTargets: async () => ({ targets: [{ id: '4', accountName: 'archive' }], nextBeforeId: '' }),
-    deleteSession: async ({ accountName }) => {
+    deleteSession: async ({ accountName, expectedRevision }) => {
       assert.equal(accountName, 'archive');
+      assert.equal(expectedRevision, offline.revision);
       ++deletions;
       return { accountName, queuedCount: 7, coveredCount: 2, needsInviteCount: 1 };
     },
@@ -227,7 +228,7 @@ test('removing an offline session invalidates its queue assignments and keeps th
   await queue.readPage();
   await sessions.deleteSession('alpha');
   assert.equal(deletions, 0, 'A paused but connected session is still active');
-  assert.equal(await sessions.deleteSession('archive'), true);
+  assert.equal(await sessions.deleteSession('archive', offline.revision), true);
   assert.deepEqual(sessions.sessions, [active]);
   assert.deepEqual(queue.targets, []);
   assert.equal(queue.loaded, false);
@@ -243,9 +244,9 @@ test('a session that reconnects before its queued deletion cannot be deleted', a
     deleteSession: () => { ++deletions; },
   });
   const sessions = useSessionsStore();
-  sessions.sessions = [{ accountName: 'archive', connected: false }];
+  sessions.sessions = [{ accountName: 'archive', connected: false, revision: 'original' }];
   const reading = sessions.refresh();
-  const deleting = sessions.deleteSession('archive');
+  const deleting = sessions.deleteSession('archive', 'original');
   refreshed.resolve({ sessions: [{ accountName: 'archive', connected: true }] });
   await Promise.all([reading, deleting]);
   assert.equal(deletions, 0);
@@ -253,9 +254,30 @@ test('a session that reconnects before its queued deletion cannot be deleted', a
   assert.match(sessions.error, /подключена/);
 });
 
+test('a queued confirmation is scoped to the offline file shown when the dialog opened', async t => {
+  const refreshed = Promise.withResolvers();
+  const remove = t.mock.fn();
+  workspace(t, { listSessions: () => refreshed.promise, deleteSession: remove });
+  const sessions = useSessionsStore();
+  const original = { accountName: 'archive', connected: false, userId: '', revision: 'first' };
+  sessions.sessions = [original];
+  const reading = sessions.refresh();
+  const deleting = sessions.deleteSession(original.accountName, original.revision);
+  const next = { ...original, revision: 'second' };
+  refreshed.resolve({ sessions: [next] });
+  await Promise.all([reading, deleting]);
+  assert.equal(remove.mock.callCount(), 0);
+  assert.match(sessions.error, /изменилась/);
+  assert.deepEqual(sessions.sessions, [next]);
+  sessions.sessions = [{ accountName: 'archive', connected: false }];
+  await sessions.deleteSession('archive');
+  assert.equal(remove.mock.callCount(), 0);
+  assert.match(sessions.error, /Обновите Spektr Server/);
+});
+
 test('a failed or stale deletion response cannot remove a session from the current server', async t => {
   const delayed = Promise.withResolvers();
-  const row = { accountName: 'archive', connected: false };
+  const row = { accountName: 'archive', connected: false, revision: 'v1' };
   let fail = true;
   const access = workspace(t, { deleteSession: async () => {
     if (fail) throw new Error('Сервер недоступен');
@@ -263,11 +285,11 @@ test('a failed or stale deletion response cannot remove a session from the curre
   } });
   const sessions = useSessionsStore();
   sessions.sessions = [row];
-  await sessions.deleteSession('archive');
+  await sessions.deleteSession('archive', row.revision);
   assert.match(sessions.error, /недоступен/);
   assert.deepEqual(sessions.sessions, [row]);
   fail = false;
-  const deleting = sessions.deleteSession('archive');
+  const deleting = sessions.deleteSession('archive', row.revision);
   access.value = { ...access.value, ip: 'server-b' };
   sessions.sessions = [row];
   delayed.resolve({ accountName: 'archive' });

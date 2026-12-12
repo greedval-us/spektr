@@ -1,3 +1,4 @@
+import { isPublicUsername } from '../../shared/contracts/telegram.js';
 import { isRulePriority } from '../../shared/config/ruleCatalog.js';
 import { matchKinds, TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
@@ -25,18 +26,11 @@ export function matchPage(input = {}) {
   return { search, kind, collection, minPriority, beforeId, limit };
 }
 
-// Telegram uses some first path segments for actions, even when followed by a number.
-// https://core.telegram.org/api/links
-const specialPaths = new Set([
-  'a', 'addemoji', 'addlist', 'addstickers', 'addstyle', 'addtheme', 'auction', 'auth', 'bg', 'boost',
-  'c', 'call', 'confirmphone', 'contact', 'giftcode', 'invoice', 'iv', 'joinchat', 'k', 'login', 'm', 'msg',
-  'newbot', 'nft', 'oauth', 'proxy', 's', 'setlanguage', 'share', 'socks', 'web', 'www', 'z',
-]);
-const postLink = /^https:\/\/t\.me\/(?:(?<username>[a-zA-Z][a-zA-Z0-9_]{0,31})|c\/[1-9]\d{0,18})\/[1-9]\d{0,18}(?:\?comment=[1-9]\d{0,18})?$/;
+const postLink = /^https:\/\/t\.me\/(?:(?<username>[^/]+)|c\/[1-9]\d{0,18})\/[1-9]\d{0,18}(?:\?comment=[1-9]\d{0,18})?$/;
 
 export async function openTelegramLink(url, openExternal) {
   const match = typeof url === 'string' && postLink.exec(url);
-  if (!match || specialPaths.has(match.groups.username?.toLowerCase())) throw new TelegramError(telegramMessages.invalidPostLink);
+  if (!match || (match.groups.username && !isPublicUsername(match.groups.username))) throw new TelegramError(telegramMessages.invalidPostLink);
   try {
     await openExternal(url);
   } catch {

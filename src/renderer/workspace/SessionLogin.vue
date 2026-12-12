@@ -1,84 +1,28 @@
-<script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+<script setup lang="ts">
+import { nextTick, onMounted, useTemplateRef } from 'vue';
 import { ACCOUNT_NAME_PATTERN, PHONE_NUMBER_PATTERN, TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { loginFields as fields, loginText } from '../resources/sessions.js';
 import { actions } from '../resources/workspace.js';
+import { useLoginApi } from '../api/desktop.ts';
+import { useSessionLogin } from './useSessionLogin.ts';
 
-const emit = defineEmits(['connected', 'cancel']);
-const name = ref('');
-const phone = ref('');
-const challenge = ref('');
-const answer = ref('');
-const nameInput = ref(null);
-const answerInput = ref(null);
-const busy = ref(false);
-const cancelling = ref(false);
-const error = ref('');
-let active = false;
-let attempt = 0;
+const emit = defineEmits<{ connected: [accountName: string]; cancel: [] }>();
+const nameInput = useTemplateRef<HTMLInputElement>('nameInput');
+const answerInput = useTemplateRef<HTMLInputElement>('answerInput');
+const { name, phone, challenge, answer, busy, cancelling, error, advance, cancel } =
+  useSessionLogin(useLoginApi(), account => emit('connected', account), () => emit('cancel'));
 
-async function advance() {
-  if (busy.value || cancelling.value) return;
-  const current = ++attempt;
-  busy.value = true;
-  active = true;
-  error.value = '';
-  try {
-    const api = window.spektrTelegram;
-    const reply = challenge.value
-      ? api.answerLogin({ value: answer.value })
-      : api.startLogin({ accountName: name.value, phoneNumber: phone.value });
-    answer.value = '';
-    const step = await reply;
-    if (attempt !== current) return;
-    if (step.connected) {
-      active = false;
-      emit('connected', step.connected.accountName);
-      return;
-    }
-    challenge.value = step.challenge.kind;
-    busy.value = false;
-    await nextTick();
-    answerInput.value?.focus();
-  } catch (cause) {
-    if (attempt !== current) return;
-    // An invalid answer can be rejected before it reaches the open login stream.
-    active = false;
-    await window.spektrTelegram.cancelLogin().catch(() => {});
-    if (attempt !== current) return;
-    challenge.value = '';
-    error.value = cause.message;
-  } finally {
-    if (attempt === current) busy.value = false;
-  }
-}
-
-async function cancel() {
-  if (cancelling.value) return;
-  const current = ++attempt;
-  cancelling.value = true;
-  try {
-    if (active) await window.spektrTelegram.cancelLogin();
-    active = false;
-    if (current === attempt) emit('cancel');
-  } catch (cause) {
-    if (current !== attempt) return;
-    error.value = cause.message;
-    busy.value = false;
-  } finally {
-    cancelling.value = false;
-  }
+async function submit() {
+  if (!await advance()) return;
+  await nextTick();
+  answerInput.value?.focus();
 }
 
 onMounted(() => nameInput.value?.focus());
-onBeforeUnmount(() => {
-  ++attempt;
-  if (active && !cancelling.value) window.spektrTelegram.cancelLogin().catch(() => {});
-});
 </script>
 
 <template>
-  <form class="workspace-form" aria-labelledby="session-login-heading" @submit.prevent="advance">
+  <form class="workspace-form" aria-labelledby="session-login-heading" @submit.prevent="submit">
     <h2 id="session-login-heading" class="appearance-title">{{ loginText.title }}</h2>
     <div v-if="!challenge" class="workspace-fields">
       <label class="preference-label">{{ loginText.name }}

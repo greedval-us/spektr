@@ -13,13 +13,13 @@ export function createSavedAccess(store) {
     return matchesEndpoint(saved, endpoint) && isValidTls(saved.ip, saved.tls) ? saved : null;
   }
 
-  function describe(endpoint, target, verified) {
-    const saved = read(endpoint);
+  function describe(endpoint, target, verified, snapshot) {
+    const saved = snapshot ? snapshot.target : read(endpoint);
     const options = target ?? issue ?? saved;
     const ip = endpoint?.ip ?? '';
     return {
       configured: verified, ip, port: options?.port ?? DEFAULT_GRPC_PORT, tls: options?.tls ?? requiresTls(ip),
-      remembered: Boolean(saved) && !issue?.requiresToken, restoreError: issue?.message ?? '',
+      remembered: (snapshot?.remembered ?? Boolean(saved)) && !issue?.requiresToken, restoreError: issue?.message ?? '',
     };
   }
 

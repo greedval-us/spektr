@@ -11,6 +11,8 @@ export const matchesText = {
   source: 'Время и источник',
   content: 'Событие',
   reasons: 'Сработавшие правила',
+  moreReasons: count => 'Ещё причин · ' + count,
+  collapseReasons: 'Свернуть причины',
   empty: 'Совпадений пока нет.',
   filteredEmpty: 'По выбранным условиям совпадений нет.',
   noText: 'Без текста',

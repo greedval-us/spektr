@@ -1,10 +1,11 @@
+import { targetStatus as s, canAttemptJoin, canRequestRemoval, canRetryJoin } from '../../shared/contracts/targets.js';
 import { queueText as text, targetFailureLabel, targetStatusLabel } from '../resources/targets.js';
 
 export function targetPresentation(target) {
   const { status, nextAttemptAt, nextCheckAt, attemptCount } = target;
-  const awaitingApproval = status === 'awaiting_approval';
-  const retryScheduled = nextAttemptAt && ['pending', 'assigned', 'joining'].includes(status);
-  const retryRemoval = status === 'remove_failed';
+  const awaitingApproval = status === s.awaitingApproval;
+  const retryScheduled = nextAttemptAt && canAttemptJoin(status);
+  const retryRemoval = status === s.removeFailed;
   return {
     name: target.reference || target.chatId,
     status: retryScheduled ? text.retryScheduled : targetStatusLabel(status),
@@ -15,9 +16,9 @@ export function targetPresentation(target) {
     scheduledAt: awaitingApproval ? nextCheckAt || nextAttemptAt : nextAttemptAt,
     scheduleLabel: awaitingApproval ? text.nextCheck : text.nextAttempt,
     awaitingApproval,
-    needsInvite: status === 'needs_invite',
-    canRetry: status === 'failed',
-    canRemove: status !== 'removing',
+    needsInvite: status === s.needsInvite,
+    canRetry: canRetryJoin(status),
+    canRemove: canRequestRemoval(status),
     retryRemoval,
     removeLabel: retryRemoval ? text.retryLeave : text.remove,
   };

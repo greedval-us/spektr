@@ -20,18 +20,18 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
   let probeTimedOut = false;
   let profileUnavailable = false;
 
-  function state() {
+  function state(snapshot) {
     // A failed profile read must not trigger another one while reporting it.
-    const current = profileUnavailable ? { configured: false, remembered: false, ip: target?.ip ?? '' } : telegram.state();
+    const current = profileUnavailable ? { configured: false, remembered: false, ip: target?.ip ?? '' } : telegram.state(snapshot);
     return { ...current, healthPort: target?.healthPort ?? null,
       port: target?.port ?? current.port, tls: target?.tls ?? current.tls,
       approvalCode: profileUnavailable ? '' : enrollment.approvalCode,
       restoreError: profileUnavailable ? connectionMessages.endpointSaveFailed : message || (current.configured ? current.restoreError : '') };
   }
 
-  function notify() {
+  function notify(snapshot) {
     try {
-      const current = state();
+      const current = state(snapshot);
       const digest = JSON.stringify(current);
       if (digest !== lastPublished) {
         publish(current);
@@ -57,9 +57,10 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
 
   function sync() {
     if (stopped) return false;
-    let next;
+    let snapshot, next;
     try {
-      next = store.readServerTarget();
+      snapshot = store.readConnectionSnapshot?.();
+      next = snapshot ? snapshot.target : store.readServerTarget();
     } catch {
       if (!profileUnavailable) cancel();
       profileUnavailable = true;
@@ -74,7 +75,7 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
       target = next;
       invalidate();
     } else if (recovered && !target) notify();
-    return true;
+    return { snapshot };
   }
 
   function invalidate() {
@@ -85,14 +86,17 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
   }
 
   async function tick() {
-    if (controller || !sync() || !target || stopped) return;
+    if (controller) return;
+    const profile = sync();
+    if (!profile || !target || stopped) return;
     const current = new AbortController();
     controller = current;
     let success = false;
+    let snapshot;
     try {
-      const result = await attemptConnection({ telegram, enrollment, store }, target, current.signal, probeTimedOut);
+      const result = await attemptConnection({ telegram, enrollment, store, snapshot: profile.snapshot }, target, current.signal, probeTimedOut);
       if (controller !== current) return;
-      ({ success, probeTimedOut, message } = result);
+      ({ success, probeTimedOut, message, snapshot } = result);
     } catch {
       // Failure handling itself can encounter a locked profile.
       if (controller === current) message = connectionMessages.endpointSaveFailed;
@@ -100,14 +104,14 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
       // A cancelled attempt may finish after a replacement has started.
       if (controller === current) {
         controller = undefined;
-        const published = notify();
+        const published = notify(snapshot);
         if (target && !stopped) schedule.afterAttempt(!success || !published, enrollment.approvalCode);
       }
     }
   }
 
   return {
-    state, sync, invalidate,
+    state: () => state(), sync: () => Boolean(sync()), invalidate,
     wake() { if (sync() && target && !controller) schedule.wake(); return state(); },
     stop() { stopped = true; cancel(); enrollment.clear(); },
   };

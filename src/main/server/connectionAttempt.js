@@ -2,9 +2,12 @@ import grpc from '@grpc/grpc-js';
 import { connectionMessages } from '../resources/connection.js';
 import { credentialsRejected } from './grpcClient.js';
 
-async function connectOrProbe(telegram, enrollment, endpoint, signal) {
-  const { configured, remembered } = telegram.state();
-  if (configured) return telegram.probe();
+async function connectOrProbe(telegram, enrollment, endpoint, signal, snapshot) {
+  const { configured, remembered } = telegram.state(snapshot);
+  if (configured) {
+    await telegram.probe();
+    return snapshot;
+  }
   if (remembered) {
     const restored = await telegram.restore();
     if (signal.aborted || restored.configured) return;
@@ -16,10 +19,10 @@ async function connectOrProbe(telegram, enrollment, endpoint, signal) {
   if (!signal.aborted) enrollment.clear();
 }
 
-export async function attemptConnection({ telegram, enrollment, store }, target, signal, probeTimedOut) {
+export async function attemptConnection({ telegram, enrollment, store, snapshot }, target, signal, probeTimedOut) {
   try {
-    await connectOrProbe(telegram, enrollment, target, signal);
-    return { success: true, probeTimedOut: false, message: '' };
+    const unchanged = await connectOrProbe(telegram, enrollment, target, signal, snapshot);
+    return { snapshot: unchanged, success: true, probeTimedOut: false, message: '' };
   } catch (error) {
     if (signal.aborted) return;
     if (telegram.state().configured) {

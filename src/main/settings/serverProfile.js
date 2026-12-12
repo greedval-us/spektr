@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { DEFAULT_GRPC_PORT, isValidPort, requiresTls } from '../../shared/config/network.js';
+import { DEFAULT_GRPC_PORT, isValidPort, isValidTls, requiresTls } from '../../shared/config/network.js';
 import { connectionMessages } from '../resources/connection.js';
 import { matchesEndpoint, validServerToken } from '../server/endpoint.js';
 import { createProfileSecrets } from './profileSecrets.js';
@@ -29,13 +29,15 @@ export function createServerProfile(profile, safeStorage) {
     }
   }
 
-  function readServerTarget() {
+  // Build one non-secret view per connection check, never a long-lived token cache.
+  function readConnectionSnapshot() {
     const data = profile.read();
-    const address = data.serverEndpoint;
-    if (!address) return null;
-    const transport = data.serverTransport ?? readCredentials(data);
-    return { ip: address.ip, healthPort: address.port, port: transport?.port ?? DEFAULT_GRPC_PORT,
-      tls: transport?.tls ?? requiresTls(address.ip) };
+    const endpoint = data.serverEndpoint ?? null;
+    const saved = readCredentials(data);
+    const transport = data.serverTransport ?? saved;
+    const target = endpoint && { ip: endpoint.ip, healthPort: endpoint.port, port: transport?.port ?? DEFAULT_GRPC_PORT,
+      tls: transport?.tls ?? requiresTls(endpoint.ip) };
+    return { endpoint, target, remembered: Boolean(saved && isValidTls(saved.ip, saved.tls)), revision: endpointRevision };
   }
 
   function saveServerEndpoint(endpoint, transport) {
@@ -56,7 +58,7 @@ export function createServerProfile(profile, safeStorage) {
   }
 
   return {
-    readServerTarget, saveServerEndpoint,
+    readConnectionSnapshot, readServerTarget: () => readConnectionSnapshot().target, saveServerEndpoint,
     serverEndpointRevision: () => endpointRevision,
     readServerEndpoint: () => profile.read().serverEndpoint ?? null,
     readServerTransport: () => profile.read().serverTransport ?? null,

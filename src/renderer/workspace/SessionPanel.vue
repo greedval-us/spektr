@@ -84,7 +84,8 @@ const { pollError, refreshCounts, waitForList } = useSessionPolling(store, () =>
       @synced="refreshCounts" @close="closeGroups" />
     <SessionCleanup v-if="dialog?.kind === 'cleanup'" :key="dialog.accountName" :account-name="dialog.accountName"
       @changed="store.refresh()" @close="closeDialog" />
-    <SessionDeleteDialog v-if="dialog?.kind === 'delete'" :account-name="dialog.accountName" @close="closeDialog" />
+    <SessionDeleteDialog v-if="dialog?.kind === 'delete'" :account-name="dialog.accountName"
+      :expected-revision="dialog.revision" @close="closeDialog" />
     <SessionErrorJournal v-if="dialog?.kind === 'journal'" :key="dialog.accountName" :account-name="dialog.accountName"
       @close="closeDialog" />
   </section>

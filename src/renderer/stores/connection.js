@@ -1,8 +1,10 @@
+import { useConnectionApi } from '../api/desktop.ts';
 import { defineStore } from 'pinia';
 import { onScopeDispose, ref, shallowRef } from 'vue';
 import { connectionText } from '../resources/settings.js';
 
 export const useConnectionStore = defineStore('connection', () => {
+  const api = useConnectionApi();
   const access = shallowRef(null);
   const accessError = ref('');
   const restoring = ref(true);
@@ -27,13 +29,13 @@ export const useConnectionStore = defineStore('connection', () => {
   }
 
   function refresh() {
-    return readAccess(window.spektrTelegram.state, connectionText.checkFailed);
+    return readAccess(() => api.state(), connectionText.checkFailed);
   }
 
   function restore() {
     if (restoreRequest) return restoreRequest;
     restoring.value = true;
-    const current = readAccess(window.spektrTelegram.restore, connectionText.restoreFailed)
+    const current = readAccess(() => api.restore(), connectionText.restoreFailed)
       .finally(() => {
         if (restoreRequest === current) {
           restoring.value = false;
@@ -46,7 +48,7 @@ export const useConnectionStore = defineStore('connection', () => {
 
   function start() {
     if (unsubscribe) return restoreRequest;
-    unsubscribe = window.spektrTelegram.onAccessChanged(acceptAccess);
+    unsubscribe = api.onAccessChanged(acceptAccess);
     window.addEventListener('online', restore);
     return restore();
   }

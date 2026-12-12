@@ -1,20 +1,22 @@
+import { targetStatus } from '../../shared/contracts/targets.js';
+
 export const groupTabs = [
   { id: 'queue', label: 'Очередь' },
   { id: 'import', label: 'Добавить списком' },
 ];
 
 const targetStatuses = {
-  pending: 'В очереди',
-  assigned: 'Назначена сессия',
-  joining: 'Вступление начато',
-  awaiting_approval: 'Заявка ожидает одобрения',
-  joined: 'Сессия вступила',
-  left: 'Сессия вышла',
-  already_member: 'Уже состоит',
-  failed: 'Не удалось вступить',
-  needs_invite: 'Нужна ссылка-приглашение',
-  removing: 'Ожидает удаления',
-  remove_failed: 'Не удалось удалить',
+  [targetStatus.pending]: 'В очереди',
+  [targetStatus.assigned]: 'Назначена сессия',
+  [targetStatus.joining]: 'Вступление начато',
+  [targetStatus.awaitingApproval]: 'Заявка ожидает одобрения',
+  [targetStatus.joined]: 'Сессия вступила',
+  [targetStatus.left]: 'Сессия вышла',
+  [targetStatus.alreadyMember]: 'Уже состоит',
+  [targetStatus.failed]: 'Не удалось вступить',
+  [targetStatus.needsInvite]: 'Нужна ссылка-приглашение',
+  [targetStatus.removing]: 'Ожидает удаления',
+  [targetStatus.removeFailed]: 'Не удалось удалить',
 };
 
 export const targetStatusLabel = status => targetStatuses[status] ?? 'Статус неизвестен';
@@ -42,7 +44,7 @@ const removalFailureReasons = {
 };
 
 export function targetFailureLabel(reason, status) {
-  const labels = status === 'remove_failed' ? removalFailureReasons : failureReasons;
+  const labels = status === targetStatus.removeFailed ? removalFailureReasons : failureReasons;
   return Object.hasOwn(labels, reason) ? labels[reason] : '';
 }
 

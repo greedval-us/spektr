@@ -160,6 +160,27 @@ test('catalog edits carry the original version and block missing versions before
   ]);
 });
 
+test('rule pagination reuses collections only on the same channel with a matching version', async t => {
+  const requests = [];
+  let collections = [{ id: '1', name: 'Before', version: '2' }];
+  let collectionsVersion = '2';
+  const { telegram, port } = await fixture(t, {
+    listRules({ request }, done) {
+      requests.push(request.knownCollectionsVersion);
+      done(null, { collectionsVersion, collections: request.knownCollectionsVersion === collectionsVersion ? [] : collections });
+    },
+  });
+  await telegram.configure({ port, token });
+  assert.deepEqual((await telegram.listRules()).collections, collections);
+  assert.deepEqual((await telegram.listRules({ offset: 1 })).collections, collections);
+  collections = [{ id: '1', name: 'After', version: '3' }];
+  collectionsVersion = '3';
+  assert.deepEqual((await telegram.listRules()).collections, collections);
+  await telegram.configure({ port, token });
+  assert.deepEqual((await telegram.listRules()).collections, collections);
+  assert.deepEqual(requests, ['', '2', '2', '']);
+});
+
 test('manual and fallback saves encode each SaveRule only once before sending', async t => {
   const delivered = [];
   const { telegram, port } = await fixture(t, {
@@ -425,18 +446,32 @@ test('deletes the requested offline session and reports when it became active', 
   const counts = { accountName: 'retired', queuedCount: 3, coveredCount: 2, needsInviteCount: 1 };
   const calls = [];
   const { telegram, port } = await fixture(t, {
-    deleteSession(call, reply) {
+    deleteSessionChecked(call, reply) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
       calls.push(call.request);
       if (call.request.accountName === 'reader') return reply({ code: grpc.status.FAILED_PRECONDITION });
+      if (call.request.expectedRevision === 'old') return reply({ code: grpc.status.ABORTED });
       reply(null, counts);
     },
   });
   await telegram.configure({ port, token });
   await assert.rejects(telegram.deleteSession({ accountName: '' }), /данные/);
-  assert.deepEqual(await telegram.deleteSession({ accountName: 'retired', force: true }), counts);
-  await assert.rejects(telegram.deleteSession({ accountName: 'reader' }), /Сессия активна/);
-  assert.deepEqual(calls, [{ accountName: 'retired' }, { accountName: 'reader' }]);
+  const retired = { accountName: 'retired', expectedRevision: 'current' };
+  const reader = { accountName: 'reader', expectedRevision: 'second' };
+  const stale = { ...retired, expectedRevision: 'old' };
+  await assert.rejects(telegram.deleteSession({ accountName: 'retired' }), /Обновите Spektr Server/);
+  await assert.rejects(telegram.deleteSession(stale), /изменилась/);
+  assert.deepEqual(await telegram.deleteSession({ ...retired, force: true }), counts);
+  await assert.rejects(telegram.deleteSession(reader), /Сессия активна/);
+  assert.deepEqual(calls, [stale, retired, reader]);
+});
+
+test('an unchecked legacy deletion RPC is never used as a fallback', async t => {
+  const unchecked = t.mock.fn((_call, reply) => reply(null, {}));
+  const { telegram, port } = await fixture(t, { deleteSession: unchecked });
+  await telegram.configure({ port, token });
+  await assert.rejects(telegram.deleteSession({ accountName: 'retired', expectedRevision: 'v1' }), /Обновите Spektr Server/);
+  assert.equal(unchecked.mock.callCount(), 0);
 });
 
 test('target actions preserve the selected session, bigint IDs and retry information over gRPC', async t => {

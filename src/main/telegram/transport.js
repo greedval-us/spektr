@@ -1,6 +1,6 @@
 import { isIP } from 'node:net';
 import grpc from '@grpc/grpc-js';
-import { RECONNECT, REQUEST_TIMEOUT } from '../config/transport.js';
+import { ChannelSession } from './channelSession.js';
 import { DEFAULT_GRPC_PORT, isValidPort, isValidTls, requiresTls } from '../../shared/config/network.js';
 import { connectionMessages } from '../resources/connection.js';
 import { matchesEndpoint, validServerToken } from '../server/endpoint.js';
@@ -17,82 +17,39 @@ function connectionParameters(endpoint, options) {
   return { target: { ip: endpoint.ip, healthPort: endpoint.port, port, tls }, token };
 }
 
-export function createTelegramTransport(store, cancelLogin) {
+export function createTelegramTransport(store, cancelLogin, openChannel = createTelegramChannel) {
   const savedAccess = createSavedAccess(store);
-  let channel;
-  let channelRevision;
-  let verified = false;
-  let lastResponse = -Infinity;
-
-  function reset() {
+  const session = new ChannelSession(() => store.serverEndpointRevision?.(), () => {
     savedAccess.reset();
     cancelLogin();
-    const previous = channel;
-    channel = undefined;
-    verified = false;
-    lastResponse = -Infinity;
-    previous?.close();
-  }
+  });
+  const { reset, activeChannel, unary, probe } = session;
 
-  // Settings writes invalidate a channel synchronously, even for A → B → A.
-  // State/restore and the reconnect loop still pick up external profile edits.
-  function checkRevision() {
-    if (channel && channelRevision !== store.serverEndpointRevision?.()) reset();
-  }
-
-  function refreshEndpoint() {
-    checkRevision();
-    const endpoint = store.readServerEndpoint();
+  function refreshEndpoint(snapshot) {
+    const channel = session.current;
+    const endpoint = snapshot ? snapshot.endpoint : store.readServerEndpoint();
     if ((channel && !matchesEndpoint(channel.target, endpoint)) || savedAccess.issueForOtherEndpoint(endpoint)) reset();
     return endpoint;
   }
 
-  function state() {
-    const endpoint = refreshEndpoint();
-    return savedAccess.describe(endpoint, channel?.target, verified);
-  }
-
-  function activeChannel() {
-    checkRevision();
-    if (!verified) throw new TelegramError(connectionMessages.connectFirst);
-    return channel;
-  }
-
-  function assertCurrent(current) {
-    checkRevision();
-    if (current !== channel) throw rpcError(grpc.status.CANCELLED);
-  }
-
-  async function unary(method, request, current = activeChannel(), timeoutMs) {
-    // Import batches can retain a channel between requests.
-    assertCurrent(current);
-    const result = await current.unary(method, request, timeoutMs);
-    assertCurrent(current);
-    lastResponse = performance.now();
-    return result;
-  }
-
-  async function probe() {
-    const current = activeChannel();
-    if (performance.now() - lastResponse < RECONNECT.probeIntervalMs) return;
-    await current.probe(REQUEST_TIMEOUT.probeMs);
-    assertCurrent(current);
+  function state(snapshot) {
+    if (snapshot?.revision !== store.serverEndpointRevision?.()) snapshot = undefined;
+    const endpoint = refreshEndpoint(snapshot);
+    return savedAccess.describe(endpoint, session.current?.target, session.verified, snapshot);
   }
 
   async function connect(options, fromStorage) {
     const { target, token } = connectionParameters(refreshEndpoint(), options);
     reset();
-    const current = createTelegramChannel(target, token);
-    channel = current;
-    channelRevision = store.serverEndpointRevision?.();
+    const current = openChannel(target, token);
+    session.attach(current);
     try {
       await current.probe();
       refreshEndpoint();
-      assertCurrent(current);
-      verified = true;
+      session.verify(current);
     } catch (error) {
       refreshEndpoint();
-      if (channel !== current) {
+      if (session.current !== current) {
         if (fromStorage) return state();
         throw rpcError(grpc.status.CANCELLED);
       }
@@ -107,12 +64,12 @@ export function createTelegramTransport(store, cancelLogin) {
 
   function restore() {
     const endpoint = refreshEndpoint();
-    const pending = savedAccess.restore(endpoint, Boolean(channel), saved => connect(saved, true));
+    const pending = savedAccess.restore(endpoint, Boolean(session.current), saved => connect(saved, true));
     return pending ?? Promise.resolve(state());
   }
 
   return {
     state, configure: options => connect(options, false), restore, reset, refreshEndpoint, probe,
-    activeChannel, unary, isCurrent: current => current === channel,
+    activeChannel, unary, isCurrent: current => current === session.current,
   };
 }

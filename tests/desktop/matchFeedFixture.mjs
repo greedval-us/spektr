@@ -10,7 +10,8 @@ export function matchFeedHandlers(token) {
       { kind: 'phrase', value: 'встреча', matchedText: 'встречу', priority: 2, collection: 'Афиша' },
       { kind: 'sender', value: '90555', matchedText: '90555', priority: 8, collection: 'Контакты' },
     ] };
-  const older = { ...post, id: '22', text: 'Встреча в мае' };
+  const older = { ...post, id: '22', text: 'Встреча в мае',
+    reasons: Array.from({ length: 7 }, (_, index) => ({ ...post.reasons[0], comment: String(index) })) };
   let published = false;
   const viewed = new Set();
   const unread = () => ({ count: String((published ? [comment, post, older] : [post, older])

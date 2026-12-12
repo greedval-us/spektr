@@ -1,17 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { matchKinds } from '../../shared/config/telegram.js';
+import type { Observation } from '../api/types.ts';
+import { useMatchesApi } from '../api/desktop.ts';
 import { formatMatchTime, matchesText as text } from '../resources/matches.js';
-import { rulesText } from '../resources/rules.js';
+import MatchReasons from './MatchReasons.vue';
 import { matchBody } from './matchHighlights.js';
 
-type Reason = {
-  kind: 'phrase' | 'sender'; value: string; matchedText: string; priority: number; collection: string; comment: string;
-};
-type Observation = {
-  id: string; account: string; chatTitle: string; sender: string; sentAt: string; kind: keyof typeof matchKinds;
-  text: string; postUrl: string; commentUrl: string; priority: number; reasons: Reason[];
-};
+const api = useMatchesApi();
 const props = defineProps<{ item: Observation }>();
 const expanded = ref(false);
 const openError = ref('');
@@ -21,7 +16,7 @@ const parts = computed(() => expanded.value ? body.value.full : body.value.previ
 async function openLink(url: string) {
   openError.value = '';
   try {
-    await window.spektrTelegram.openTelegramLink(url);
+    await api.openTelegramLink(url);
   } catch (cause) {
     openError.value = cause instanceof Error ? cause.message : text.openFailed;
   }
@@ -56,16 +51,7 @@ async function openLink(url: string) {
     </td>
     <td>
       <span class="match-mobile-heading">{{ text.reasons }}</span>
-      <ul class="match-reasons">
-        <li v-for="(reason, index) in item.reasons" :key="index" class="match-reason">
-          <span>{{ rulesText[reason.kind] }} · <strong><bdi>{{ reason.value }}</bdi></strong></span>
-          <span class="match-rule-meta"> · {{ rulesText.priorityLabel(reason.priority) }} · <bdi>{{ reason.collection || rulesText.none }}</bdi></span>
-          <span v-if="reason.matchedText && reason.matchedText !== reason.value" class="match-rule-note">
-            {{ text.matched }} · <bdi>{{ reason.matchedText }}</bdi>
-          </span>
-          <span v-if="reason.comment" class="match-rule-note" dir="auto">{{ reason.comment }}</span>
-        </li>
-      </ul>
+      <MatchReasons :reasons="item.reasons" />
     </td>
   </tr>
 </template>

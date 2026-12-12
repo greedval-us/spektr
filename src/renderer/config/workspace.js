@@ -1,6 +1,7 @@
 export const workspacePolling = Object.freeze({
   searchDelayMs: 250,
   intervalMs: 3_000,
+  participationIntervalMs: 30_000,
   unreadIntervalMs: 10_000,
   maxDelayMs: 30_000,
   cleanupIntervalMs: 1_500,
@@ -19,6 +20,7 @@ export const matchFeed = Object.freeze({
 });
 
 export const matchPreview = Object.freeze({
+  reasonPageSize: 5,
   maxCharacters: 200,
   maxLines: 4,
   contextCharacters: 48,
