@@ -93,7 +93,7 @@ onBeforeUnmount(() => { mounted = false; polling.stop(); });
   <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>
   <p v-else-if="notice" class="field-hint" role="status">{{ notice }}</p>
   <TargetDeleteDialog v-if="selected"
-    :request="{ id: selected.id, expectedAccountName: selected.accountName || '', ...(selected.chatId ? { expectedChatId: selected.chatId } : {}) }"
+    :request="{ id: selected.id, expectedAccountName: selected.accountName || '', expectedChatId: selected.chatId || '' }"
     :name="selected.reference || selected.chatId"
     :account-name="selected.accountName" @close="closeRemoval()" @complete="closeRemoval" />
 </template>
