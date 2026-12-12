@@ -1,0 +1,81 @@
+import { computed, shallowRef } from 'vue';
+import type { Collection, Rule, RulesApi } from '../../../api/types.ts';
+import { groupPages } from '../../../config/workspace.js';
+import { rulesText } from '../../../resources/rules.js';
+
+export type RuleQuery = { start?: number; collection?: string; size?: number };
+
+export function useRulePages(api: Pick<RulesApi, 'listRules'>) {
+  const rules = shallowRef<Rule[]>([]);
+  const collections = shallowRef<Collection[]>([]);
+  const collectionId = shallowRef('');
+  const offset = shallowRef(0);
+  const limit = shallowRef<number>(groupPages.regular);
+  const total = shallowRef(0);
+  const loaded = shallowRef(false);
+  const loading = shallowRef(false);
+  const error = shallowRef('');
+  const notice = shallowRef('');
+  const page = computed(() => Math.floor(offset.value / limit.value) + 1);
+  const hasNext = computed(() => offset.value + limit.value < total.value);
+  const cursors = new Map<number, string>();
+  let readId = 0;
+
+  function clearPages() {
+    readId++;
+    cursors.clear();
+    rules.value = [];
+    collections.value = [];
+    total.value = offset.value = 0;
+    collectionId.value = error.value = notice.value = '';
+    limit.value = groupPages.regular;
+    loading.value = loaded.value = false;
+  }
+
+  async function read({ start = offset.value, collection = collectionId.value, size = limit.value }: RuleQuery = {}): Promise<void> {
+    const request = ++readId;
+    const changed = collection !== collectionId.value || size !== limit.value;
+    if (changed || !start) cursors.clear();
+    if (changed || start !== offset.value) {
+      loaded.value = false;
+      rules.value = [];
+    }
+    collectionId.value = collection;
+    offset.value = start;
+    limit.value = size;
+    loading.value = true;
+    error.value = notice.value = '';
+    // Old servers ignore the cursor and page by offset. Empty cursor opts in on page one.
+    const cursor = start ? cursors.get(start) : '';
+    try {
+      const result = await api.listRules({
+        offset: start, limit: size, collectionId: collection, ...(cursor === undefined ? {} : { cursor }),
+      });
+      if (request !== readId) return;
+      collections.value = result.collections;
+      if (collection && !result.collections.some(item => item.id === collection)) {
+        return read({ start: 0, collection: '', size });
+      }
+      const last = Math.floor(Math.max(result.total - 1, 0) / size) * size;
+      if (start > last) return read({ start: last, collection, size });
+      if (result.nextCursor) cursors.set(start + size, result.nextCursor);
+      rules.value = result.rules;
+      total.value = result.total;
+      loaded.value = true;
+    } catch (cause) {
+      if (request !== readId) return;
+      if (cursor && cause instanceof Error && 'code' in cause && cause.code === 'ABORTED') {
+        const retry = readId + 1;
+        await read({ start: 0, collection, size });
+        if (readId === retry && loaded.value) notice.value = rulesText.catalogChanged;
+        return;
+      }
+      error.value = cause instanceof Error ? cause.message : rulesText.loadFailed;
+    } finally {
+      if (request === readId) loading.value = false;
+    }
+  }
+
+  return { rules, collections, collectionId, offset, limit, total, loaded, loading, error, notice,
+    page, hasNext, read, clearPages };
+}

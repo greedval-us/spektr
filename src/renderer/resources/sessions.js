@@ -35,12 +35,12 @@ export function membershipSyncMessage(page) {
   }
 }
 
-export const loginFields = {
+export const loginFields = /** @type {const} */ ({
   PHONE_CODE: { label: 'Код из Telegram', type: 'text', mode: 'numeric', autocomplete: 'one-time-code' },
   PASSWORD: { label: 'Пароль двухэтапной проверки', type: 'password', mode: 'text', autocomplete: 'current-password' },
   EMAIL_ADDRESS: { label: 'Электронная почта', type: 'email', mode: 'email', autocomplete: 'email' },
   EMAIL_CODE: { label: 'Код из письма', type: 'text', mode: 'numeric', autocomplete: 'one-time-code' },
-};
+});
 
 export const sessionText = {
   manage: 'Управление сессиями',

@@ -1,6 +1,8 @@
-export const DEFAULT_SERVER_IP = '127.0.0.1';
-export const DEFAULT_HEALTH_PORT = 3000;
-export const DEFAULT_GRPC_PORT = 50051;
+import { networkDefaults } from '../contracts/transport.js';
+
+export const DEFAULT_SERVER_IP = networkDefaults.host;
+export const DEFAULT_HEALTH_PORT = networkDefaults.httpPort;
+export const DEFAULT_GRPC_PORT = networkDefaults.grpcPort;
 export const MIN_PORT = 1;
 export const MAX_PORT = 65535;
 

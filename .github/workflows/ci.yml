@@ -59,6 +59,8 @@ jobs:
         run: npm run check:files
       - name: Установить зависимости
         run: npm ci --no-audit
+      - run: npm run typecheck
+      - run: npm run lint
       - name: Проверить зависимости
         run: npm audit
       - name: Проверить правила Git

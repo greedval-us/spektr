@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia } from 'pinia';
 import { DEFAULT_SETTINGS } from '../src/shared/config/preferences.js';
-import { useConnectionStore } from '../src/renderer/stores/connection.js';
-import { usePreferencesStore } from '../src/renderer/stores/preferences.js';
+import { useConnectionStore } from '../src/renderer/stores/connection.ts';
+import { usePreferencesStore } from '../src/renderer/stores/preferences.ts';
 
 function withWindow(t, services) {
   const previous = globalThis.window;

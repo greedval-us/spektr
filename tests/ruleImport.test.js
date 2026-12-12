@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import grpc from '@grpc/grpc-js';
-import { rpcError } from '../src/main/telegram/errors.js';
-import { createCatalogActions } from '../src/main/telegram/rule-catalog.js';
-import { parseRuleFile } from '../src/renderer/workspace/parseRuleFile.js';
+import { rpcError } from '../src/main/grpc/errors.js';
+import { createCatalogActions } from '../src/main/grpc/rule-catalog.js';
+import { parseRuleFile } from '../src/renderer/features/rules/parseRuleFile.js';
 import { ruleWorkbook } from './ruleWorkbook.js';
 
 const csv = content => new File([content], 'rules.csv');

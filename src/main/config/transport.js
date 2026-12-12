@@ -1,5 +1,7 @@
-export const MAX_GRPC_REQUEST_BYTES = 8 * 1024;
-export const MAX_GRPC_RESPONSE_BYTES = 4 * 1024 * 1024;
+import { transportLimits } from '../../shared/contracts/transport.js';
+
+export const MAX_GRPC_REQUEST_BYTES = transportLimits.maxRequestBytes;
+export const MAX_GRPC_RESPONSE_BYTES = transportLimits.maxFeedPageBytes;
 export const MAX_RESPONSE_STREAM_BYTES = 64 * 1024 * 1024;
 
 export const REQUEST_TIMEOUT = Object.freeze({
@@ -10,7 +12,7 @@ export const REQUEST_TIMEOUT = Object.freeze({
   unaryMs: 30_000,
   cleanupPreviewMs: 120_000,
   loginIdleMs: 120_000,
-  loginStreamMs: 300_000,
+  loginStreamMs: transportLimits.loginTimeoutMs,
 });
 
 export const RECONNECT = Object.freeze({
@@ -30,7 +32,4 @@ export const LOCAL_DOCKER = Object.freeze({
   approvalScript: 'src/cli/approve-client.js',
   maxOutputBytes: 65536,
 });
-export const APPROVAL_CODE_BYTES = 4;
-export const APPROVAL_CODE_PATTERN = new RegExp(`^[A-F0-9]{${APPROVAL_CODE_BYTES * 2}}$`);
-export const ENROLLMENT_PROOF_BYTES = 32;
-export const ENROLLMENT_PROOF_PATTERN = new RegExp(`^[a-f0-9]{${ENROLLMENT_PROOF_BYTES * 2}}$`);
+export { APPROVAL_CODE_BYTES, APPROVAL_CODE_PATTERN, ENROLLMENT_PROOF_BYTES, ENROLLMENT_PROOF_PATTERN } from '../../shared/contracts/transport.js';

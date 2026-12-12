@@ -1,0 +1,84 @@
+import type { Target, DeleteTarget } from '../../../api/types.ts';
+import { targetStatus, isRemovalResult } from '../../../../shared/contracts/targets.js';
+import { useTargetsApi } from '../../../api/desktop.ts';
+import { defineStore } from 'pinia';
+import { computed, ref, shallowRef } from 'vue';
+import { groupPages } from '../../../config/workspace.js';
+import { queueText } from '../../../resources/targets.js';
+import { pageCursors, type PageDirection } from '../../../shared/cursorPagination.ts';
+
+export const useTargetQueueStore = defineStore('target-queue', () => {
+  const api = useTargetsApi();
+  const targets = shallowRef<Target[]>([]);
+  const cursors = shallowRef(['']);
+  const pageNumber = computed(() => cursors.value.length);
+  const nextBeforeId = ref('');
+  const loaded = ref(false);
+  const changing = ref(false);
+  const generation = ref(0);
+  let limit: number = groupPages.regular;
+  let requestId = 0;
+
+  function reset() {
+    ++generation.value;
+    ++requestId;
+    targets.value = [];
+    cursors.value = [''];
+    nextBeforeId.value = '';
+    loaded.value = false;
+    changing.value = false;
+  }
+
+  async function readPage(direction: PageDirection = 'current', size = limit) {
+    const id = ++requestId;
+    let path = size === limit ? pageCursors(cursors.value, direction, nextBeforeId.value) : [''];
+    let triedPrevious = false;
+    for (;;) {
+      const result = await api.listTargets({ beforeId: path.at(-1) ?? '', limit: size });
+      if (id !== requestId) return;
+      if (result.targets.length || path.length === 1) {
+        limit = size;
+        targets.value = result.targets;
+        nextBeforeId.value = result.nextBeforeId;
+        cursors.value = path;
+        loaded.value = true;
+        return;
+      }
+      // Removals on another client can empty the current page between polls.
+      path = triedPrevious ? [''] : path.slice(0, -1);
+      triedPrevious = true;
+    }
+  }
+
+  async function change<T extends Pick<Target, 'id' | 'status'>>(
+    operation: () => Promise<T>, expectedId: string | undefined, apply: (result: T) => Target[],
+  ) {
+    if (changing.value) return;
+    const version = generation.value;
+    changing.value = true;
+    try {
+      const result = await operation();
+      if (generation.value !== version) return;
+      if (!result || (expectedId && result.id !== expectedId)) throw new Error(queueText.invalidResult);
+      targets.value = apply(result);
+      ++requestId;
+      return result;
+    } catch (error) {
+      if (version === generation.value) throw error;
+    } finally {
+      if (version === generation.value) changing.value = false;
+    }
+  }
+
+  return {
+    targets, nextBeforeId, loaded, changing, pageNumber, generation, reset, readPage,
+    remove: (request: DeleteTarget) => change(() => api.deleteTarget(request), request.id, result => {
+      if (!isRemovalResult(result.status)) throw new Error(queueText.invalidResult);
+      return result.status === targetStatus.removed
+        ? targets.value.filter(row => row.id !== result.id)
+        : targets.value.map(row => row.id === result.id ? { ...row, status: result.status } : row);
+    }),
+    retry: (id: string) => change(() => api.retryTarget({ id }), id, result =>
+      targets.value.map(row => row.id === result.id ? result : row)),
+  };
+});

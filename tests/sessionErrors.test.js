@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { effectScope, nextTick, ref } from 'vue';
 import { describeSessionError } from '../src/renderer/resources/sessionErrors.js';
-import { useSessionErrorJournal } from '../src/renderer/workspace/useSessionErrorJournal.js';
+import { useSessionErrorJournal } from '../src/renderer/features/sessions/useSessionErrorJournal.js';
 
 const now = Date.parse('2026-05-03T12:00:00Z');
 const base = { operation: 'rpc', method: 'channels.JoinChannel', reason: 'FLOOD_WAIT', rpcCode: 420 };

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findApprovalContainer, localProject } from '../src/main/server/localDeviceApproval.js';
+import { findApprovalContainer, localProject } from '../src/main/connection/localDeviceApproval.js';
 import { DEFAULT_GRPC_PORT, DEFAULT_HEALTH_PORT } from '../src/shared/config/network.js';
 import { ACCOUNT_NAME_PATTERN } from '../src/shared/config/telegram.js';
 

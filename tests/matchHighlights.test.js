@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { matchBody } from '../src/renderer/workspace/matchHighlights.js';
+import { matchBody } from '../src/renderer/features/matches/matchHighlights.ts';
 
 const phrase = (value, matchedText) => ({ kind: 'phrase', value, matchedText });
 const marked = parts => parts.filter(part => part.marked).map(part => part.text);
@@ -58,4 +58,20 @@ test('dense overlaps are merged by start while adjacent matches remain distinct'
   assert.deepEqual(marked(body.full), [text]);
   assert.equal(body.full, body.full);
   assert.deepEqual(marked(matchBody('абаб', [phrase('аб')]).full), ['аб', 'аб']);
+});
+
+test('a late short hit is chosen before longer matches, including all visible overlapping reasons', () => {
+  const message = '🙂'.repeat(300) + ' café ABCDEF ' + 'z'.repeat(225) + 'A\u0301bcdefghi';
+  const body = matchBody(message, [phrase('Ábcdefghi'), phrase('bcdef'), phrase('abc'), phrase('cafe\u0301')]);
+  assert.deepEqual(marked(body.preview), ['café', 'ABCDEF']);
+  assert.deepEqual(marked(body.full), ['café', 'ABCDEF', 'A\u0301bcdefghi']);
+  assert.equal(content(body.full), message);
+});
+
+test('an overlap crossing the edge expands the context without omitting later hits', () => {
+  const message = 'x'.repeat(196) + 'abcdefg ' + 'x'.repeat(100) + 'END' + 'x'.repeat(250);
+  const body = matchBody(message, [phrase('abc'), phrase('cdefg'), phrase('end')]);
+  assert.deepEqual(marked(body.preview), ['abcdefg', 'END']);
+  assert.equal(content(body.preview), '…' + message.slice(148, 348) + '…');
+  assert.equal(content(body.full), message);
 });

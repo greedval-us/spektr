@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createSettingsStore } from '../src/main/settings/store.js';
-import { createServerConnection } from '../src/main/server/connection.js';
-import { registerServerIpc } from '../src/main/server/ipc.js';
+import { createServerConnection } from '../src/main/connection/connection.js';
+import { registerServerIpc } from '../src/main/connection/ipc.js';
 import { isLoopbackAddress } from '../src/shared/config/network.js';
-import { isLoopback } from '../src/main/server/endpoint.js';
+import { isLoopback } from '../src/main/connection/endpoint.js';
 
 test('settings and the transport agree on local IPv4 and IPv6 addresses', () => {
   for (const check of [isLoopbackAddress, isLoopback]) {

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import grpc from '@grpc/grpc-js';
 import { loginFields } from '../src/renderer/resources/sessions.js';
-import { challengeKinds, TelegramSessions } from '../src/main/telegram/protocol.js';
-import { createTelegramChannel } from '../src/main/telegram/channel.js';
-import { createCatalogActions } from '../src/main/telegram/rule-catalog.js';
+import { challengeKinds, TelegramSessions } from '../src/main/grpc/protocol.js';
+import { createTelegramChannel } from '../src/main/grpc/channel.js';
+import { createCatalogActions } from '../src/main/grpc/rule-catalog.js';
 
 test('the desktop login form covers every supported protobuf challenge', () => {
   assert.deepEqual(new Set(Object.keys(loginFields)), challengeKinds);

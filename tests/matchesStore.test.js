@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, shallowRef } from 'vue';
-import { useMatchesStore } from '../src/renderer/stores/matches.js';
-import { useWorkspaceScope } from '../src/renderer/workspace/useWorkspaceScope.js';
+import { useMatchesStore } from '../src/renderer/features/matches/stores/matches.ts';
+import { useWorkspaceScope } from '../src/renderer/useWorkspaceScope.ts';
 
 function setup(t, listMatches) {
   setActivePinia(createPinia());
@@ -44,9 +44,9 @@ test('filters invalidate late replies and transient errors preserve the last mat
   const oldRead = store.readPage();
   store.setFilters({ search: 'новое' });
   reply = Promise.resolve(page('12'));
-  await store.readPage();
+  const newRead = store.readPage();
   original.resolve(page('1'));
-  await oldRead;
+  await Promise.all([oldRead, newRead]);
   assert.deepEqual(store.items, [{ id: '12' }]);
   reply = Promise.reject(new Error('Нет сети'));
   await assert.rejects(store.readPage(), /Нет сети/);
@@ -192,4 +192,42 @@ test('changing filters discards queued rows and merges the active acknowledgemen
   assert.equal(store.unreadCount, '1');
   assert.deepEqual(batches, [['1']]);
   assert.deepEqual(store.items.map(item => item.viewed), [true, false]);
+});
+
+test('unchanged rows share references, while updated text and reasons refresh the row', async t => {
+  const row = { id: '9', text: 'abc', reasons: [{ kind: 'phrase', value: 'a', priority: 1 }] };
+  const store = setup(t, async () => ({ ...page('9'), items: [structuredClone(row)] }));
+  await store.readPage();
+  const original = store.items[0];
+  const collections = store.collections;
+  await store.readPage();
+  assert.equal(store.items[0], original);
+  assert.equal(store.collections, collections);
+  row.reasons[0].priority++;
+  await store.readPage();
+  assert.notEqual(store.items[0], original);
+  assert.equal(store.items[0].reasons[0].priority, 2);
+  row.text = 'new';
+  await store.readPage();
+  assert.equal(store.items[0].text, 'new');
+});
+
+test('a burst of filters runs only the last queued query after the previous request settles', async t => {
+  const active = Promise.withResolvers();
+  const requested = [];
+  const store = setup(t, ({ search }) => {
+    requested.push(search);
+    return search === '' ? active.promise : Promise.resolve(page(search));
+  });
+  const reads = [store.readPage()];
+  for (const search of ['f', 'fo', 'foo']) {
+    store.setFilters({ search });
+    reads.push(store.readPage());
+  }
+  assert.deepEqual(requested, ['']);
+  active.reject(new Error('superseded request'));
+  await Promise.all(reads);
+  assert.deepEqual(requested, ['', 'foo']);
+  assert.equal(store.items[0].id, 'foo');
+  assert.equal(store.loading, false);
 });

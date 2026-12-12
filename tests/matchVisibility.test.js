@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { observeVisibleMatches } from '../src/renderer/workspace/observeVisibleMatches.js';
+import { observeVisibleMatches } from '../src/renderer/features/matches/observeVisibleMatches.ts';
 
 test('only intersecting unread rows in a visible, focused and mounted panel are submitted', t => {
   const rows = ['41', '42', '43', '44'].map(matchId => ({ dataset: { matchId } }));

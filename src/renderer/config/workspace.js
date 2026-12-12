@@ -21,6 +21,7 @@ export const matchFeed = Object.freeze({
 
 export const matchPreview = Object.freeze({
   reasonPageSize: 5,
+  maxSyncHighlightWork: 1024 ** 2, // UTF-16 code units × number of reasons
   maxCharacters: 200,
   maxLines: 4,
   contextCharacters: 48,

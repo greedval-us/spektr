@@ -1,6 +1,6 @@
 <script setup>
 import { pages, settingsTabs } from '../resources/navigation.js';
-import { usePreferencesStore } from '../stores/preferences.js';
+import { usePreferencesStore } from '../stores/preferences.ts';
 import AppearancePreferences from './AppearancePreferences.vue';
 import SectionTabs from '../layout/SectionTabs.vue';
 import ServerPreferences from './ServerPreferences.vue';

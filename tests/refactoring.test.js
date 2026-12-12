@@ -4,14 +4,14 @@ import test from 'node:test';
 import { createPinia } from 'pinia';
 import { createApp, effectScope } from 'vue';
 import { createServerProfile } from '../src/main/settings/serverProfile.js';
-import { createAutoConnection } from '../src/main/server/autoConnection.js';
-import { createTelegramTransport } from '../src/main/telegram/transport.js';
+import { createAutoConnection } from '../src/main/connection/autoConnection.js';
+import { createTelegramTransport } from '../src/main/grpc/transport.js';
 import { RECONNECT } from '../src/main/config/transport.js';
 import { desktopKey } from '../src/renderer/api/desktop.ts';
-import { useSessionsStore } from '../src/renderer/stores/sessions.js';
-import { useTargetQueueStore } from '../src/renderer/stores/targetQueue.js';
-import { useSessionLogin } from '../src/renderer/workspace/useSessionLogin.ts';
-import { useRuleFile } from '../src/renderer/workspace/useRuleFile.js';
+import { useSessionsStore } from '../src/renderer/features/sessions/stores/sessions.ts';
+import { useTargetQueueStore } from '../src/renderer/features/targets/stores/targetQueue.ts';
+import { useSessionLogin } from '../src/renderer/features/sessions/useSessionLogin.ts';
+import { useRuleFile } from '../src/renderer/features/rules/useRuleFile.ts';
 
 test('an active probe reads and decrypts one profile snapshot and never publishes a token', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { setImmediate as flush } from 'node:timers/promises';
 import test from 'node:test';
 import grpc from '@grpc/grpc-js';
-import { createAutoConnection } from '../src/main/server/autoConnection.js';
-import { dockerDesktopExecutable } from '../src/main/server/localDeviceApproval.js';
+import { createAutoConnection } from '../src/main/connection/autoConnection.js';
+import { dockerDesktopExecutable } from '../src/main/connection/localDeviceApproval.js';
 
 test('local approval resolves Docker Desktop on the Windows installation drive', () => {
   const expected = 'D:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe';

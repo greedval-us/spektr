@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { DEFAULT_GRPC_PORT, isValidPort, isValidTls, requiresTls } from '../../shared/config/network.js';
 import { connectionMessages } from '../resources/connection.js';
-import { matchesEndpoint, validServerToken } from '../server/endpoint.js';
+import { matchesEndpoint, validServerToken } from '../connection/endpoint.js';
 import { createProfileSecrets } from './profileSecrets.js';
 
 function validTransport(transport) {

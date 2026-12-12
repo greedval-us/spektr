@@ -8,6 +8,8 @@
 !/package.json
 !/package-lock.json
 !/vite.config.js
+!/tsconfig.json
+!/eslint.config.js
 !/.githooks/
 !/.github/
 !/src/

@@ -4,13 +4,13 @@ import { setImmediate } from 'node:timers/promises';
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, shallowRef } from 'vue';
 import { workspacePolling } from '../src/renderer/config/workspace.js';
-import { useSessionsStore } from '../src/renderer/stores/sessions.js';
-import { useSessionTargetsStore } from '../src/renderer/stores/sessionTargets.js';
-import { useTargetImportStore } from '../src/renderer/stores/targetImport.js';
-import { useTargetQueueStore } from '../src/renderer/stores/targetQueue.js';
-import { createPagePolling } from '../src/renderer/workspace/pagePolling.js';
-import { useChatSelection } from '../src/renderer/workspace/useChatSelection.js';
-import { useWorkspaceScope } from '../src/renderer/workspace/useWorkspaceScope.js';
+import { useSessionsStore } from '../src/renderer/features/sessions/stores/sessions.ts';
+import { useSessionTargetsStore } from '../src/renderer/features/targets/stores/sessionTargets.ts';
+import { useTargetImportStore } from '../src/renderer/features/targets/stores/targetImport.ts';
+import { useTargetQueueStore } from '../src/renderer/features/targets/stores/targetQueue.ts';
+import { createPagePolling } from '../src/renderer/shared/pagePolling.ts';
+import { useChatSelection } from '../src/renderer/features/capture/useChatSelection.ts';
+import { useWorkspaceScope } from '../src/renderer/useWorkspaceScope.ts';
 
 function workspace(t, api) {
   const scope = effectScope();

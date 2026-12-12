@@ -1,8 +1,8 @@
 <script setup>
 import { DEFAULT_SERVER_IP, MIN_PORT, MAX_PORT, requiresTls } from '../../shared/config/network.js';
 import { serverFormText as text, serverStatusText } from '../resources/settings.js';
-import { useConnectionStore } from '../stores/connection.js';
-import { useServerEndpointStore } from '../stores/serverEndpoint.js';
+import { useConnectionStore } from '../stores/connection.ts';
+import { useServerEndpointStore } from '../stores/serverEndpoint.ts';
 import { useServerForm } from './useServerForm.js';
 
 defineProps({ returnLabel: String });

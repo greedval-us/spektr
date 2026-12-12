@@ -5,13 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import grpc from '@grpc/grpc-js';
 import loader from '@grpc/proto-loader';
-import { createTelegramClient } from '../src/main/telegram/client.js';
-import { TelegramSessions as ClientSessions } from '../src/main/telegram/protocol.js';
-import { registerTelegramIpc } from '../src/main/telegram/ipc.js';
-import { rpcError } from '../src/main/telegram/errors.js';
+import { createTelegramClient } from '../src/main/grpc/client.js';
+import { rpcMetadata } from '../src/shared/contracts/transport.js';
+import { TelegramSessions as ClientSessions } from '../src/main/grpc/protocol.js';
+import { registerTelegramIpc } from '../src/main/grpc/ipc.js';
+import { rpcError } from '../src/main/grpc/errors.js';
 import { createDesktopApi, DesktopError } from '../src/renderer/api/desktop.ts';
-import { openTelegramLink } from '../src/main/telegram/matches.js';
-import { createServerConnection } from '../src/main/server/connection.js';
+import { openTelegramLink } from '../src/main/grpc/matches.js';
+import { createServerConnection } from '../src/main/connection/connection.js';
 
 const proto = fileURLToPath(new URL('../proto/spektr/v1/telegram_sessions.proto', import.meta.url));
 const { TelegramSessions } = grpc.loadPackageDefinition(loader.loadSync(proto, { oneofs: true })).spektr.v1;
@@ -110,6 +111,15 @@ function preloadTelegram(telegram, handlers = new Map()) {
   return exposed.spektrTelegram;
 }
 
+test('login diagnostics distinguish invalid Telegram answers from device credentials', () => {
+  const meta = new grpc.Metadata();
+  meta.set('spektr-login-reason', 'invalid_answer');
+  assert.match(rpcError(grpc.status.UNAUTHENTICATED, 'createSession', meta).message, /код или пароль/);
+  meta.set('spektr-login-reason', 'private');
+  assert.equal(rpcError(grpc.status.UNAUTHENTICATED, 'createSession', meta).message,
+    rpcError(grpc.status.UNAUTHENTICATED, 'createSession').message);
+});
+
 test('every Telegram preload method reaches exactly its matching main handler', async () => {
   const handlers = new Map();
   const actions = new Proxy({}, { get: (_, action) => () => action });
@@ -117,8 +127,11 @@ test('every Telegram preload method reaches exactly its matching main handler', 
   const methods = Object.keys(bridge).filter(name => name !== 'onAccessChanged' && name !== 'results');
   assert.deepEqual(methods.map(name => 'spektr:telegram:' + name).sort(), [...handlers.keys()].sort());
   assert.deepEqual(Object.keys(bridge.results).sort(), [...methods].sort());
+  const adapter = createDesktopApi({ spektrTelegram: bridge }).connection;
+  assert.deepEqual(Object.keys(adapter).sort(), [...methods, 'onAccessChanged'].sort());
   for (const name of methods) {
     assert.equal(await bridge[name](), name);
+    assert.equal(await adapter[name](), name);
     assert.deepEqual(await bridge.results[name](), { state: name });
   }
 });
@@ -266,8 +279,38 @@ test('manual and imported SaveRule match the server boundary of 8192 bytes and r
   assert.equal(result.failedRule, 2);
   assert.match(result.error, /8 КиБ/);
   await assert.rejects(telegram.saveRule(oversized), { message: result.error });
-  await assert.rejects(telegram.saveRule({ ...fits, id: '7', version: '1' }), { message: result.error });
+  // No ReplaceRule on this old server. Never retry the edit as a create.
+  await assert.rejects(telegram.saveRule({ ...fits, id: '7', version: '1' }), /Обновите Spektr Server/);
   assert.deepEqual(delivered, [8192, 8192]);
+});
+
+test('editing a full 8192-byte record preserves exact IDs without leaking metadata to later creates', async t => {
+  const calls = [];
+  const { telegram, port } = await fixture(t, {
+    replaceRule(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      assert.deepEqual(call.metadata.get(rpcMetadata.ruleId), ['9007199254740993']);
+      assert.deepEqual(call.metadata.get(rpcMetadata.ruleVersion), ['9223372036854775807']);
+      assert.equal(call.request.id, '');
+      assert.equal(call.request.version, undefined);
+      assert.equal(TelegramSessions.service.ReplaceRule.requestSerialize(call.request).length, 8192);
+      calls.push('replace');
+      reply(null, {});
+    },
+    saveRule(call, reply) {
+      assert.deepEqual(call.metadata.get(rpcMetadata.ruleId), []);
+      assert.deepEqual(call.metadata.get(rpcMetadata.ruleVersion), []);
+      calls.push('create');
+      reply(null, {});
+    },
+  });
+  await telegram.configure({ port, token });
+  const rule = { kind: 'phrase', value: 'x', priority: 0, comment: 'ю'.repeat(4086) };
+  const edit = { ...rule, id: '9007199254740993', version: '9223372036854775807' };
+  await telegram.saveRule(edit);
+  await assert.rejects(telegram.saveRule({ ...edit, comment: rule.comment + 'x' }), /8 КиБ/);
+  await telegram.saveRule(rule);
+  assert.deepEqual(calls, ['replace', 'create']);
 });
 
 test('bulk rule creation sends authenticated chunks and preserves exact sender IDs across IPC and gRPC', async t => {
@@ -378,7 +421,8 @@ test('match history crosses the preload bridge with exact IDs, filters, reasons 
   const query = { search: 'Куплю', kind: 'comment', collection: 'Жильё', minPriority: '0', beforeId: '9223372036854775807', limit: 25 };
   assert.deepEqual(await bridge.listMatches(query), page);
   await bridge.listMatches();
-  assert.deepEqual(requests, [query, { search: '', kind: '', collection: '', minPriority: '', beforeId: '', limit: 0 }]);
+  assert.deepEqual(requests, [{ ...query, knownCollectionsVersion: '' },
+    { search: '', kind: '', collection: '', minPriority: '', beforeId: '', limit: 0, knownCollectionsVersion: '' }]);
   for (const invalid of [null, { beforeId: 5 }, { beforeId: '9223372036854775808' }, { kind: 'all' },
     { collection: [] }, { search: 'bad\0text' }, { search: '\ud800' }, { minPriority: 0 },
     { minPriority: '00' }, { minPriority: '2147483648' }, { limit: 101 }]) {
@@ -987,4 +1031,43 @@ test('oversized collection and match filters stop before gRPC while real rate li
   await assert.rejects(telegram.listMatches({ search: search + 'x', limit: 25 }), /8 КиБ/);
   await assert.rejects(telegram.listMatches({ search: 'limited' }), /Повторите попытку позже/);
   assert.equal(delivered.length, 2);
+});
+
+test('match labels are restored across page and stream reads only on the same channel', async t => {
+  const seen = [];
+  let version = 'first';
+  let stream = false;
+  const { telegram, port } = await fixture(t, {
+    listMatches(call, done) {
+      const known = call.request.knownCollectionsVersion;
+      seen.push(known);
+      if (stream) return done({ code: grpc.status.OUT_OF_RANGE });
+      done(null, { collectionsVersion: version, collections: known === version ? [] : [version] });
+    },
+    streamMatch(call) {
+      const known = call.request.knownCollectionsVersion;
+      if (known !== version) call.write({ collections: [version] });
+      call.write({ items: [{ id: '1' }] });
+      call.write({ nextBeforeId: '1', collectionsVersion: version });
+      call.end();
+    },
+  });
+  const check = async (query = {}) => {
+    const page = await telegram.listMatches(query);
+    assert.deepEqual(page.collections, [version]);
+    assert.equal(Object.hasOwn(page, 'collectionsVersion'), false);
+  };
+  await telegram.configure({ port, token });
+  await check();
+  await check({ search: 'filtered' });
+  stream = true;
+  await check();
+  version = 'second';
+  await check();
+  stream = false;
+  await check();
+  await telegram.configure({ port, token });
+  await check();
+  await check({ search: 'ю'.repeat(4089) + 'x', limit: 25 });
+  assert.deepEqual(seen, ['', 'first', 'first', 'first', 'second', '', undefined]);
 });

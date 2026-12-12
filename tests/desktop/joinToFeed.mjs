@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import electron from 'electron';
-import { validServerToken } from '../../src/main/server/endpoint.js';
+import { validServerToken } from '../../src/main/connection/endpoint.js';
 import { isValidPort } from '../../src/shared/config/network.js';
 
 // The companion spektr-server integration test owns the gRPC port, database and expected message.
