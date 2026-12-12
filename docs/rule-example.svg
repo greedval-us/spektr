@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="278" viewBox="0 0 1060 278" role="img" aria-labelledby="title desc">
+  <title id="title">Как работает правило по фразе в Spektr</title>
+  <desc id="desc">В двух сообщениях книжного клуба указано одно и то же время. Только в первом есть фраза «встреча клуба», поэтому оно попадает в ленту.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#101c32"/>
+      <stop offset="1" stop-color="#142c45"/>
+    </linearGradient>
+  </defs>
+  <rect width="1060" height="278" rx="20" fill="url(#bg)"/>
+  <g font-family="Arial, sans-serif">
+    <g fill="#c7d9f5" font-size="19" font-weight="bold">
+      <text x="32" y="45">Правило по фразе</text>
+      <text x="334" y="45">Сообщения в Telegram</text>
+      <text x="791" y="45">Лента Spektr</text>
+    </g>
+    <g fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M266 155h23q11 0 11-11v-28q0-10 10-10h16m-7-7 7 7-7 7" stroke="#83b9ff"/>
+      <path d="M300 142v52q0 10 10 10h16m-7-7 7 7-7 7" stroke="#83b9ff"/>
+      <path d="M709 106h73m-7-7 7 7-7 7" stroke="#66e0c1"/>
+      <path d="M709 204h26" stroke="#8197b3" stroke-dasharray="4 5"/>
+      <path d="M741 198l12 12m0-12-12 12" stroke="#a9bcd3"/>
+    </g>
+    <rect x="32" y="65" width="234" height="180" rx="14" fill="#1e3655" stroke="#446184"/>
+    <g fill="none" stroke="#82baff" stroke-width="3" stroke-linecap="round">
+      <circle cx="70" cy="108" r="13"/>
+      <path d="M80 118l12 12"/>
+    </g>
+    <text x="53" y="165" font-size="23" font-weight="bold" fill="#ffffff">встреча клуба</text>
+    <text x="53" y="208" font-size="18" fill="#c0d4ee">Коллекция «Афиша»</text>
+    <rect x="334" y="65" width="375" height="82" rx="12" fill="#f1f7ff"/>
+    <rect x="424" y="91" width="156" height="29" rx="5" fill="#bcf3e4"/>
+    <g font-size="21" fill="#15283c">
+      <text x="354" y="113">Завтра <tspan font-weight="bold" fill="#075749">встреча клуба</tspan> в 17:00.</text>
+    </g>
+    <rect x="334" y="163" width="375" height="82" rx="12" fill="#1e3655" stroke="#446184"/>
+    <g font-size="21" fill="#c0d4ee">
+      <text x="354" y="211">Завтра обмен книгами в 17:00.</text>
+    </g>
+    <rect x="791" y="65" width="237" height="180" rx="14" fill="#113d43" stroke="#3e9489"/>
+    <g fill="none" stroke="#72edcc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="830" cy="109" r="16"/>
+      <path d="M823 109l5 5 10-11"/>
+    </g>
+    <text x="812" y="165" font-size="23" font-weight="bold" fill="#f1fffd">1 совпадение</text>
+    <text x="812" y="208" font-size="18" fill="#b7eada">Книжный клуб</text>
+  </g>
+</svg>
