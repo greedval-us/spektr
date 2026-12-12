@@ -25,16 +25,26 @@ const telegramChannels = Object.freeze(Object.fromEntries(
 if (process.isMainFrame) {
   const { contextBridge, ipcRenderer } = require('electron');
 
+  /** @param {unknown} reply @returns {reply is { state: unknown } | { error: string, code: string }} */
+  function isReply(reply) {
+    if (!reply || typeof reply !== 'object') return false;
+    if ('error' in reply) return typeof reply.error === 'string' && 'code' in reply && typeof reply.code === 'string';
+    return 'state' in reply;
+  }
+
   /** @param {string} channel @param {unknown[]} args */
   async function requestResult(channel, ...args) {
     try {
-      return await ipcRenderer.invoke(channel, ...args);
+      /** @type {unknown} */
+      const reply = await ipcRenderer.invoke(channel, ...args);
+      if (isReply(reply)) return reply;
+      return { error: 'Некорректный ответ главного окна Spektr.', code: 'UNKNOWN' };
     } catch {
       return { error: 'Не удалось связаться с главным окном Spektr.', code: 'UNKNOWN' };
     }
   }
 
-  /** @param {import('../shared/rpc.ts').RpcReply<unknown>} result */
+  /** @param {Awaited<ReturnType<typeof requestResult>>} result */
   function unwrap(result) {
     if ('error' in result) throw new Error(result.error);
     return result.state;
@@ -53,10 +63,17 @@ if (process.isMainFrame) {
     telegram[action] = bind(requestState);
     results[action] = bind(requestResult);
   }
+  /** @param {string} channel @param {unknown[]} args */
+  async function requestSettings(channel, ...args) {
+    /** @type {unknown} */
+    const settings = await ipcRenderer.invoke(channel, ...args);
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new Error('Некорректные настройки Spektr.');
+    return settings;
+  }
   contextBridge.exposeInMainWorld('spektrSettings', {
-    read: () => ipcRenderer.invoke('spektr:settings:read'),
+    read: () => requestSettings('spektr:settings:read'),
     /** @param {string} key @param {unknown} value */
-    set: (key, value) => ipcRenderer.invoke('spektr:settings:set', key, value),
+    set: (key, value) => requestSettings('spektr:settings:set', key, value),
   });
   contextBridge.exposeInMainWorld('spektrServer', {
     read: () => requestState('spektr:server:read'),

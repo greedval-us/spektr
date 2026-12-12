@@ -25,7 +25,9 @@ export function createProfileSecrets(safeStorage) {
     /** @param {unknown} encrypted @returns {Partial<import('./serverProfile.js').Credentials> | null} */
     readCredentials(encrypted) {
       const value = unseal(encrypted);
-      return value ? JSON.parse(value) : null;
+      /** @type {unknown} */
+      const data = value ? JSON.parse(value) : null;
+      return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
     },
     /** @param {import('./serverProfile.js').Credentials} credentials */
     sealCredentials({ ip, healthPort, port, tls, token }) {

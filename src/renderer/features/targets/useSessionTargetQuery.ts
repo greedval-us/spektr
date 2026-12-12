@@ -4,15 +4,16 @@ import type { useSessionTargetsStore } from './stores/sessionTargets.ts';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { membershipKinds } from '../../../shared/config/capture.js';
 import { workspacePolling } from '../../config/workspace.js';
+import { membershipTabs, type MembershipTab } from '../../resources/navigation.ts';
 import { pageCursors, type PageDirection } from '../../shared/cursorPagination.ts';
 import { useGroupPageSize } from '../../shared/useGroupPageSize.ts';
 
-export type Category = 'joined' | 'waiting';
+export type Category = MembershipTab;
 export type MembershipFilter = NonNullable<MembershipQuery['kind'] | MembershipQuery['capture']>;
 export type TargetStore = ReturnType<typeof useSessionTargetsStore>;
 
 export function useSessionTargetQuery(accountName: () => string, store: TargetStore, overviewVisible: Readonly<Ref<boolean>>,
-  category: Ref<Category> = shallowRef<Category>('joined')) {
+  category: Ref<Category> = shallowRef<Category>(membershipTabs.joined.id)) {
   const search = ref('');
   const query = ref('');
   const filter = ref<MembershipFilter>('');

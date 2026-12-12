@@ -10,6 +10,7 @@ export function useCaptureScenarios(scenarioId: Ref<string>, initial: Readonly<R
   chats?: Readonly<Ref<Membership[] | null>>, applying?: Readonly<Ref<boolean>>) {
   const api = useCaptureApi();
   const { catalog, selected, missing, stale, update } = useScenarioCatalog(scenarioId);
+  const reviewedVersion = shallowRef<string>();
   const editing = shallowRef<{ item: Scenario | undefined } | null>(null);
   const confirming = shallowRef(false);
   const busy = shallowRef(false);
@@ -18,12 +19,21 @@ export function useCaptureScenarios(scenarioId: Ref<string>, initial: Readonly<R
   let active = true;
   onScopeDispose(() => { active = false; });
 
-  watch(scenarioId, () => { confirming.value = false; notice.value = ''; }, { flush: 'sync' });
+  // A catalog refresh can change the selected row without a new choice by the user.
+  function acceptVersion() {
+    reviewedVersion.value = selected.value?.version;
+  }
+
+  watch(scenarioId, () => {
+    acceptVersion();
+    confirming.value = false;
+    notice.value = '';
+  }, { flush: 'sync' });
   // The poll already reads selected chats. Reload the catalog only when their
   // scenario revision changes, keeping an open draft on its original revision.
   if (chats) watch(chats, rows => {
     if (applying?.value || busy.value || editing.value || confirming.value) return;
-    if (stale(rows)) reload();
+    if (stale(rows)) return reload();
   });
 
   async function run(action: () => Promise<void>) {
@@ -67,6 +77,7 @@ export function useCaptureScenarios(scenarioId: Ref<string>, initial: Readonly<R
       if (!active) return;
       update(saved.id, saved);
       scenarioId.value = saved.id;
+      acceptVersion();
       editing.value = null;
       notice.value = saved.id !== initial.value.scenarioId ? text.saved : text.updated;
     });
@@ -86,6 +97,7 @@ export function useCaptureScenarios(scenarioId: Ref<string>, initial: Readonly<R
     });
   }
 
-  reload();
-  return { catalog, selected, missing, editing, confirming, busy, error, notice, edit, reload, save, remove };
+  void reload();
+  return { catalog, selected, missing, reviewedVersion, acceptVersion, editing, confirming, busy, error, notice,
+    edit, reload, save, remove };
 }

@@ -42,11 +42,16 @@ export async function findApprovalContainer({ ip, port, healthPort }, trustedPro
   if (!match) return null;
   const [, id, project, service, bindings] = match;
   if (!bindings || id !== candidate || project !== trustedProject || service !== LOCAL_DOCKER.service) return null;
-  /** @type {Record<string, {HostIp: string, HostPort: string}[]>} */
+  /** @type {unknown} */
   const ports = JSON.parse(bindings);
+  if (!ports || typeof ports !== 'object' || Array.isArray(ports)) return null;
   /** @param {number} internal @param {number} external */
-  const bound = (internal, external) => ports[internal + '/tcp']?.some(entry =>
-    entry.HostIp === ip && Number(entry.HostPort) === external);
+  const bound = (internal, external) => {
+    const entries = /** @type {Record<string, unknown>} */ (ports)[internal + '/tcp'];
+    return Array.isArray(entries) && entries.some(/** @param {unknown} entry */ entry =>
+      entry && typeof entry === 'object' && 'HostIp' in entry && 'HostPort' in entry &&
+      entry.HostIp === ip && Number(entry.HostPort) === external);
+  };
   return bound(DEFAULT_HEALTH_PORT, healthPort) && bound(DEFAULT_GRPC_PORT, port) ? id : null;
 }
 

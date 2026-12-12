@@ -47,7 +47,7 @@ export function useCaptureDraft(selection: Selection, { isCurrent, onUpdate }: C
   }
 
   const polling = createPagePolling(read, cause => { error.value = cause.message || text.failure; });
-  polling.refresh();
+  void polling.refresh();
   onScopeDispose(() => { disposed = true; polling.stop(); });
 
   return { active, review, error, mode, scenarioId, initial, changes, chats, read,

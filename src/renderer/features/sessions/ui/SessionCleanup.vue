@@ -6,12 +6,12 @@ import { cleanupText, cleanupTitles as titles } from '../../../resources/session
 import { accountLabel, actions } from '../../../resources/workspace.js';
 import { useSessionCleanup } from '../useSessionCleanup.ts';
 
-const props = defineProps({ accountName: { type: String, required: true } });
+const props = defineProps<{ accountName: string; expectedUserId: string }>();
 const emit = defineEmits<{ close: []; changed: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const nameInput = ref<HTMLInputElement | null>(null);
 const { preview, progress, confirmation, busy, error, jobId, processed, pending, inspect, checkStatus, startCleanup }
-  = useSessionCleanup(props.accountName, () => emit('changed'));
+  = useSessionCleanup(props.accountName, props.expectedUserId, () => emit('changed'));
 
 watch(preview, value => { if (value) nameInput.value?.focus(); }, { flush: 'post' });
 onMounted(() => {

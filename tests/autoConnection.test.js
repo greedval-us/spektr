@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { setImmediate as flush } from 'node:timers/promises';
 import test from 'node:test';
 import grpc from '@grpc/grpc-js';
+import { ConnectionLifecycle } from '../src/main/connection/connectionLifecycle.js';
 import { createAutoConnection } from '../src/main/connection/autoConnection.js';
 import { dockerDesktopExecutable } from '../src/main/connection/localDeviceApproval.js';
 
@@ -350,4 +351,24 @@ test('a late approval from the previous server cannot suppress retries on the ne
   await advance(30_000);
   assert.deepEqual(calls.filter(([method]) => method === 'approve').map(([, ip]) => ip),
     ['127.0.0.1', '127.0.0.2', '127.0.0.2']);
+});
+
+test('only the active attempt can finish and a stopped connection cannot restart', () => {
+  const state = new ConnectionLifecycle();
+  const old = state.begin();
+  assert.equal(state.begin(), undefined);
+  state.cancel('unavailable');
+  assert.equal(old.aborted, true);
+  assert.equal(state.begin(), undefined);
+  assert.equal(state.recover(), true);
+  const next = state.begin();
+  const result = { success: false, message: '', probeTimedOut: true };
+  assert.equal(state.complete(old, result), false);
+  assert.equal(state.probeTimedOut, false);
+  assert.equal(state.complete(next, result), true);
+  assert.equal(state.probeTimedOut, true);
+  state.cancel('stopped');
+  state.cancel('idle');
+  assert.equal(state.recover(), false);
+  assert.equal(state.begin(), undefined);
 });

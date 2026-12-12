@@ -3,8 +3,10 @@ import { cleanupStatuses, isCleanupStatus } from '../../../shared/contracts/tran
 import { cleanupErrors, cleanupMessages } from '../../resources/sessionCleanup.js';
 import { lookup } from '../../resources/lookup.ts';
 
-export function validatePreview(result: CleanupPreview, accountName: string) {
-  if (result?.accountName !== accountName || !result.previewId) throw new Error(cleanupErrors.preview);
+export function validatePreview(result: CleanupPreview, accountName: string, expectedUserId: string) {
+  if (result?.accountName !== accountName || !expectedUserId || result.userId !== expectedUserId || !result.previewId) {
+    throw new Error(cleanupErrors.preview);
+  }
   return result;
 }
 
@@ -19,16 +21,16 @@ export function cleanupReason(result: CleanupProgress) {
 }
 
 export async function startOrRecoverCleanup(api: Pick<SessionsApi, 'cleanSession' | 'getSessionCleanup'>,
-  request: Parameters<SessionsApi['cleanSession']>[0], isActive: () => boolean) {
-  const { accountName, previewId } = request;
+  request: Parameters<SessionsApi['cleanSession']>[0] & { expectedUserId: string }, isActive: () => boolean) {
+  const { accountName, previewId, expectedUserId } = request;
   try {
-    const result = await api.cleanSession(request);
+    const result = await api.cleanSession({ accountName, previewId });
     return validateProgress(result, accountName, previewId);
   } catch (cause) {
     if (!isActive()) return;
     // A lost reply may conceal an already running job. Never send a second start.
     try {
-      const result = await api.getSessionCleanup({ accountName, jobId: previewId });
+      const result = await api.getSessionCleanup({ accountName, expectedUserId, jobId: previewId });
       return validateProgress(result, accountName, previewId);
     } catch {
       throw cause;

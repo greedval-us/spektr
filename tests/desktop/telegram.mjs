@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import grpc from '@grpc/grpc-js';
 import loader from '@grpc/proto-loader';
-import { targetFailurePageSize } from '../../src/renderer/config/workspace.js';
+import { sessionListPageSize, targetFailurePageSize } from '../../src/renderer/config/workspace.js';
 import { TELEGRAM_LIMIT } from '../../src/shared/config/telegram.js';
 import { checkSessionTargets } from './sessionTargets.mjs';
 import { checkSessionErrors, journalFixture } from './sessionErrors.mjs';
@@ -405,6 +405,19 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       connect.click();
     });
     await settle(() => !!document.querySelector('[data-session-participation="archive"]'));
+    const originalCount = sessions.length;
+    sessions.push(...Array.from({ length: sessionListPageSize + 1 }, (_, i) => ({ accountName: 'paged-' + i })));
+    await click('.session-toolbar button:not(#new-session)');
+    await settle(size => document.querySelectorAll('[data-session-row]').length === size, sessionListPageSize);
+    await fill('[data-session-search]', 'paged-');
+    await click('[data-sessions-page="next"]');
+    await settle(() => document.activeElement.matches('.session-list') &&
+      document.querySelectorAll('[data-session-row]').length === 1);
+    assert.equal(await evaluate(() => document.querySelector('[data-session-search]').value), 'paged-');
+    await click('[data-sessions-page="previous"]');
+    await settle(size => document.activeElement.matches('.session-list') &&
+      document.querySelectorAll('[data-session-row]').length === size, sessionListPageSize);
+    sessions.length = originalCount;
     await navigate('Настройки');
     await click('#settings-tab-server');
     await settle(() => document.querySelector('[data-server-status]')?.dataset.serverStatus === 'connected');

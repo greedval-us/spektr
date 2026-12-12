@@ -10,8 +10,10 @@ export function createProfileDocument(directory) {
   /** @returns {import('./serverProfile.js').ProfileData} */
   function read() {
     try {
+      /** @type {unknown} */
       const data = JSON.parse(readFileSync(file, 'utf8'));
-      return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+      return /** @type {Record<string, unknown>} */ (data);
     } catch (error) {
       if ((error instanceof Error && 'code' in error && error.code === 'ENOENT') || error instanceof SyntaxError) return {};
       throw error;

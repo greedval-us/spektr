@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ConnectionPrompt from '../../../layout/ConnectionPrompt.vue';
-import { pages } from '../../../resources/navigation.js';
+import { pages } from '../../../resources/navigation.ts';
 import { queueText } from '../../../resources/targets.js';
 import MatchesPanel from './MatchesPanel.vue';
 import type { Access } from '../../../api/types.ts';

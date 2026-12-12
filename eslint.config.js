@@ -17,6 +17,20 @@ export default [
     },
   },
   {
+    files: ['src/**/*.{js,cjs,ts}'],
+    languageOptions: {
+      parser: ts.parser,
+      parserOptions: { project: true, tsconfigRootDir: import.meta.dirname },
+    },
+    plugins: { '@typescript-eslint': ts.plugin },
+    rules: {
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+    },
+  },
+  {
     files: ['src/**/*.ts'],
     languageOptions: { parser: ts.parser },
     plugins: { '@typescript-eslint': ts.plugin },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { pages, settingsTabs } from '../resources/navigation.js';
+import { pages, settingsTabs, tabId, panelId, type SettingsTab } from '../resources/navigation.ts';
 import { usePreferencesStore } from '../stores/preferences.ts';
 import AppearancePreferences from './AppearancePreferences.vue';
 import SectionTabs from '../layout/SectionTabs.vue';
@@ -10,17 +10,18 @@ withDefaults(defineProps<{ returnLabel?: string }>(), { returnLabel: '' });
 const emit = defineEmits<{ return: [] }>();
 const preferences = usePreferencesStore();
 const tabs = Object.values(settingsTabs);
-const activeTab = defineModel<string>('tab', { default: settingsTabs.general.id });
+const activeTab = defineModel<SettingsTab>('tab', { default: settingsTabs.general.id });
 </script>
 
 <template>
   <section class="page appearance-page" aria-labelledby="settings-title">
     <div class="settings-header">
       <h1 id="settings-title" class="page-title">{{ pages.settings.label }}</h1>
-      <SectionTabs v-model="activeTab" :tabs="tabs" id-prefix="settings" label="Раздел настроек" />
+      <SectionTabs v-model="activeTab" :tabs="tabs" :id-prefix="pages.settings.id" label="Раздел настроек" />
     </div>
-    <div v-if="preferences.settings" v-show="activeTab === settingsTabs.general.id" id="settings-panel-general" class="settings-grid"
-      role="tabpanel" aria-labelledby="settings-tab-general">
+    <div v-if="preferences.settings" v-show="activeTab === settingsTabs.general.id"
+      :id="panelId(pages.settings.id, settingsTabs.general.id)" class="settings-grid"
+      role="tabpanel" :aria-labelledby="tabId(pages.settings.id, settingsTabs.general.id)">
       <ThemePreferences :theme="preferences.settings.theme" @update:theme="preferences.setPreference('theme', $event)" />
       <AppearancePreferences :font-family="preferences.settings.fontFamily"
         :font-size="preferences.settings.fontSize" :palette="preferences.settings.palette"
@@ -28,8 +29,8 @@ const activeTab = defineModel<string>('tab', { default: settingsTabs.general.id 
         @update:font-size="preferences.setPreference('fontSize', $event)"
         @update:palette="preferences.setPreference('palette', $event)" />
     </div>
-    <div v-show="activeTab === settingsTabs.server.id" id="settings-panel-server" role="tabpanel"
-      aria-labelledby="settings-tab-server">
+    <div v-show="activeTab === settingsTabs.server.id" :id="panelId(pages.settings.id, settingsTabs.server.id)" role="tabpanel"
+      :aria-labelledby="tabId(pages.settings.id, settingsTabs.server.id)">
       <ServerPreferences :return-label="returnLabel" @return="emit('return')" />
     </div>
   </section>

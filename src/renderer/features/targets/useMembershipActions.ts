@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia';
 import { shallowRef, watch } from 'vue';
 import { useMembershipDialog } from './useMembershipDialog.ts';
 import { queueText } from '../../resources/targets.js';
+import { membershipTabs } from '../../resources/navigation.ts';
 import { useChatSelection } from '../capture/useChatSelection.ts';
 import { useSessionTargetsStore } from './stores/sessionTargets.ts';
 import { useSessionTargetPages } from './useSessionTargetPages.ts';
@@ -13,7 +14,7 @@ import { captureText } from '../../resources/capture.js';
 export function useMembershipActions(account: () => string, onSynced: () => void) {
   const store = useSessionTargetsStore();
   const { page, selectedChat, snapshotUserId } = storeToRefs(store);
-  const category = shallowRef<Category>('joined');
+  const category = shallowRef<Category>(membershipTabs.joined.id);
   const { selecting, chosen, selection, full, toggle, configure, reconcile, reset, isCurrent } =
     useChatSelection(account, snapshotUserId, category);
   const { pageNumber, loading, error, search, filter, navigate, overviewVisible, refreshPage } =
@@ -41,7 +42,7 @@ export function useMembershipActions(account: () => string, onSynced: () => void
     if (selecting.value) return toggle(chat);
     actionNotice.value = '';
     rememberTrigger(button);
-    store.openDetails(account(), chat);
+    void store.openDetails(account(), chat);
   }
 
   async function closeCapture(count?: number) {
@@ -56,7 +57,7 @@ export function useMembershipActions(account: () => string, onSynced: () => void
 
   async function afterRemoval(result: RemovalResult) {
     actionNotice.value = queueText[result.status];
-    refreshPage();
+    void refreshPage();
     await backToList({ removed: true });
     onSynced();
   }

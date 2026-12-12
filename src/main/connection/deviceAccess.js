@@ -21,11 +21,13 @@ export async function requestDeviceAccess({ ip, port, tls }, proof, signal) {
   const abort = () => call?.cancel();
   try {
     signal.throwIfAborted();
-    return await new Promise((resolve, reject) => {
+    /** @type {Promise<import('../../../.cache/grpc/spektr/v1/RequestAccessReply.js').RequestAccessReply__Output>} */
+    const pending = new Promise((resolve, reject) => {
       call = client.requestAccess({ proof }, { deadline: Date.now() + REQUEST_TIMEOUT.enrollmentMs },
-        (error, reply) => error ? reject(error) : resolve(reply));
+        (error, reply) => error || !reply ? reject(error ?? new Error('Missing access reply')) : resolve(reply));
       signal.addEventListener('abort', abort, { once: true });
     });
+    return await pending;
   } finally {
     signal.removeEventListener('abort', abort);
     client.close();

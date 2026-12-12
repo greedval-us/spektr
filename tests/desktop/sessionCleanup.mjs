@@ -20,9 +20,9 @@ export function cleanupFixture(sessions) {
         session.acceptsJoins = request.enabled;
         done(null, session);
       },
-      previewSessionCleanup({ request }, done) {
-        assert.equal(request.accountName, accountName);
-        done(null, { accountName, previewId: 'preview-' + ++previews,
+      previewSessionCleanupChecked({ request }, done) {
+        assert.deepEqual(request, { accountName, expectedUserId: '42' });
+        done(null, { accountName, userId: request.expectedUserId, previewId: 'preview-' + ++previews,
           total: 5, groups: 2, channels: 1, privateChats: 2, owned: 1 });
       },
       cleanSession({ request }, done) {
@@ -35,6 +35,7 @@ export function cleanupFixture(sessions) {
       },
       getSessionCleanup({ request }, done) {
         assert.equal(request.accountName, accountName);
+        assert.equal(request.expectedUserId, '42');
         if (request.jobId) assert.equal(request.jobId, current.jobId);
         done(null, current ?? { accountName, status: 'idle' });
       },

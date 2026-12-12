@@ -27,13 +27,18 @@ export const useTargetQueueStore = defineStore('target-queue', () => {
   let limit: number = groupPages.regular;
   let requestId = 0;
 
-  function reset() {
-    ++generation.value;
+  // Imports and session deletion change the list, not the owner of running commands.
+  function invalidatePages() {
     ++requestId;
     targets.value = [];
     cursors.value = [''];
     nextBeforeId.value = '';
     loaded.value = false;
+  }
+
+  function reset() {
+    ++generation.value;
+    invalidatePages();
     changing.value = false;
   }
 
@@ -79,7 +84,7 @@ export const useTargetQueueStore = defineStore('target-queue', () => {
   }
 
   return {
-    targets, nextBeforeId, loaded, changing, pageNumber, generation, reset, readPage,
+    targets, nextBeforeId, loaded, changing, pageNumber, generation, reset, invalidatePages, readPage,
     remove: (request: DeleteTarget) => change(async () => checkedRemoval(await api.deleteTarget(request)), request.id, result => {
       return result.status === targetStatus.removed
         ? targets.value.filter(row => row.id !== result.id)

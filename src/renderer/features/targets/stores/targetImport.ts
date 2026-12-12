@@ -40,7 +40,7 @@ export const useTargetImportStore = defineStore('target-import', () => {
       if (version !== generation) return;
       draft.value = reply.remaining.join('\n');
       result.value = reply;
-      if (reply.accepted) queue.reset();
+      if (reply.accepted) queue.invalidatePages();
     } catch (cause) {
       if (version === generation) error.value = cause instanceof Error ? cause.message : String(cause);
     } finally {

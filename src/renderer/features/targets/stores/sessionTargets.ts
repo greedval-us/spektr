@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { ref, shallowRef } from 'vue';
 import { groupPages } from '../../../config/workspace.js';
 import { membershipDetailsText } from '../../../resources/sessions.js';
+import { membershipTabs, type MembershipTab } from '../../../resources/navigation.ts';
 
 export const useSessionTargetsStore = defineStore('session-targets', () => {
   const api = useTargetsApi();
@@ -56,11 +57,11 @@ export const useSessionTargetsStore = defineStore('session-targets', () => {
     return ++viewId;
   }
 
-  async function load(accountName: string, category: 'joined' | 'waiting', beforeId = '', refresh = false,
+  async function load(accountName: string, category: MembershipTab, beforeId = '', refresh = false,
     limit: number = groupPages.regular, filters: Pick<MembershipQuery, 'kind' | 'search' | 'capture'> = {}) {
     const id = ++requestId;
     const query = { accountName, beforeId, limit };
-    const result = category === 'joined'
+    const result = category === membershipTabs.joined.id
       ? await api.listSessionMemberships({ ...query, refresh, ...filters })
       : await api.listSessionTargets({ ...query, category });
     if (id !== requestId) return;

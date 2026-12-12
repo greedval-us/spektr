@@ -22,12 +22,18 @@ export function createTelegramChannel(target, token) {
     /** @type {grpc.ClientUnaryCall | undefined} */
     let call;
     try {
-      return await new Promise((resolve, reject) => {
+      /** @type {Promise<object>} */
+      const pending = new Promise((resolve, reject) => {
         // Send the exact bytes checked above without running protobuf a second time.
         call = client.makeUnaryRequest(method.path, buffer => buffer, method.responseDeserialize, bytes,
-          headers ?? metadata, { deadline }, (error, response) => error ? reject(error) : resolve(response));
+          headers ?? metadata, { deadline }, (error, response) => {
+            if (error) reject(error);
+            else if (!response) reject(new Error('Missing unary reply'));
+            else resolve(response);
+          });
         calls.add(call);
       });
+      return await pending;
     } finally {
       if (call) calls.delete(call);
     }

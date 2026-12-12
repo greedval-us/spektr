@@ -27,6 +27,7 @@ export const matchPreview = Object.freeze({
   contextCharacters: 48,
 });
 
+export const sessionListPageSize = 25;
 export const sessionJournalPageSize = 25;
 export const sessionJournalWindowPages = 4;
 export const sessionJournalCachedPages = sessionJournalWindowPages * 2;

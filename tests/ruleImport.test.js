@@ -5,9 +5,21 @@ import grpc from '@grpc/grpc-js';
 import { rpcError } from '../src/main/grpc/errors.js';
 import { createCatalogActions } from '../src/main/grpc/rule-catalog.js';
 import { parseRuleFile } from '../src/renderer/features/rules/parseRuleFile.js';
+import { parseRuleRows } from '../src/renderer/features/rules/ruleImportRows.ts';
+import { ruleLimits } from '../src/shared/config/ruleCatalog.js';
 import { ruleWorkbook } from './ruleWorkbook.js';
 
 const csv = content => new File([content], 'rules.csv');
+
+test('column errors retain the source row, and two rules in one row count separately toward the limit', () => {
+  assert.throws(() => parseRuleRows([['phrase', 'extra'], [], ['test', 'unexpected']]), /Строка 3.*заголов/);
+  assert.throws(() => parseRuleRows([['sender', 'ID'], [null, true]]), /Строка 2.*ячейки/);
+  assert.throws(() => parseRuleRows([['word', 'priority'], ['', 0]]), /Строка 2.*слово/);
+  const rows = [['word', 'ID'], ...Array(ruleLimits.maxImportEntries).fill(['one'])];
+  assert.equal(parseRuleRows(rows).length, ruleLimits.maxImportEntries);
+  rows[1] = ['two', '42'];
+  assert.throws(() => parseRuleRows(rows), /максимум/);
+});
 
 test('both downloadable templates import the same examples with their priorities and comments', async () => {
   for (const extension of ['xlsx', 'csv']) {

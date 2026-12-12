@@ -52,7 +52,7 @@ export function useServerForm() {
 
   watch(() => connection.access?.configured, connected => {
     if (connected && sameEndpoint.value && ['unreachable', 'database_unavailable'].includes(server.health?.status ?? '')) {
-      server.read();
+      return server.read();
     }
   });
 

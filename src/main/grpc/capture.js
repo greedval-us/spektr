@@ -42,6 +42,32 @@ function scenarioKey(input) {
   return { id, version: input.version };
 }
 
+/** @param {Selection} selection @param {import('../../shared/desktop.ts').CaptureChange['expected']} expected */
+function checkSnapshot(selection, expected) {
+  if (expected === undefined) return;
+  requireValid(Array.isArray(expected) && expected.length === selection.chatIds.length);
+  for (const [index, chatId] of selection.chatIds.entries()) {
+    const state = expected[index];
+    requireValid(state?.chatId === chatId && typeof state.paused === 'boolean' &&
+      (state.scenarioId === '' || isPositiveId(state.scenarioId)));
+  }
+}
+
+/** @param {import('../../shared/desktop.ts').CaptureChange} input */
+function captureChangeRequest(input) {
+  const selection = readSelection(input);
+  const { paused, scenarioId, expectedScenarioVersion = '', expected } = input;
+  requireValid(paused !== undefined || scenarioId !== undefined);
+  requireValid(paused === undefined || typeof paused === 'boolean');
+  requireValid(scenarioId === undefined || scenarioId === '' || isPositiveId(scenarioId));
+  requireValid(scenarioId ? isPositiveId(expectedScenarioVersion) : expectedScenarioVersion === '');
+  checkSnapshot(selection, expected);
+  return {
+    ...selection, expectedScenarioVersion, ...(paused !== undefined && { paused }),
+    ...(scenarioId !== undefined && { scenarioId }), ...(expected && { expected }),
+  };
+}
+
 /** @param {UnaryTransport} transport @returns {CaptureApi} */
 export function createCaptureActions({ unary }) {
   return {
@@ -58,24 +84,7 @@ export function createCaptureActions({ unary }) {
       return unary('saveCaptureScenario', { id, version, name: name.trim(), collectionId, minPriority });
     },
     setChatCapture(input) {
-      const selection = readSelection(input);
-      const { paused, scenarioId, expectedScenarioVersion = '' } = input;
-      requireValid((paused !== undefined || scenarioId !== undefined) && (paused === undefined || typeof paused === 'boolean') &&
-        (scenarioId === undefined || scenarioId === '' || isPositiveId(scenarioId)));
-      requireValid(scenarioId ? isPositiveId(expectedScenarioVersion) : expectedScenarioVersion === '');
-      const { expected } = input;
-      if (expected !== undefined) {
-        requireValid(Array.isArray(expected) && expected.length === selection.chatIds.length);
-        for (const [index, chatId] of selection.chatIds.entries()) {
-          const state = expected[index];
-          requireValid(state?.chatId === chatId && typeof state.paused === 'boolean' &&
-            (state.scenarioId === '' || isPositiveId(state.scenarioId)));
-        }
-      }
-      return unary('setChatCapture', {
-        ...selection, expectedScenarioVersion, ...(paused !== undefined && { paused }),
-        ...(scenarioId !== undefined && { scenarioId }), ...(expected && { expected }),
-      });
+      return unary('setChatCapture', captureChangeRequest(input));
     },
   };
 }

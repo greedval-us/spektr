@@ -17,7 +17,11 @@ const { TelegramSessions, LoginChallenge } = loaded.spektr.v1;
 export { TelegramSessions };
 export const challengeKinds = loginChallengeKinds(LoginChallenge);
 
-const methods = new Map(Object.values(TelegramSessions.service).map(method => [method.originalName, method]));
+/** @type {Map<string, grpc.MethodDefinition<object, object>>} */
+const methods = new Map();
+for (const method of Object.values(TelegramSessions.service)) {
+  if (method.originalName) methods.set(method.originalName, method);
+}
 
 // Choose the alternate method before dispatch. Moving the identity into headers
 // leaves the same body budget as a create, even for 64-bit IDs and versions.

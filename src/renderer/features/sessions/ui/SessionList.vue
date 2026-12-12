@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue';
+import { nextTick, useTemplateRef, watch } from 'vue';
 import type { Session } from '../../../api/types.ts';
 import type { SessionDialogKind } from '../useSessionDialogs.ts';
+import type { PageDirection } from '../../../shared/cursorPagination.ts';
 import { sessionText } from '../../../resources/sessions.js';
+import GroupPagination from '../../../shared/GroupPagination.vue';
+import { useSessionPages } from '../useSessionPages.ts';
 import SessionRow from './SessionRow.vue';
 
 const props = defineProps<{ sessions: readonly Session[]; busy: boolean }>();
@@ -12,21 +15,20 @@ const emit = defineEmits<{
   participation: [session: Session, enabled: boolean];
 }>();
 
-const search = ref('');
 const searchBox = useTemplateRef<HTMLInputElement>('searchBox');
-const filter = ref<keyof typeof sessionText.filters>('all');
-const counts = computed(() => {
-  const all = props.sessions.length;
-  const active = props.sessions.reduce((total, row) => total + Number(row.connected), 0);
-  return { all, active, inactive: all - active };
-});
-const visible = computed(() => {
-  const query = search.value.trim().toLowerCase();
-  const status = filter.value;
-  if (!query && status === 'all') return props.sessions;
-  return props.sessions.filter(row =>
-    (status === 'all' || row.connected === (status === 'active')) &&
-    (!query || row.accountName.toLowerCase().includes(query)));
+const list = useTemplateRef<HTMLUListElement>('list');
+const { search, filter, counts, page, visible, hasNext, navigate } = useSessionPages(() => props.sessions);
+
+async function changePage(direction: Exclude<PageDirection, 'current'>) {
+  navigate(direction);
+  await nextTick();
+  list.value?.focus();
+}
+
+watch(() => props.sessions, async () => {
+  if (!list.value?.contains(document.activeElement)) return;
+  await nextTick();
+  if (document.activeElement === document.body) (list.value ?? searchBox.value)?.focus();
 });
 
 function reset() {
@@ -51,7 +53,8 @@ function reset() {
         :placeholder="sessionText.search" :aria-label="sessionText.search" autocomplete="off" />
     </label>
   </div>
-  <ul v-if="visible.length" class="session-list" :aria-label="sessionText.list">
+  <GroupPagination scope="sessions" :label="sessionText.pages" :page="page" :has-next="hasNext" @navigate="changePage" />
+  <ul v-if="visible.length" ref="list" tabindex="-1" class="session-list" :aria-label="sessionText.list">
     <SessionRow v-for="session in visible" :key="session.accountName" :session="session" :busy="busy"
       @dialog="(kind, trigger) => emit('dialog', kind, session, trigger)"
       @connect="emit('connect', session.accountName)" @participation="emit('participation', session, $event)" />

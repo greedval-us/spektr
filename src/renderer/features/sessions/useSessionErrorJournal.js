@@ -98,7 +98,7 @@ export function useSessionErrorJournal(accountName) {
     loading.value = false;
     pages.clear();
     display();
-    readPage();
+    return readPage();
   }, { immediate: true });
   onScopeDispose(() => { ++generation; clearTimeout(timer); });
   return { rows, nextBeforeId, hasNewer, loading, error, readPage, showNewer };

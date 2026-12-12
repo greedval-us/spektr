@@ -1,4 +1,4 @@
-import { phraseKey, originalOffsets } from '../../../shared/contracts/text.js';
+import { phraseKey, originalOffsets, russianStem, russianWords } from '../../../shared/contracts/text.js';
 import type { Reason } from '../../api/types.ts';
 
 export type Range = { start: number; end: number };
@@ -6,10 +6,19 @@ export type Phrase = Pick<Reason, 'kind' | 'value' | 'matchedText'>;
 
 function phraseKeys(reasons: readonly Phrase[]) {
   const keys = new Set<string>();
+  const stems = new Set<string>();
   for (const { kind, matchedText, value } of reasons) {
-    if (kind === 'phrase' && (matchedText || value)) keys.add(phraseKey(matchedText || value));
+    if (kind !== 'phrase' || !(matchedText || value)) continue;
+    const saved = phraseKey(matchedText || value);
+    const literal = value && phraseKey(value);
+    const stem = matchedText && literal && russianStem(literal);
+    // The server stores one example. A derived word is not a literal substring rule.
+    if (stem && saved.startsWith(stem)) {
+      stems.add(stem);
+      keys.add(literal);
+    } else keys.add(saved);
   }
-  return [...keys].sort((a, b) => b.length - a.length);
+  return { literals: [...keys].sort((a, b) => b.length - a.length), stems };
 }
 
 function mergeRanges(ends: Uint32Array) {
@@ -29,14 +38,14 @@ function mergeRanges(ends: Uint32Array) {
 export class PhraseMatcher {
   readonly #text: string;
   readonly #body: string;
-  readonly #keys: readonly string[];
+  readonly #keys: ReturnType<typeof phraseKeys>;
   readonly #positional: boolean;
   #offsets: ReturnType<typeof originalOffsets> | undefined;
 
   constructor(text: string, reasons: readonly Phrase[]) {
     this.#text = text;
     this.#keys = phraseKeys(reasons);
-    this.#body = this.#keys.length ? phraseKey(text) : '';
+    this.#body = this.#keys.literals.length ? phraseKey(text) : '';
     this.#positional = this.#body.length === text.length && this.#body === text.toLowerCase();
   }
 
@@ -62,15 +71,28 @@ export class PhraseMatcher {
   }
 
   find(until: number): Range[] {
-    if (!this.#keys.length) return [];
+    if (!this.#keys.literals.length) return [];
     let firstOutside: Range | undefined;
     const ends = new Uint32Array(until);
     const matchedStarts = this.#positional ? ends : new Uint8Array(this.#body.length);
-    for (const key of this.#keys) {
+    for (const key of this.#keys.literals) {
       const outside = this.#collect(key, ends, matchedStarts);
       if (outside && (!firstOutside || outside.start < firstOutside.start)) firstOutside = outside;
       const covering = ends[0];
       if (covering && covering >= until) return [{ start: 0, end: covering }];
+    }
+    if (this.#keys.stems.size) {
+      const lengths = [...new Set(Array.from(this.#keys.stems, stem => stem.length))].sort((a, b) => a - b);
+      for (const word of russianWords(this.#body)) {
+        const value = word[0];
+        if (!lengths.some(length => length <= value.length && this.#keys.stems.has(value.slice(0, length)))) continue;
+        const range = this.#originalRange(word.index, value.length);
+        if (range.start >= until) {
+          if (!firstOutside || range.start < firstOutside.start) firstOutside = range;
+          break;
+        }
+        ends[range.start] = Math.max(ends[range.start] ?? 0, range.end);
+      }
     }
     const merged = mergeRanges(ends);
     return !merged.length && firstOutside ? [firstOutside] : merged;

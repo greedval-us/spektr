@@ -331,6 +331,52 @@ test('an accepted invitation invalidates cached queue pages before returning fro
   assert.equal(queue.loaded, false);
 });
 
+test('a completed import invalidates pending reads but keeps a same-server deletion and its error', async t => {
+  const imported = Promise.withResolvers();
+  const removed = Promise.withResolvers();
+  const listed = Promise.withResolvers();
+  const remove = t.mock.fn(() => removed.promise);
+  workspace(t, { addTargets: () => imported.promise, deleteTarget: remove, listTargets: () => listed.promise });
+  const form = useTargetImportStore();
+  const queue = useTargetQueueStore();
+  form.draft = '@news';
+  const pendingImport = form.submit();
+  const listing = queue.readPage();
+  const deletion = queue.remove({ id: '1' });
+  const generation = queue.generation;
+  imported.resolve({ accepted: 1, remaining: [] });
+  await pendingImport;
+  listed.resolve({ targets: [{ id: '1' }], nextBeforeId: '' });
+  await listing;
+  assert.equal(queue.loaded, false);
+  assert.equal(queue.generation, generation);
+  assert.equal(queue.changing, true);
+  await queue.remove({ id: '2' });
+  assert.equal(remove.mock.callCount(), 1);
+  removed.reject(new Error('deletion failed'));
+  await assert.rejects(deletion, /deletion failed/);
+  assert.equal(queue.changing, false);
+});
+
+test('removing a session does not discard a successful pending target command', async t => {
+  const retry = Promise.withResolvers();
+  const account = { accountName: 'archive', revision: '1', connected: false };
+  workspace(t, {
+    listSessions: async () => ({ sessions: [account] }),
+    deleteSession: async () => ({ ...account, queuedCount: 0, coveredCount: 0, needsInviteCount: 0 }),
+    retryTarget: () => retry.promise,
+  });
+  const sessions = useSessionsStore();
+  await sessions.refresh();
+  const queue = useTargetQueueStore();
+  const command = queue.retry('1');
+  await sessions.deleteSession(account.accountName, account.revision);
+  assert.equal(queue.changing, true);
+  retry.resolve({ id: '1', status: 'pending' });
+  assert.deepEqual(await command, { id: '1', status: 'pending' });
+  assert.equal(queue.loaded, false);
+});
+
 test('replacing or navigating a queue page never appends stale rows; empty pages fall back', async t => {
   const pages = [
     { targets: [{ id: '7' }, { id: '5', status: 'needs_invite' }, { id: '4' }], nextBeforeId: '4' },

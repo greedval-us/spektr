@@ -3,6 +3,7 @@ import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { rulesText as text } from '../../../resources/rules.js';
 import { importText } from '../../../resources/ruleImport.js';
 import { actions } from '../../../resources/workspace.js';
+import { ruleTabs, type RuleTab } from '../../../resources/navigation.ts';
 import { useRulesStore } from '../stores/rules.ts';
 import type { RuleQuery } from '../stores/rulePages.ts';
 import type { RuleDialogState } from '../ruleDialog.ts';
@@ -12,11 +13,12 @@ import RuleDialog from './RuleDialog.vue';
 import RuleImportDialog from './RuleImportDialog.vue';
 import { useGroupPageSize } from '../../../shared/useGroupPageSize.ts';
 
-const props = defineProps<{ tab: string }>();
+const props = defineProps<{ tab: RuleTab }>();
+const entries = computed(() => props.tab === ruleTabs.entries.id);
 const store = useRulesStore();
 const pageSize = useGroupPageSize();
 type Dialog = RuleDialogState | { mode: 'import' };
-const dialog = shallowRef<Dialog | null>(props.tab === 'entries' && store.draft
+const dialog = shallowRef<Dialog | null>(entries.value && store.draft
   ? { mode: 'rule', item: store.draft.original, restored: true } : null);
 const addButton = useTemplateRef('addButton');
 const notice = shallowRef('');
@@ -52,15 +54,15 @@ watch(pageSize, refresh, { immediate: true });
 
 <template>
   <div class="queue-toolbar">
-    <button v-if="tab === 'entries'" id="rules-new" ref="addButton" type="button" class="ui-button action-button action-primary"
+    <button v-if="entries" id="rules-new" ref="addButton" type="button" class="ui-button action-button action-primary"
       :disabled="busy" @click="open({ mode: 'rule', item: null })">{{ text.add }}</button>
     <button v-else id="collection-new" ref="addButton" type="button" class="ui-button action-button action-primary"
       :disabled="busy" @click="open({ mode: 'collection', item: null })">{{ text.createCollection }}</button>
-    <button v-if="tab === 'entries'" id="rules-import" type="button" class="ui-button action-button"
+    <button v-if="entries" id="rules-import" type="button" class="ui-button action-button"
       :disabled="busy" @click="open({ mode: 'import' })">{{ importText.open }}</button>
     <button type="button" class="ui-button action-button queue-refresh" :disabled="busy" @click="refresh">{{ actions.refresh }}</button>
   </div>
-  <RuleEntryList v-if="tab === 'entries'" :busy="busy" @read="read"
+  <RuleEntryList v-if="entries" :busy="busy" @read="read"
     @edit="open({ mode: 'rule', item: $event })" @remove="open({ mode: 'deleteRule', item: $event })" />
   <template v-else>
     <CollectionList v-if="store.collections.length" :items="store.collections" :busy="busy"

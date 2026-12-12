@@ -5,11 +5,6 @@ import { lookup } from './lookup.ts';
 
 /** @typedef {Awaited<ReturnType<import('../api/types.ts').TargetsApi['addTargets']>>} TargetImport */
 
-export const groupTabs = [
-  { id: 'queue', label: 'Очередь' },
-  { id: 'import', label: 'Добавить списком' },
-];
-
 const targetStatuses = {
   [targetStatus.pending]: 'В очереди',
   [targetStatus.assigned]: 'Назначена сессия',

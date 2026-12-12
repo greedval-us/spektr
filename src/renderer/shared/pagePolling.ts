@@ -13,7 +13,7 @@ export function createPagePolling(poll: Task, onError: (error: Error, background
   function schedule() {
     if (stopped) return;
     timer = setTimeout(() => {
-      if (document.visibilityState === 'visible') run(poll, true);
+      if (document.visibilityState === 'visible') void run(poll, true);
       else schedule();
     }, delay);
   }
