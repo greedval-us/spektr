@@ -1,5 +1,7 @@
-<script setup>
-import { computed, onMounted, ref, shallowRef } from 'vue';
+<script setup lang="ts">
+import { computed, onMounted, shallowRef, useTemplateRef } from 'vue';
+import type { DeleteTarget } from '../../../api/types.ts';
+import type { RemovalResult } from '../stores/targetQueue.ts';
 import { membershipKinds } from '../../../../shared/config/capture.js';
 import { useSessionTargetsStore } from '../stores/sessionTargets.ts';
 import { formatSyncedAt, membershipDetailsText as text, membershipText, publicChatLink } from '../../../resources/sessions.js';
@@ -7,22 +9,25 @@ import { queueText } from '../../../resources/targets.js';
 import { captureText } from '../../../resources/capture.js';
 import TargetDeleteDialog from './TargetDeleteDialog.vue';
 
-const props = defineProps({ accountName: { type: String, required: true } });
-const emit = defineEmits(['back', 'removed', 'configure']);
+type Departure = Extract<DeleteTarget, { expectedUserId: string }>;
+const props = defineProps<{ accountName: string }>();
+const emit = defineEmits<{ back: []; removed: [result: RemovalResult]; configure: [] }>();
 const store = useSessionTargetsStore();
-const title = ref(null);
-const departure = shallowRef(null);
+const title = useTemplateRef<HTMLElement>('title');
+const departure = shallowRef<{ name: string; request: Departure } | null>(null);
 const isOwner = computed(() => store.details?.source === 'live' && store.details?.role === 'owner');
 const chat = computed(() => store.details?.membership ?? store.selectedChat);
 const fields = computed(() => {
   const info = store.details;
-  const rows = [
+  if (!chat.value) return [];
+  const rows: [string, string | number][] = [
     [text.id, chat.value.chatId],
     [text.access, chat.value.username ? text.public : text.private],
   ];
   if (chat.value.username) rows.push([text.username, '@' + chat.value.username]);
   if (info) {
-    rows.push([text.participants, info.participantCount ?? text.unavailable], [text.role, text.roles[info.role] ?? text.unavailable]);
+    rows.push([text.participants, info.participantCount ?? text.unavailable],
+      [text.role, info.role && text.roles[info.role] || text.unavailable]);
     if (typeof info.forum === 'boolean') rows.push([text.forum, info.forum ? text.yes : text.no]);
     if (typeof info.verified === 'boolean') rows.push([text.verified, info.verified ? text.yes : text.no]);
   }
@@ -31,21 +36,21 @@ const fields = computed(() => {
 onMounted(() => title.value?.focus());
 
 function confirmDeparture() {
-  if (isOwner.value || !store.snapshotUserId) return;
+  if (isOwner.value || !store.snapshotUserId || !chat.value) return;
   departure.value = {
     name: chat.value.title,
     request: { accountName: props.accountName, chatId: chat.value.chatId, expectedUserId: store.snapshotUserId },
   };
 }
 
-function removed(result) {
+function removed(result: RemovalResult) {
   departure.value = null;
   emit('removed', result);
 }
 </script>
 
 <template>
-  <section class="membership-detail" :data-membership-detail="chat.chatId" :aria-label="chat.title">
+  <section v-if="chat && store.selectedChat" class="membership-detail" :data-membership-detail="chat.chatId" :aria-label="chat.title">
     <div class="membership-detail-actions">
       <button type="button" class="ui-button membership-back" data-membership-back @click="$emit('back')">
         <span class="disclosure-chevron" aria-hidden="true"></span>{{ text.back }}
@@ -68,14 +73,14 @@ function removed(result) {
     <div v-if="store.detailsError" class="detail-failure">
       <p class="field-hint server-error" role="alert">{{ store.detailsError }}</p>
       <button data-membership-retry class="ui-button action-button" type="button"
-        @click="store.openDetails(props.accountName, store.selectedChat)">{{ text.retry }}</button>
+        @click="store.openDetails(props.accountName, chat)">{{ text.retry }}</button>
     </div>
     <dl class="membership-fields">
       <div v-for="[label, value] in fields" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
       <div v-if="chat.username">
         <dt><label for="membership-link">{{ text.link }}</label></dt>
         <dd><input id="membership-link" type="text" :value="publicChatLink(chat.username)" readonly
-          @focus="$event.target.select()" /></dd>
+          @focus="($event.currentTarget as HTMLInputElement).select()" /></dd>
       </div>
       <div v-if="store.details" class="membership-description">
         <dt>{{ text.description }}</dt>

@@ -1,8 +1,13 @@
+// @ts-check
+/** @import { BoundCall, WireInput, WireOutput } from './wire.ts' */
+/** @typedef {BoundCall<'saveRule' | 'importRules'>} ImportCall */
+/** @typedef {WireInput<'saveRule'>} SaveRule */
 import grpc from '@grpc/grpc-js';
 import { telegramMessages } from '../resources/telegram.js';
-import { rpcError, TelegramError } from './errors.js';
+import { hasRpcCode, rpcError, TelegramError } from './errors.js';
 import { nextBatch } from './rule-requests.js';
 
+/** @param {WireOutput<'importRules'>} reply @param {number} count */
 function validReply(reply, count) {
   if (!reply) return false;
   const { added, duplicates, failedRow, errorCode } = reply;
@@ -12,20 +17,23 @@ function validReply(reply, count) {
     (errorCode === 'INVALID_ARGUMENT' || errorCode === 'NOT_FOUND');
 }
 
+/** @param {unknown} error */
 function message(error) {
   return error instanceof TelegramError ? error.message : telegramMessages.importFailed;
 }
 
+/** @param {SaveRule} rule @param {ImportCall} call @returns {Promise<'added' | 'duplicates'>} */
 async function saveSingle(rule, call) {
   try {
     await call('saveRule', rule);
     return 'added';
   } catch (error) {
-    if (error.code === grpc.status.ALREADY_EXISTS) return 'duplicates';
+    if (hasRpcCode(error, grpc.status.ALREADY_EXISTS)) return 'duplicates';
     throw error;
   }
 }
 
+/** @param {SaveRule[]} requests @param {ImportCall} call */
 export async function importRuleRequests(requests, call) {
   const result = { added: 0, duplicates: 0, error: '', failedRule: 0 };
   let batchSupported = true;
@@ -34,7 +42,9 @@ export async function importRuleRequests(requests, call) {
     // A single SaveRule can fit even when its repeated-message wrapper cannot.
     if (rules.length === 0) {
       try {
-        const outcome = await saveSingle(requests[start], call);
+        const rule = requests[start];
+        if (!rule) throw TelegramError.invalidInput();
+        const outcome = await saveSingle(rule, call);
         result[outcome]++;
         start++;
       } catch (error) {
@@ -47,7 +57,7 @@ export async function importRuleRequests(requests, call) {
     try {
       reply = await call('importRules', { rules });
     } catch (error) {
-      if (error.code === grpc.status.UNIMPLEMENTED) {
+      if (hasRpcCode(error, grpc.status.UNIMPLEMENTED)) {
         batchSupported = false;
         continue;
       }
@@ -57,7 +67,8 @@ export async function importRuleRequests(requests, call) {
     result.added += reply.added;
     result.duplicates += reply.duplicates;
     if (reply.failedRow) {
-      return { ...result, error: rpcError(grpc.status[reply.errorCode]).message, failedRule: start + reply.failedRow };
+      const code = reply.errorCode === 'NOT_FOUND' ? grpc.status.NOT_FOUND : grpc.status.INVALID_ARGUMENT;
+      return { ...result, error: rpcError(code).message, failedRule: start + reply.failedRow };
     }
     start += rules.length;
   }

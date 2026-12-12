@@ -155,6 +155,23 @@ test('structured IPC carries a safe status across contexts while legacy requests
     error => error instanceof DesktopError && error.code === 'INVALID_ARGUMENT' && !error.needsWriteCheck);
 });
 
+test('local validation consistently reports invalid arguments across the IPC boundary', async () => {
+  const bridge = preloadTelegram(createTelegramClient({}));
+  const requests = [
+    ['listTargets', { limit: 101 }],
+    ['listSessionErrors', { accountName: 'reader', limit: 101 }],
+    ['listSessionErrors', { accountName: 'reader', beforeId: 'bad' }],
+    ['listSessionMemberships', { accountName: 'reader', refresh: 'false' }],
+    ['listSessionTargets', { accountName: 'reader', category: 'invalid' }],
+    ['markMatchesViewed', { ids: 'bad' }],
+    ['markMatchesViewed', { ids: ['bad'] }],
+    ['saveRule', { kind: 'phrase', value: '', priority: 1 }],
+  ];
+  for (const [name, input] of requests) {
+    assert.equal((await bridge.results[name](input)).code, 'INVALID_ARGUMENT', name);
+  }
+});
+
 test('the sandboxed bridge exposes only public operations and drops extra arguments', async () => {
   const handlers = new Map();
   const bridge = preloadTelegram({
@@ -787,7 +804,7 @@ test('chat capture crosses IPC and gRPC with exact identities, filter values and
   const scenario = { name: 'Темы', collectionId: '41', minPriority: 3 };
   const { telegram, port } = await fixture(t, {
     listCaptureScenarios(call, done) { done(null, { scenarios: [{ id: '9', ...scenario, usageCount: 2, version: '4' }] }); },
-    getChatCapture(call, done) { received.push(call.request); done(null, { memberships: [{ chatId: '-2', paused: true }] }); },
+    getChatCapture(call, done) { received.push(call.request); done(null, { memberships: [{ chatId: '-2', kind: 'group', paused: true }] }); },
     saveCaptureScenario(call, done) { received.push(call.request); done(null, { id: '9' }); },
     setChatCapture(call, done) { received.push(call.request); done(null, {}); },
     deleteCaptureScenario(call, done) { received.push(call.request); done(null, {}); },
@@ -1023,9 +1040,10 @@ test('oversized collection and match filters stop before gRPC while real rate li
   });
   await telegram.configure({ port, token });
   const collection = 'ю'.repeat(4093) + 'x';
-  const search = 'ю'.repeat(4089) + 'x';
+  const search = 'ю'.repeat(4080);
   await telegram.saveCollection({ name: collection });
-  await telegram.listMatches({ search, limit: 25 });
+  await assert.rejects(telegram.listMatches({ search: 'ю'.repeat(4089) + 'x', limit: 25 }), /8 КиБ/);
+  await telegram.listMatches({ search, beforeId: connected.userId, limit: 25 });
   assert.deepEqual(delivered, [['collection', 8192], ['matches', 8192]]);
   await assert.rejects(telegram.saveCollection({ name: collection + 'x' }), /8 КиБ/);
   await assert.rejects(telegram.listMatches({ search: search + 'x', limit: 25 }), /8 КиБ/);
@@ -1068,6 +1086,25 @@ test('match labels are restored across page and stream reads only on the same ch
   await check();
   await telegram.configure({ port, token });
   await check();
-  await check({ search: 'ю'.repeat(4089) + 'x', limit: 25 });
+  await check({ search: 'ю'.repeat(4080), beforeId: connected.userId, limit: 25 });
   assert.deepEqual(seen, ['', 'first', 'first', 'first', 'second', '', undefined]);
+});
+
+test('invalid server statuses and missing membership data are reported as data loss', async t => {
+  const { telegram, port } = await fixture(t, {
+    cleanSession(_, done) { done(null, { status: 'unexpected' }); },
+    getSessionCleanup(_, done) { done(null, { status: 'succeeded' }); },
+    listSessionMemberships(_, done) { done(null, { syncState: 'ready', memberships: [{ kind: 'person' }] }); },
+    getSessionMembership(_, done) { done(null, { source: 'live' }); },
+    listSessionErrors(_, done) { done(null, { nextBeforeId: '-1' }); },
+  });
+  await telegram.configure({ port, token });
+  const account = { accountName: 'reader' };
+  for (const request of [
+    () => telegram.cleanSession({ ...account, previewId: 'preview' }),
+    () => telegram.listSessionMemberships(account),
+    () => telegram.getSessionMembership({ ...account, chatId: '-21' }),
+    () => telegram.listSessionErrors(account),
+  ]) await assert.rejects(request, { publicCode: 'DATA_LOSS' });
+  assert.equal((await telegram.getSessionCleanup(account)).status, 'succeeded');
 });

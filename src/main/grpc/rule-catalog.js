@@ -1,3 +1,6 @@
+// @ts-check
+/** @import { RulesApi, RuleInput } from '../../shared/desktop.ts' */
+/** @import { UnaryTransport, WireInput } from './wire.ts' */
 import { isRulePriority, ruleLimits } from '../../shared/config/ruleCatalog.js';
 import { isPositiveId } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
@@ -6,14 +9,17 @@ import { createDirectoryReader } from './directory-reader.js';
 import { importRuleRequests } from './import-rules.js';
 import { readTargetId } from './validation.js';
 
+/** @param {unknown} condition @returns {asserts condition} */
 function requireValid(condition) {
-  if (!condition) throw new TelegramError(telegramMessages.invalidField);
+  if (!condition) throw TelegramError.invalidInput(telegramMessages.invalidField);
 }
 
+/** @param {string} [id] */
 function optionalId(id) {
   return id === undefined || id === '' ? '' : readTargetId({ id });
 }
 
+/** @param {{ id: string, version?: string | undefined }} input */
 function existingItem(input) {
   const id = readTargetId(input);
   if (!input.version) throw new TelegramError(telegramMessages.updateCatalogServer);
@@ -21,25 +27,29 @@ function existingItem(input) {
   return { id, version: input.version };
 }
 
+/** @param {string} [id] @param {string} [version] */
 function saveIdentity(id, version) {
   if (id !== undefined && id !== '') return existingItem({ id, version });
   requireValid(version === undefined || version === '');
   return { id: '' };
 }
 
+/** @param {unknown} kind @returns {RuleInput['kind']} */
 function ruleKind(kind) {
   requireValid(kind === 'phrase' || kind === 'sender');
   return kind;
 }
 
 // Validate before protobuf encoding, which otherwise coerces strings and truncates numbers.
+/** @param {WireInput<'saveRule'>} [input] */
 function ruleRequest({ id, version, kind, value, priority, comment = '', collectionId } = {}) {
   requireValid(typeof value === 'string' && typeof comment === 'string');
   requireValid(kind === 'sender' ? isPositiveId(value) : value.trim().length > 0);
-  requireValid(isRulePriority(priority));
+  requireValid(typeof priority === 'number' && isRulePriority(priority));
   return { ...saveIdentity(id, version), kind: ruleKind(kind), value, priority, comment, collectionId: optionalId(collectionId) };
 }
 
+/** @param {UnaryTransport} transport @returns {RulesApi} */
 export function createCatalogActions({ unary, activeChannel }) {
   const readRules = createDirectoryReader('listRules', { activeChannel, unary });
   return {
@@ -47,22 +57,28 @@ export function createCatalogActions({ unary, activeChannel }) {
       requireValid(Number.isInteger(offset) && offset >= 0 && offset <= ruleLimits.maxOffset);
       requireValid(limit === undefined || (Number.isInteger(limit) && limit > 0 && limit <= ruleLimits.maxPageSize));
       requireValid(cursor === undefined || typeof cursor === 'string');
-      return readRules({ offset, limit, collectionId: optionalId(collectionId), cursor });
+      return readRules({ offset, collectionId: optionalId(collectionId),
+        ...(limit !== undefined && { limit }), ...(cursor !== undefined && { cursor }) });
     },
     saveRule(input) {
       return unary('saveRule', ruleRequest(input));
     },
-    async importRules({ rules, collectionId } = {}) {
+    async importRules(input) {
+      requireValid(input);
+      const { rules, collectionId } = input;
       requireValid(Array.isArray(rules) && rules.length > 0 && rules.length <= ruleLimits.maxImportEntries);
-      const requests = rules.map(({ kind, value, priority, comment }) =>
-        ruleRequest({ kind, value, priority, comment, collectionId }));
+      const collection = optionalId(collectionId);
+      const requests = rules.map(({ kind, value, priority, comment = '' }) =>
+        ruleRequest({ kind, value, priority, comment, collectionId: collection }));
       const current = activeChannel();
       return importRuleRequests(requests, (method, payload) => unary(method, payload, current));
     },
     deleteRule(input) {
       return unary('deleteRule', { ...existingItem(input), kind: ruleKind(input.kind) });
     },
-    saveCollection({ id, name, version } = {}) {
+    saveCollection(input) {
+      requireValid(input);
+      const { id, name, version } = input;
       requireValid(typeof name === 'string' && name.trim());
       return unary('saveCollection', { ...saveIdentity(id, version), name });
     },

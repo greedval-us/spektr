@@ -4,9 +4,10 @@ import { ACCOUNT_NAME_PATTERN, PHONE_NUMBER_PATTERN, TELEGRAM_LIMIT } from '../.
 import { loginFields as fields, loginText } from '../../../resources/sessions.js';
 import { actions } from '../../../resources/workspace.js';
 import { useLoginApi } from '../../../api/desktop.ts';
+import type { ConnectedSession } from '../../../api/types.ts';
 import { useSessionLogin } from '../useSessionLogin.ts';
 
-const emit = defineEmits<{ connected: [accountName: string]; cancel: [] }>();
+const emit = defineEmits<{ connected: [account: ConnectedSession]; cancel: [] }>();
 const nameInput = useTemplateRef<HTMLInputElement>('nameInput');
 const answerInput = useTemplateRef<HTMLInputElement>('answerInput');
 const { name, phone, challenge, answer, busy, cancelling, error, advance, cancel } =

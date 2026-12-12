@@ -1,27 +1,31 @@
-<script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import { journalText as text } from '../../../resources/sessionErrors.js';
 import { actions } from '../../../resources/workspace.js';
 import { useSessionErrorJournal } from '../useSessionErrorJournal.js';
 
-const props = defineProps({ accountName: { type: String, required: true } });
-const emit = defineEmits(['close']);
-const dialog = ref(null);
-const body = ref(null);
-const list = ref(null);
-const { rows, nextBeforeId, loading, error, readPage } = useSessionErrorJournal(() => props.accountName);
+const props = defineProps<{ accountName: string }>();
+const emit = defineEmits<{ close: [] }>();
+const dialog = useTemplateRef<HTMLDialogElement>('dialog');
+const body = useTemplateRef<HTMLDivElement>('body');
+const list = useTemplateRef<HTMLOListElement>('list');
+const { rows, nextBeforeId, hasNewer, loading, error, readPage, showNewer } = useSessionErrorJournal(() => props.accountName);
+
+async function focusEntry(id?: string) {
+  if (!id) return;
+  await nextTick();
+  list.value?.querySelector<HTMLElement>(`[data-session-error-id="${id}"]`)?.focus();
+}
 
 async function load(append = false) {
   const page = await readPage(append);
   if (!page) return;
+  if (append) return focusEntry(page.entries[0]?.id ?? rows.value.at(-1)?.entry.id);
   await nextTick();
-  if (!append && body.value) body.value.scrollTop = 0;
-  if (append && page.entries.length) {
-    list.value?.querySelector(`[data-session-error-id="${page.entries[0].id}"]`)?.focus();
-  }
+  if (body.value) body.value.scrollTop = 0;
 }
 
-onMounted(() => dialog.value.showModal());
+onMounted(() => dialog.value?.showModal());
 onBeforeUnmount(() => dialog.value?.close());
 </script>
 
@@ -45,6 +49,8 @@ onBeforeUnmount(() => dialog.value?.close());
     <div v-if="rows.length || (!loading && !error)" ref="body" class="journal-body">
       <p v-if="!rows.length" class="journal-feedback field-hint" role="status">{{ text.empty }}</p>
       <template v-if="rows.length">
+        <button v-if="hasNewer" data-session-errors-newer class="ui-button action-button journal-more" type="button"
+          :disabled="loading" @click="focusEntry(showNewer())">{{ text.newer }}</button>
         <div class="journal-columns" aria-hidden="true">
           <span>{{ text.occurred }}</span><span>{{ text.details }}</span><span>{{ text.retry }}</span>
         </div>

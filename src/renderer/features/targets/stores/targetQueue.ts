@@ -7,6 +7,13 @@ import { groupPages } from '../../../config/workspace.js';
 import { queueText } from '../../../resources/targets.js';
 import { pageCursors, type PageDirection } from '../../../shared/cursorPagination.ts';
 
+function checkedRemoval(result: Pick<Target, 'id' | 'status'>) {
+  if (!result || !isRemovalResult(result.status)) throw new Error(queueText.invalidResult);
+  return { id: result.id, status: result.status };
+}
+
+export type RemovalResult = ReturnType<typeof checkedRemoval>;
+
 export const useTargetQueueStore = defineStore('target-queue', () => {
   const api = useTargetsApi();
   const targets = shallowRef<Target[]>([]);
@@ -72,8 +79,7 @@ export const useTargetQueueStore = defineStore('target-queue', () => {
 
   return {
     targets, nextBeforeId, loaded, changing, pageNumber, generation, reset, readPage,
-    remove: (request: DeleteTarget) => change(() => api.deleteTarget(request), request.id, result => {
-      if (!isRemovalResult(result.status)) throw new Error(queueText.invalidResult);
+    remove: (request: DeleteTarget) => change(async () => checkedRemoval(await api.deleteTarget(request)), request.id, result => {
       return result.status === targetStatus.removed
         ? targets.value.filter(row => row.id !== result.id)
         : targets.value.map(row => row.id === result.id ? { ...row, status: result.status } : row);

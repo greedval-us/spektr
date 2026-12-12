@@ -1,18 +1,31 @@
+// @ts-check
 // Sandboxed preloads cannot require local modules. Main imports this same
 // allowlist without loading Electron or installing a renderer bridge.
-const noInput = new Set(['state', 'restore', 'listSessions', 'cancelLogin', 'listCaptureScenarios', 'getMatchUnreadCount']);
-const telegramChannels = Object.freeze(Object.fromEntries([
-  ...noInput, 'listSessionErrors', 'connectSession', 'deleteSession', 'startLogin', 'answerLogin', 'setParticipation',
-  'listTargets', 'listSessionTargets', 'listSessionMemberships', 'getSessionMembership',
-  'addTarget', 'addTargets', 'deleteTarget', 'retryTarget',
-  'saveCaptureScenario', 'deleteCaptureScenario', 'getChatCapture', 'setChatCapture',
-  'listRules', 'saveRule', 'importRules', 'deleteRule', 'saveCollection', 'deleteCollection',
-  'listMatches', 'openTelegramLink', 'markMatchesViewed', 'previewSessionCleanup', 'cleanSession', 'getSessionCleanup',
-].map(action => [action, 'spektr:telegram:' + action])));
+/** @type {import('../shared/desktop.ts').TelegramChannels} */
+const actions = {
+  state: 'none', restore: 'none', listSessions: 'none',
+  cancelLogin: 'none', listCaptureScenarios: 'none', getMatchUnreadCount: 'none',
+  listSessionErrors: 'input', connectSession: 'input', deleteSession: 'input',
+  startLogin: 'input', answerLogin: 'input', setParticipation: 'input',
+  listTargets: 'input', listSessionTargets: 'input', listSessionMemberships: 'input',
+  getSessionMembership: 'input', addTarget: 'input', addTargets: 'input',
+  deleteTarget: 'input', retryTarget: 'input', saveCaptureScenario: 'input',
+  deleteCaptureScenario: 'input', getChatCapture: 'input', setChatCapture: 'input',
+  listRules: 'input', saveRule: 'input', importRules: 'input',
+  deleteRule: 'input', saveCollection: 'input', deleteCollection: 'input',
+  listMatches: 'input', openTelegramLink: 'input', markMatchesViewed: 'input',
+  previewSessionCleanup: 'input', cleanSession: 'input', getSessionCleanup: 'input',
+};
+/** @param {string} action */
+const telegramChannel = action => 'spektr:telegram:' + action;
+const telegramChannels = Object.freeze(Object.fromEntries(
+  Object.keys(actions).map(action => [action, telegramChannel(action)]),
+));
 
 if (process.isMainFrame) {
   const { contextBridge, ipcRenderer } = require('electron');
 
+  /** @param {string} channel @param {unknown[]} args */
   async function requestResult(channel, ...args) {
     try {
       return await ipcRenderer.invoke(channel, ...args);
@@ -21,25 +34,33 @@ if (process.isMainFrame) {
     }
   }
 
+  /** @param {import('../shared/rpc.ts').RpcReply<unknown>} result */
   function unwrap(result) {
-    if (result.error) throw new Error(result.error);
+    if ('error' in result) throw new Error(result.error);
     return result.state;
   }
 
+  /** @param {string} channel @param {unknown[]} args */
   const requestState = (channel, ...args) => requestResult(channel, ...args).then(unwrap);
+  /** @type {Record<string, (input?: unknown) => Promise<unknown>>} */
   const telegram = {};
+  /** @type {typeof telegram} */
   const results = {};
-  for (const [action, channel] of Object.entries(telegramChannels)) {
-    const bind = request => noInput.has(action) ? () => request(channel) : input => request(channel, input);
+  for (const [action, mode] of Object.entries(actions)) {
+    const channel = telegramChannel(action);
+    /** @param {typeof requestState} request */
+    const bind = request => mode === 'none' ? () => request(channel) : (/** @type {unknown} */ input) => request(channel, input);
     telegram[action] = bind(requestState);
     results[action] = bind(requestResult);
   }
   contextBridge.exposeInMainWorld('spektrSettings', {
     read: () => ipcRenderer.invoke('spektr:settings:read'),
+    /** @param {string} key @param {unknown} value */
     set: (key, value) => ipcRenderer.invoke('spektr:settings:set', key, value),
   });
   contextBridge.exposeInMainWorld('spektrServer', {
     read: () => requestState('spektr:server:read'),
+    /** @param {unknown} endpoint */
     connect: endpoint => requestState('spektr:server:connect', endpoint),
     disconnect: () => requestState('spektr:server:disconnect'),
   });
@@ -47,7 +68,9 @@ if (process.isMainFrame) {
     ...telegram,
     // A plain reply preserves the status even when contextBridge copies only Error.message.
     results,
+    /** @param {(state: import('../shared/connection.ts').Access) => void} listener */
     onAccessChanged(listener) {
+      /** @type {Parameters<typeof ipcRenderer.on>[1]} */
       const handler = (_event, state) => listener(state);
       ipcRenderer.on('spektr:access-changed', handler);
       return () => ipcRenderer.removeListener('spektr:access-changed', handler);

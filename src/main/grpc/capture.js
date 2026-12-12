@@ -1,17 +1,24 @@
+// @ts-check
+/** @import { CaptureApi, Selection, Identity, MembershipQuery } from '../../shared/desktop.ts' */
+/** @import { UnaryTransport } from './wire.ts' */
+import { captureMemberships } from './membership-replies.js';
 import { captureFilters, captureLimits, membershipKinds } from '../../shared/config/capture.js';
 import { isRulePriority } from '../../shared/config/ruleCatalog.js';
 import { isPositiveId } from '../../shared/config/telegram.js';
 import { TelegramError } from './errors.js';
 import { readAccountName, readChatId, readTargetId } from './validation.js';
 
+/** @param {unknown} condition @returns {asserts condition} */
 function requireValid(condition) {
   if (!condition) throw TelegramError.invalidInput();
 }
 
+/** @param {unknown} value @param {number} max @returns {value is string} */
 function validText(value, max) {
   return typeof value === 'string' && value.length <= max && value.isWellFormed() && !value.includes('\0');
 }
 
+/** @param {MembershipQuery} input */
 export function membershipFilters({ search = '', kind = '', capture = '' }) {
   requireValid(validText(search, captureLimits.searchLength) &&
     (kind === '' || Object.values(membershipKinds).includes(kind)) &&
@@ -19,6 +26,7 @@ export function membershipFilters({ search = '', kind = '', capture = '' }) {
   return { ...(search.trim() && { search: search.trim() }), ...(kind && { kind }), ...(capture && { capture }) };
 }
 
+/** @param {Selection} input */
 function readSelection(input) {
   const accountName = readAccountName(input);
   const { userId, chatIds } = input;
@@ -27,18 +35,22 @@ function readSelection(input) {
   return { accountName, userId, chatIds: Array.from(chatIds, chatId => readChatId({ chatId })) };
 }
 
+/** @param {Identity} input */
 function scenarioKey(input) {
   const id = readTargetId(input);
   requireValid(isPositiveId(input.version));
   return { id, version: input.version };
 }
 
+/** @param {UnaryTransport} transport @returns {CaptureApi} */
 export function createCaptureActions({ unary }) {
   return {
     listCaptureScenarios: () => unary('listCaptureScenarios', { supportsPaging: true }),
     deleteCaptureScenario: input => unary('deleteCaptureScenario', scenarioKey(input)),
-    getChatCapture: input => unary('getChatCapture', readSelection(input)),
-    saveCaptureScenario({ id = '', version = '', name, collectionId, minPriority } = {}) {
+    getChatCapture: input => unary('getChatCapture', readSelection(input)).then(captureMemberships),
+    saveCaptureScenario(input) {
+      requireValid(input);
+      const { id = '', version = '', name, collectionId, minPriority } = input;
       requireValid(validText(name, captureLimits.scenarioName) && name.trim() &&
         isPositiveId(collectionId) && isRulePriority(minPriority));
       if (id !== '') scenarioKey({ id, version });
@@ -60,7 +72,10 @@ export function createCaptureActions({ unary }) {
             (state.scenarioId === '' || isPositiveId(state.scenarioId)));
         }
       }
-      return unary('setChatCapture', { ...selection, paused, scenarioId, expectedScenarioVersion, expected });
+      return unary('setChatCapture', {
+        ...selection, expectedScenarioVersion, ...(paused !== undefined && { paused }),
+        ...(scenarioId !== undefined && { scenarioId }), ...(expected && { expected }),
+      });
     },
   };
 }

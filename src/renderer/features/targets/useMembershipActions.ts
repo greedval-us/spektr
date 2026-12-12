@@ -1,4 +1,5 @@
 import type { Membership } from '../../api/types.ts';
+import type { RemovalResult } from './stores/targetQueue.ts';
 import type { Category } from './useSessionTargetQuery.ts';
 import { storeToRefs } from 'pinia';
 import { shallowRef, watch } from 'vue';
@@ -53,7 +54,7 @@ export function useMembershipActions(account: () => string, onSynced: () => void
     await focusCaptureAction();
   }
 
-  async function afterRemoval(result: { status: 'removed' | 'removing' | 'remove_failed' }) {
+  async function afterRemoval(result: RemovalResult) {
     actionNotice.value = queueText[result.status];
     refreshPage();
     await backToList({ removed: true });

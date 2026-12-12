@@ -7,6 +7,7 @@ import { matchesText as text } from '../../../resources/matches.js';
 import { rulesText } from '../../../resources/rules.js';
 import { actions } from '../../../resources/workspace.js';
 import { useMatchesStore } from '../stores/matches.ts';
+import DirectorySelect from '../../../shared/DirectorySelect.vue';
 import GroupPagination from '../../../shared/GroupPagination.vue';
 import MatchRow from './MatchRow.vue';
 import { observeVisibleMatches } from '../observeVisibleMatches.ts';
@@ -21,6 +22,7 @@ watch([body, () => store.items], ([element, items], _, onCleanup) => {
 }, { flush: 'post' });
 const { error, filter, refresh } = useMatchPages(store);
 const invalidPriority = ref(false);
+const collections = computed(() => store.collections.map(name => ({ id: name, name })));
 const filtered = computed(() => Object.values(store.filters).some(Boolean));
 const search = computed({
   get: () => store.filters.search,
@@ -48,13 +50,10 @@ function priorityInput(event: Event) {
         <option v-for="kind in matchKinds" :key="kind" :value="kind">{{ text[kind] }}</option>
       </select>
     </label>
-    <label class="preference-label" for="matches-collection">{{ rulesText.collection }}
-      <select id="matches-collection" class="ui-select" :value="store.filters.collection"
-        @change="filter('collection', ($event.target as HTMLSelectElement).value)">
-        <option value="">{{ rulesText.all }}</option>
-        <option v-for="collection in store.collections" :key="collection" :value="collection">{{ collection }}</option>
-      </select>
-    </label>
+    <DirectorySelect id="matches-collection" :model-value="store.filters.collection" :label="rulesText.collection"
+      :items="collections" @update:model-value="filter('collection', $event)">
+      <option value="">{{ rulesText.all }}</option>
+    </DirectorySelect>
     <label class="preference-label" for="matches-priority">{{ text.minPriority }}
       <input id="matches-priority" class="server-input" type="number" :min="ruleLimits.minPriority" step="1" :max="ruleLimits.maxPriority"
         :placeholder="text.anyPriority" :value="store.filters.minPriority" :aria-invalid="invalidPriority"

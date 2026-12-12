@@ -4,6 +4,7 @@ export const telegramMessages = Object.freeze({
   invalidField: 'Проверьте введённые данные.',
   invalidChatId: 'Не удалось определить группу или канал.',
   invalidPageSize: 'Недопустимый размер страницы.',
+  invalidResponse: 'Сервер вернул некорректные данные. Обновите страницу и повторите попытку.',
   invalidErrorPage: 'Сервер вернул некорректные данные журнала ошибок.',
   missingParticipation: 'Укажите, принимает ли сессия задания.',
   cannotSetParticipation: 'Не удалось изменить настройку автовступления. Обновите список сессий и попробуйте ещё раз.',
@@ -49,6 +50,8 @@ export const participationMessages = Object.freeze({
 const scenarioChanged = 'Сценарий уже изменён. Загрузите актуальную версию и проверьте свои изменения.';
 const sessionChanged = 'Сменился аккаунт Telegram. Откройте список заново.';
 const updateCaptureServer = 'Обновите Spektr Server для работы с версиями сценариев.';
+const incompleteMatch = 'Получена неполная запись. Обновите ленту.';
+const incompleteCatalog = 'Получен неполный каталог. Обновите список.';
 
 const departureErrors = Object.freeze({
   [grpc.status.FAILED_PRECONDITION]: 'Сервер не смог подтвердить аккаунт для выхода. Проверьте сессию и обновите её список групп.',
@@ -62,11 +65,12 @@ const catalogChanges = Object.freeze({
 
 const catalogStreamErrors = Object.freeze({
   [grpc.status.OUT_OF_RANGE]: 'Каталог превышает допустимый размер. Сократите объём справочника.',
-  [grpc.status.DATA_LOSS]: 'Получен неполный каталог. Обновите список.',
+  [grpc.status.DATA_LOSS]: incompleteCatalog,
   [grpc.status.UNIMPLEMENTED]: 'Для загрузки большого каталога обновите Spektr Server.',
 });
 
 export const rpcMethodMessages = Object.freeze({
+  listRules: { [grpc.status.DATA_LOSS]: incompleteCatalog },
   streamRules: catalogStreamErrors,
   streamCaptureScenarios: catalogStreamErrors,
   deleteSessionChecked: {
@@ -90,11 +94,12 @@ export const rpcMethodMessages = Object.freeze({
     [grpc.status.UNIMPLEMENTED]: telegramMessages.updateCatalogServer,
   },
   listMatches: {
+    [grpc.status.DATA_LOSS]: incompleteMatch,
     [grpc.status.OUT_OF_RANGE]: 'Ответ ленты слишком большой. Обновите сервер и повторите загрузку.',
   },
   streamMatch: {
     [grpc.status.OUT_OF_RANGE]: 'Данные совпадения превышают допустимый размер. Уточните фильтры ленты.',
-    [grpc.status.DATA_LOSS]: 'Получена неполная запись. Обновите ленту.',
+    [grpc.status.DATA_LOSS]: incompleteMatch,
     [grpc.status.UNIMPLEMENTED]: 'Для загрузки крупного совпадения обновите Spektr Server.',
   },
   deleteRule: catalogChanges,

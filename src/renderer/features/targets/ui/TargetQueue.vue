@@ -1,31 +1,33 @@
-<script setup>
+<script setup lang="ts">
+import type { Target } from '../../../api/types.ts';
+import type { PageDirection } from '../../../shared/cursorPagination.ts';
 import { targetStatus } from '../../../../shared/contracts/targets.js';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { pages } from '../../../resources/navigation.js';
 import { queueText as text } from '../../../resources/targets.js';
 import { actions } from '../../../resources/workspace.js';
 import { useSessionsStore } from '../../sessions/stores/sessions.ts';
-import { useTargetQueueStore } from '../stores/targetQueue.ts';
+import { useTargetQueueStore, type RemovalResult } from '../stores/targetQueue.ts';
 import { createPagePolling } from '../../../shared/pagePolling.ts';
 import TargetDeleteDialog from './TargetDeleteDialog.vue';
 import TargetQueueRow from './TargetQueueRow.vue';
 import GroupPagination from '../../../shared/GroupPagination.vue';
 import { useGroupPageSize } from '../../../shared/useGroupPageSize.ts';
 
-defineEmits(['open-sessions', 'open-import']);
+defineEmits<{ 'open-sessions': []; 'open-import': [] }>();
 const queue = useTargetQueueStore();
 const sessions = useSessionsStore();
 const pending = computed(() => queue.targets.some(target => target.status === targetStatus.pending));
 const busy = ref(false);
 const error = ref('');
 const notice = ref('');
-const selected = ref(null);
-const refreshButton = ref(null);
+const selected = shallowRef<Target | null>(null);
+const refreshButton = useTemplateRef<HTMLButtonElement>('refreshButton');
 const pageSize = useGroupPageSize();
-let trigger;
+let trigger: HTMLButtonElement | undefined;
 let mounted = true;
 
-async function load(direction = 'current', manual = false) {
+async function load(direction: PageDirection = 'current', manual = false) {
   await queue.readPage(direction, pageSize.value);
   if (!mounted) return;
   if (pending.value) await sessions.refreshParticipation(manual);
@@ -36,7 +38,7 @@ const polling = createPagePolling(() => load(), (cause, background) => {
   error.value = background ? text.refreshError : cause.message;
 });
 
-async function refresh(direction = 'current') {
+async function refresh(direction: PageDirection = 'current') {
   if (busy.value) return;
   busy.value = true;
   try {
@@ -44,12 +46,12 @@ async function refresh(direction = 'current') {
   } finally { busy.value = false; }
 }
 
-function confirmRemoval(target, button) {
+function confirmRemoval(target: Target, button: HTMLButtonElement) {
   trigger = button;
   selected.value = target;
 }
 
-async function closeRemoval(result) {
+async function closeRemoval(result?: RemovalResult) {
   selected.value = null;
   if (result) {
     notice.value = text[result.status];
@@ -59,14 +61,14 @@ async function closeRemoval(result) {
   (trigger?.isConnected ? trigger : refreshButton.value)?.focus();
 }
 
-async function retry(target) {
+async function retry(target: Target) {
   error.value = notice.value = '';
   try {
     const result = await queue.retry(target.id);
     if (!result || !mounted) return;
     notice.value = text.retryAccepted;
     await polling.refresh(() => load());
-  } catch (cause) { if (mounted) error.value = cause.message; }
+  } catch (cause) { if (mounted) error.value = cause instanceof Error ? cause.message : text.invalidResult; }
 }
 
 watch(pageSize, () => polling.refresh(() => load()));

@@ -1,13 +1,12 @@
 import { useMatchesApi } from '../../../api/desktop.ts';
 import { defineStore } from 'pinia';
 import { computed, shallowRef } from 'vue';
-import type { MatchesApi, Observation } from '../../../api/types.ts';
+import type { MatchesApi, MatchPage, MatchPageQuery, Observation } from '../../../api/types.ts';
 import { matchFeed } from '../../../config/workspace.js';
 import { pageCursors, type PageDirection } from '../../../shared/cursorPagination.ts';
 import { useMatchViews } from './matchViews.ts';
 
-type Query = NonNullable<Parameters<MatchesApi['listMatches']>[0]>;
-export type MatchFilters = Required<Omit<Query, 'beforeId' | 'limit'>>;
+export type MatchFilters = Required<Omit<MatchPageQuery, 'beforeId' | 'limit' | 'knownCollectionsVersion'>>;
 const initialFilters: MatchFilters = Object.freeze({ search: '', kind: '', collection: '', minPriority: '' });
 
 function applyViews(rows: Observation[], acknowledged: ReadonlySet<string>) {
@@ -41,6 +40,7 @@ export const useMatchesStore = defineStore('matches', () => {
   const filters = shallowRef(initialFilters);
   const items = shallowRef<Observation[]>([]);
   const collections = shallowRef<string[]>([]);
+  let collectionsVersion: string | undefined = '';
   const cursors = shallowRef(['']);
   const nextBeforeId = shallowRef('');
   const loaded = shallowRef(false);
@@ -74,7 +74,17 @@ export const useMatchesStore = defineStore('matches', () => {
     activeRead = undefined;
     filters.value = initialFilters;
     collections.value = [];
+    collectionsVersion = '';
     clearPage();
+  }
+
+  function applyDirectory(page: MatchPage) {
+    if (page.collections === null) return;
+    const names = page.collections;
+    collectionsVersion = page.collectionsVersion;
+    // Legacy servers return a full snapshot even when nothing has changed.
+    if (collectionsVersion || collections.value.length !== names.length ||
+        names.some((name, index) => collections.value[index] !== name)) collections.value = names;
   }
 
   function markVisible(ids: string[]) {
@@ -97,12 +107,12 @@ export const useMatchesStore = defineStore('matches', () => {
     try {
       reading = activeRead = Promise.resolve(api.listMatches({
         ...filters.value, beforeId: path.at(-1) ?? '', limit: matchFeed.pageSize,
+        ...(collectionsVersion === undefined ? {} : { knownCollectionsVersion: collectionsVersion }),
       }));
       const result = await reading;
       if (id !== requestId) return;
       items.value = reconcile(applyViews(result.items, acknowledged), items.value);
-      if (collections.value.length !== result.collections.length ||
-          result.collections.some((name, index) => collections.value[index] !== name)) collections.value = result.collections;
+      applyDirectory(result);
       nextBeforeId.value = result.nextBeforeId;
       cursors.value = path;
       loaded.value = true;

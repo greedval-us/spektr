@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { EventEmitter, once } from 'node:events';
 import { access, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,6 +32,31 @@ const { ACCOUNT_NAME_PATTERN, matchKinds, TELEGRAM_LIMIT } = await import('../sr
 const { captureFilters, captureLimits, membershipKinds } = await import('../src/shared/config/capture.js');
 
 const config = file => import(pathToFileURL(resolve(server, 'src/config', file)));
+const { healthEndpoint } = await import('../src/shared/contracts/transport.js');
+const { databaseTimeouts } = await config('database.js');
+assert.ok(databaseTimeouts.healthMs > 0 && databaseTimeouts.healthMs < healthEndpoint.timeoutMs,
+  'Проверка БД должна завершаться раньше таймаута HTTP-клиента');
+// Exercise the real HTTP pair without starting PostgreSQL or touching the saved profile.
+async function checkHealthContract() {
+  const { createHealthServer } = await import(pathToFileURL(resolve(server, 'src/http/health.js')));
+  const { createServerConnection } = await import('../src/main/connection/connection.js');
+  let stalled = false;
+  const database = Object.assign(new EventEmitter(), { query: async () => {}, release() {} });
+  const http = createHealthServer({ connect: () => stalled ? new Promise(() => {}) : Promise.resolve(database) });
+  http.listen(0, '127.0.0.1');
+  await once(http, 'listening');
+  try {
+    const endpoint = { ip: '127.0.0.1', port: http.address().port };
+    const client = createServerConnection({ readServerEndpoint: () => endpoint });
+    assert.equal((await client.read()).status, 'connected');
+    stalled = true;
+    assert.equal((await client.read()).status, 'database_unavailable');
+  } finally {
+    http.close();
+  }
+}
+await checkHealthContract();
+
 const enrollment = await config('client-access.js');
 assert.equal(APPROVAL_CODE_BYTES, enrollment.APPROVAL_CODE_BYTES, 'Размеры кода подтверждения различаются');
 assert.deepEqual(APPROVAL_CODE_PATTERN, enrollment.APPROVAL_CODE_PATTERN, 'Форматы кода подтверждения различаются');
@@ -64,4 +90,4 @@ assert.equal(ruleLimits.maxBatchEntries, ruleCatalogLimits.maxBatchEntries, 'Л�
 assert.equal(ruleLimits.maxOffset, ruleCatalogLimits.maxOffset, 'Лимиты смещения различаются');
 assert.equal(ruleLimits.maxPageSize, telegramPages.maxSize, 'Размеры страниц каталога различаются');
 await access(resolve(server, LOCAL_DOCKER.approvalScript));
-console.log('Схемы gRPC, общие правила, фильтры и лимиты совпадают. Скрипт подтверждения устройства найден.');
+console.log('Проверка HTTP прошла. Схемы gRPC, общие правила, фильтры и лимиты совпадают. Скрипт подтверждения устройства найден.');
