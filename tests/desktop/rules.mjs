@@ -57,6 +57,16 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   assert.equal(await value('#rule-priority'), '4');
   assert.equal(await value('#rule-comment'), 'Из расписания');
   assert.equal(await value('#rule-collection'), '1');
+  await fill('#rule-comment', 'Черновик');
+  await click('#rule-submit');
+  await shows('dialog [role="alert"]', 'Обновите список');
+  assert.equal(await value('#rule-comment'), 'Черновик');
+  await click('dialog button[type="button"]');
+  await click('#rules-panel-entries .queue-refresh');
+  await shows(phrase, 'Приоритет 9');
+  await click(phrase + ' [data-rule-edit]');
+  assert.equal(await value('#rule-priority'), '9');
+  assert.equal(await value('#rule-comment'), 'Из расписания');
   await fill('#rule-value', 'начало встречи');
   await fill('#rule-priority', '7');
   await fill('#rule-comment', 'Расписание изменилось');

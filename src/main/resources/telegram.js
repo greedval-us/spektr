@@ -18,6 +18,7 @@ export const telegramMessages = Object.freeze({
   invalidPostLink: 'Ссылка на сообщение Telegram недействительна.',
   openLinkFailed: 'Не удалось открыть ссылку Telegram в системе.',
   importFailed: 'Не удалось отправить список на сервер.',
+  updateCatalogServer: 'Обновите Spektr Server для работы с версиями записей и коллекций.',
   invalidImportResult: 'Сервер вернул некорректный результат импорта.',
   requestTooLarge: kib => `Размер запроса превышает ${kib} КиБ. Сократите введённый текст.`,
   ruleTooLarge: kib => `Размер одной записи превышает лимит запроса ${kib} КиБ.`,
@@ -42,6 +43,11 @@ const scenarioChanged = 'Сценарий уже изменён. Загрузи�
 const sessionChanged = 'Сменился аккаунт Telegram. Откройте список заново.';
 const updateCaptureServer = 'Обновите Spektr Server для работы с версиями сценариев.';
 
+const catalogChanges = Object.freeze({
+  [grpc.status.ABORTED]: 'Другой пользователь изменил данные. Обновите список и проверьте изменения перед повторной попыткой.',
+  [grpc.status.NOT_FOUND]: 'Запись или коллекция больше недоступна. Обновите список.',
+});
+
 export const rpcMethodMessages = Object.freeze({
   saveCaptureScenario: {
     [grpc.status.ABORTED]: scenarioChanged,
@@ -53,7 +59,11 @@ export const rpcMethodMessages = Object.freeze({
     [grpc.status.NOT_FOUND]: 'Сценарий уже удалён. Обновите список.',
     [grpc.status.FAILED_PRECONDITION]: 'Сценарий используется. Сначала снимите его со всех чатов.',
   },
+  saveRule: catalogChanges,
+  deleteRule: catalogChanges,
+  saveCollection: catalogChanges,
   deleteCollection: {
+    ...catalogChanges,
     [grpc.status.FAILED_PRECONDITION]: 'Коллекция используется в сценарии сбора. Сначала измените или удалите сценарий.',
   },
   getChatCapture: {
