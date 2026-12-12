@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LOCAL_DOCKER, MAX_GRPC_REQUEST_BYTES } from '../src/main/config/transport.js';
 import { ruleLimits } from '../src/shared/config/ruleCatalog.js';
-import { matchKinds, TELEGRAM_LIMIT } from '../src/shared/config/telegram.js';
+import { ACCOUNT_NAME_PATTERN, matchKinds, TELEGRAM_LIMIT } from '../src/shared/config/telegram.js';
 import { captureFilters, captureLimits, membershipKinds } from '../src/shared/config/capture.js';
 
 const server = process.argv[2];
@@ -13,7 +13,13 @@ if (!server) throw new Error('Укажите путь к исходникам с
 const config = file => import(pathToFileURL(resolve(server, 'src/config', file)));
 const { grpcLimits } = await config('network.js');
 const { ruleCatalogLimits, captureLimits: serverCaptureLimits, telegramPages, telegramConfig,
-  matchKinds: serverMatchKinds, maxMatchViewIds } = await config('telegram.js');
+  matchKinds: serverMatchKinds, maxMatchViewIds, maxReferenceCodeUnits, maxTargetBatchEntries } = await config('telegram.js');
+const { isValidAccountName } = await config('index.js');
+const clientName = new RegExp(`^(?:${ACCOUNT_NAME_PATTERN})$`, 'v');
+for (const name of ['work', 'a-b_c', '9', 'a'.repeat(64), 'a'.repeat(65), '', '-a', 'A', 'con', 'prn', 'aux',
+  'nul', 'com1', 'com9', 'lpt5', 'com10', 'aux1', 'work.session', 'юзер']) {
+  assert.equal(clientName.test(name), isValidAccountName(name), `Проверка имени сессии различается для «${name}»`);
+}
 const { membershipFilters } = await config('membership-filters.js');
 assert.deepEqual(membershipFilters.kind, ['', ...Object.values(membershipKinds)], 'Типы чатов различаются');
 assert.deepEqual(membershipFilters.capture, ['', ...Object.values(captureFilters)], 'Фильтры сбора различаются');
@@ -29,6 +35,8 @@ for (const file of files) {
 assert.deepEqual(captureLimits, serverCaptureLimits, 'Лимиты сценариев сбора различаются');
 assert.deepEqual(matchKinds, serverMatchKinds, 'Типы совпадений различаются');
 assert.equal(TELEGRAM_LIMIT.maxMatchViewIds, maxMatchViewIds, 'Лимиты отметок просмотра различаются');
+assert.equal(TELEGRAM_LIMIT.targetReferenceCodeUnits, maxReferenceCodeUnits, 'Лимиты длины ссылки различаются');
+assert.equal(TELEGRAM_LIMIT.maxTargetBatchEntries, maxTargetBatchEntries, 'Лимиты пакета ссылок различаются');
 assert.equal(TELEGRAM_LIMIT.maxPageSize, telegramPages.maxSize, 'Максимальные размеры страниц различаются');
 assert.equal(TELEGRAM_LIMIT.maxLoginRetrySeconds, telegramConfig.maxFloodWaitSeconds, 'Лимиты ожидания входа различаются');
 assert.equal(TELEGRAM_LIMIT.accountNameBytes, telegramConfig.maxAccountNameLength, 'Лимиты имени сессии различаются');
@@ -36,5 +44,7 @@ assert.equal(TELEGRAM_LIMIT.phoneNumberBytes, telegramConfig.maxPhoneNumberBytes
 assert.equal(TELEGRAM_LIMIT.loginAnswerBytes, telegramConfig.maxChallengeAnswerBytes, 'Лимиты ответа при входе различаются');
 assert.equal(MAX_GRPC_REQUEST_BYTES, grpcLimits.maxRequestBytes, 'Лимиты размера gRPC-запроса различаются');
 assert.equal(ruleLimits.maxBatchEntries, ruleCatalogLimits.maxBatchEntries, 'Лимиты пакета импорта различаются');
+assert.equal(ruleLimits.maxOffset, ruleCatalogLimits.maxOffset, 'Лимиты смещения различаются');
+assert.equal(ruleLimits.maxPageSize, telegramPages.maxSize, 'Размеры страниц каталога различаются');
 await access(resolve(server, LOCAL_DOCKER.approvalScript));
 console.log('Схемы gRPC, фильтры и лимиты совпадают. Скрипт подтверждения устройства найден.');
