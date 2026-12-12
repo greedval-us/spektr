@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import grpc from '@grpc/grpc-js';
+import { RECONNECT, REQUEST_TIMEOUT } from '../config/transport.js';
 import { DEFAULT_GRPC_PORT, isValidPort, isValidTls, requiresTls } from '../../shared/config/network.js';
 import { connectionMessages } from '../resources/connection.js';
 import { matchesEndpoint, validServerToken } from '../server/endpoint.js';
@@ -20,6 +21,7 @@ export function createTelegramTransport(store, cancelLogin) {
   const savedAccess = createSavedAccess(store);
   let channel;
   let verified = false;
+  let lastResponse = -Infinity;
 
   function reset() {
     savedAccess.reset();
@@ -27,6 +29,7 @@ export function createTelegramTransport(store, cancelLogin) {
     const previous = channel;
     channel = undefined;
     verified = false;
+    lastResponse = -Infinity;
     previous?.close();
   }
 
@@ -55,7 +58,15 @@ export function createTelegramTransport(store, cancelLogin) {
   async function unary(method, request, current = activeChannel(), timeoutMs) {
     const result = await current.unary(method, request, timeoutMs);
     assertCurrent(current);
+    lastResponse = performance.now();
     return result;
+  }
+
+  async function probe() {
+    const current = activeChannel();
+    if (performance.now() - lastResponse < RECONNECT.probeIntervalMs) return;
+    await current.probe(REQUEST_TIMEOUT.probeMs);
+    assertCurrent(current);
   }
 
   async function connect(options, fromStorage) {
@@ -64,7 +75,7 @@ export function createTelegramTransport(store, cancelLogin) {
     const current = createTelegramChannel(target, token);
     channel = current;
     try {
-      await current.unary('listSessions', {});
+      await current.probe();
       assertCurrent(current);
       verified = true;
     } catch (error) {
@@ -89,7 +100,7 @@ export function createTelegramTransport(store, cancelLogin) {
   }
 
   return {
-    state, configure: options => connect(options, false), restore, reset, refreshEndpoint,
+    state, configure: options => connect(options, false), restore, reset, refreshEndpoint, probe,
     activeChannel, unary, isCurrent: current => current === channel,
   };
 }
