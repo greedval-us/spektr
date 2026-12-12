@@ -1,3 +1,4 @@
+import grpc from '@grpc/grpc-js';
 import { connectOrProbe, handleConnectionFailure } from './connectionAttempt.js';
 import { createDeviceEnrollment } from './deviceEnrollment.js';
 import { createReconnectSchedule } from './reconnectSchedule.js';
@@ -16,6 +17,7 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
   let message = '';
   let lastPublished;
   let stopped = false;
+  let probeTimedOut = false;
 
   function state() {
     const current = telegram.state();
@@ -34,6 +36,7 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
     schedule.cancel();
     controller?.abort();
     controller = undefined;
+    probeTimedOut = false;
     message = '';
     telegram.reset();
   }
@@ -62,11 +65,18 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
     try {
       await connectOrProbe(telegram, enrollment, target, signal);
       if (signal.aborted) return;
+      probeTimedOut = false;
       message = '';
     } catch (error) {
       if (signal.aborted) return;
       failed = true;
-      message = handleConnectionFailure(error, telegram, store);
+      // A single slow probe must not cancel an active login or unrelated RPCs.
+      if (error.code === grpc.status.DEADLINE_EXCEEDED && telegram.state().configured && !probeTimedOut) {
+        probeTimedOut = true;
+      } else {
+        probeTimedOut = false;
+        message = handleConnectionFailure(error, telegram, store);
+      }
     }
     controller = undefined;
     notify();

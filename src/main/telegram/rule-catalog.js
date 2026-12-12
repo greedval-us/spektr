@@ -13,17 +13,30 @@ function optionalId(id) {
   return id === undefined || id === '' ? '' : readTargetId({ id });
 }
 
+function existingItem(input) {
+  const id = readTargetId(input);
+  if (!input.version) throw new TelegramError(telegramMessages.updateCatalogServer);
+  requireValid(isPositiveId(input.version));
+  return { id, version: input.version };
+}
+
+function saveIdentity(id, version) {
+  if (id !== undefined && id !== '') return existingItem({ id, version });
+  requireValid(version === undefined || version === '');
+  return { id: '' };
+}
+
 function ruleKind(kind) {
   requireValid(kind === 'phrase' || kind === 'sender');
   return kind;
 }
 
 // Validate before protobuf encoding, which otherwise coerces strings and truncates numbers.
-function ruleRequest({ id, kind, value, priority, comment = '', collectionId } = {}) {
+function ruleRequest({ id, version, kind, value, priority, comment = '', collectionId } = {}) {
   requireValid(typeof value === 'string' && typeof comment === 'string');
   requireValid(kind === 'sender' ? isPositiveId(value) : value.trim().length > 0);
   requireValid(isRulePriority(priority));
-  return { id: optionalId(id), kind: ruleKind(kind), value, priority, comment, collectionId: optionalId(collectionId) };
+  return { ...saveIdentity(id, version), kind: ruleKind(kind), value, priority, comment, collectionId: optionalId(collectionId) };
 }
 
 export function createCatalogActions({ unary, activeChannel }) {
@@ -44,14 +57,14 @@ export function createCatalogActions({ unary, activeChannel }) {
       return importRuleRequests(requests, (method, payload) => unary(method, payload, current));
     },
     deleteRule(input) {
-      return unary('deleteRule', { id: readTargetId(input), kind: ruleKind(input.kind) });
+      return unary('deleteRule', { ...existingItem(input), kind: ruleKind(input.kind) });
     },
-    saveCollection({ id, name } = {}) {
+    saveCollection({ id, name, version } = {}) {
       requireValid(typeof name === 'string' && name.trim());
-      return unary('saveCollection', { id: optionalId(id), name });
+      return unary('saveCollection', { ...saveIdentity(id, version), name });
     },
     deleteCollection(input) {
-      return unary('deleteCollection', { id: readTargetId(input) });
+      return unary('deleteCollection', existingItem(input));
     },
   };
 }

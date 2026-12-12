@@ -1,6 +1,6 @@
 <script setup>
 import { storeToRefs } from 'pinia';
-import { nextTick, ref, watch } from 'vue';
+import { nextTick, ref, shallowRef, watch } from 'vue';
 import { connectedNotice, sessionText } from '../resources/sessions.js';
 import { actions } from '../resources/workspace.js';
 import { useSessionsStore } from '../stores/sessions.js';
@@ -23,6 +23,9 @@ const { sessions, ready, busy, error, notice } = storeToRefs(store);
 const creating = ref(false);
 const newButton = ref(null);
 const { dialog, openDialog, closeDialog } = useSessionDialogs(sessions, newButton);
+const pollError = shallowRef('');
+let polling;
+let initialPoll;
 
 function openForm() {
   if (!props.authorized) {
@@ -37,13 +40,15 @@ function openForm() {
 async function closeForm(accountName) {
   creating.value = false;
   if (accountName) notice.value = connectedNotice(accountName);
-  if (accountName || !ready.value) await store.refresh();
+  // The watcher starts exactly one read when the form closes. Wait for the
+  // first snapshot before focusing a button disabled while it loads.
   await nextTick();
+  if (!ready.value) await initialPoll;
   newButton.value?.focus();
 }
 
 function refreshCounts() {
-  return store.refresh(undefined, true);
+  return polling?.refresh();
 }
 
 function closeGroups() {
@@ -63,10 +68,17 @@ watch([() => props.authorized, () => props.pendingLogin], ([authorized, pending]
 
 watch([() => props.authorized, creating], ([authorized, inLogin], _, onCleanup) => {
   if (!authorized || inLogin) return;
-  const polling = createPagePolling(refreshCounts, cause => { error.value = cause.message; });
-  onCleanup(polling.stop);
-  polling.refresh(() => ready.value ? refreshCounts() : store.refresh());
+  polling = createPagePolling(() => store.refresh(undefined, true), cause => { pollError.value = cause.message; });
+  onCleanup(() => {
+    polling.stop();
+    polling = undefined;
+    initialPoll = undefined;
+    pollError.value = '';
+  });
+  initialPoll = polling.refresh();
 }, { immediate: true });
+
+watch(sessions, () => { pollError.value = ''; });
 </script>
 
 <template>
@@ -88,7 +100,7 @@ watch([() => props.authorized, creating], ([authorized, inLogin], _, onCleanup) 
       <p v-else-if="ready" class="field-hint" role="status">{{ sessionText.empty }}</p>
       <p v-else-if="busy" class="field-hint" role="status">{{ sessionText.loading }}</p>
       <p v-if="notice" data-session-notice class="field-hint" role="status">{{ notice }}</p>
-      <p v-if="error && dialog?.kind !== 'delete'" class="field-hint server-error" role="alert">{{ error }}</p>
+      <p v-if="(error || pollError) && dialog?.kind !== 'delete'" class="field-hint server-error" role="alert">{{ error || pollError }}</p>
     </template>
     <SessionTargets v-if="dialog?.kind === 'groups'" :key="dialog.accountName" :account-name="dialog.accountName"
       @synced="refreshCounts" @close="closeGroups" />

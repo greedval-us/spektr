@@ -9,6 +9,7 @@ export function createTelegramChannel(target, token) {
   const metadata = new grpc.Metadata();
   metadata.set('authorization', 'Bearer ' + token);
   const calls = new Set();
+  let supportsPing = true;
 
   async function unary(name, request, timeoutMs = REQUEST_TIMEOUT.unaryMs) {
     const { method, bytes } = encodeRequest(name, request);
@@ -28,6 +29,19 @@ export function createTelegramChannel(target, token) {
     }
   }
 
+  async function probe(timeoutMs) {
+    if (supportsPing) {
+      try {
+        await unary('ping', {}, timeoutMs);
+        return;
+      } catch (error) {
+        if (error.code !== grpc.status.UNIMPLEMENTED) throw error;
+        supportsPing = false;
+      }
+    }
+    await unary('listSessions', {}, timeoutMs);
+  }
+
   function openLoginStream() {
     return client.createSession(metadata, { deadline: Date.now() + REQUEST_TIMEOUT.loginStreamMs });
   }
@@ -37,5 +51,5 @@ export function createTelegramChannel(target, token) {
     client.close();
   }
 
-  return { target, unary, openLoginStream, close };
+  return { target, unary, probe, openLoginStream, close };
 }

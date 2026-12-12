@@ -32,7 +32,7 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
     listMatches: input => unary('listMatches', matchPage(input)),
     getMatchUnreadCount: () => unary('getMatchUnreadCount', {}),
     markMatchesViewed: input => unary('markMatchesViewed', matchViewRequest(input)),
-    probe: () => unary('listSessions', {}, activeChannel(), REQUEST_TIMEOUT.probeMs),
+    probe: transport.probe,
     startLogin(input) {
       const current = activeChannel();
       const start = {

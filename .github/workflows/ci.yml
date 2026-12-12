@@ -10,6 +10,39 @@ permissions:
   contents: read
 
 jobs:
+  contract:
+    name: Контракт клиента и сервера
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+      - name: Выбрать одноимённую ветку для парного PR или main
+        id: peer
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          ref=main
+          git check-ref-format "refs/heads/$BRANCH"
+          if git ls-remote --exit-code --heads https://github.com/greedval-us/spektr-server.git "refs/heads/$BRANCH" >/dev/null; then
+            ref="$BRANCH"
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then exit "$status"; fi
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: greedval-us/spektr-server
+          ref: ${{ steps.peer.outputs.ref }}
+          path: spektr-server
+          persist-credentials: false
+      - run: node scripts/checkServerContract.mjs spektr-server
+
   windows:
     name: Проверки Spektr на Windows
     runs-on: windows-latest

@@ -164,6 +164,26 @@ test('a revoked device credential is replaced via enrollment without user token 
   assert.deepEqual(calls.filter(([kind]) => kind === 'configure'), [['configure', '127.0.0.1', network.token]]);
 });
 
+test('one probe deadline keeps other RPCs alive and a successful retry clears the timeout count', async t => {
+  const { manager, telegram, advance } = fixture(t, 'device-secret');
+  manager.sync();
+  await advance(0);
+  const healthy = telegram.probe;
+  const timeout = async () => { throw Object.assign(new Error(), { code: grpc.status.DEADLINE_EXCEEDED }); };
+  telegram.probe = timeout;
+  await advance(8000);
+  assert.equal(manager.state().configured, true);
+  await telegram.addTarget();
+  telegram.probe = healthy;
+  await advance(1000);
+  telegram.probe = timeout;
+  await advance(8000);
+  assert.equal(manager.state().configured, true);
+  await advance(1000);
+  assert.equal(manager.state().configured, false);
+  assert.equal(manager.state().remembered, true);
+});
+
 test('a renderer reload republishes access and restores immediately while an older probe is still pending', async t => {
   const { manager, telegram, advance, published } = fixture(t, 'device-secret');
   manager.sync();

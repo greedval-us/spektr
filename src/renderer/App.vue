@@ -12,6 +12,7 @@ import MatchesView from './workspace/MatchesView.vue';
 import RulesView from './workspace/RulesView.vue';
 import SessionsView from './workspace/SessionsView.vue';
 import { createPagePolling } from './workspace/pagePolling.js';
+import { workspacePolling } from './config/workspace.js';
 import { useWorkspaceScope } from './workspace/useWorkspaceScope.js';
 
 const preferences = usePreferencesStore();
@@ -20,7 +21,7 @@ const matches = useMatchesStore();
 const workspaceKey = useWorkspaceScope(() => connection.access);
 watch([workspaceKey, () => connection.access?.configured], ([, configured], _, onCleanup) => {
   if (!configured) return;
-  const polling = createPagePolling(matches.readUnreadCount, () => {});
+  const polling = createPagePolling(matches.readUnreadCount, () => {}, workspacePolling.unreadIntervalMs);
   onCleanup(polling.stop);
   polling.refresh();
 }, { immediate: true, flush: 'sync' });

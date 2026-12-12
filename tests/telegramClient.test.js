@@ -116,6 +116,32 @@ test('every Telegram preload method reaches exactly its matching main handler', 
   for (const name of methods) assert.equal(await bridge[name](), name);
 });
 
+test('catalog edits carry the original version and block missing versions before the RPC', async t => {
+  const rule = { id: '2', version: '9007199254740993', kind: 'phrase', value: 'новости', priority: 1 };
+  const group = { id: '3', name: 'Утро', version: '9' };
+  const received = [];
+  const handlers = { listRules(_call, done) { done(null, { rules: [rule], collections: [group], total: 1 }); } };
+  for (const name of ['saveRule', 'deleteRule', 'saveCollection', 'deleteCollection']) {
+    handlers[name] = (call, done) => {
+      received.push([name, call.request.id, call.request.version]);
+      done({ code: grpc.status.ABORTED });
+    };
+  }
+  const { telegram, port } = await fixture(t, handlers);
+  await telegram.configure({ port, token });
+  const api = preloadTelegram(telegram);
+  const { rules: [entry], collections: [collection] } = await api.listRules({});
+  for (const name of Object.keys(handlers).slice(1)) {
+    const item = name.endsWith('Rule') ? entry : collection;
+    await assert.rejects(api[name]({ ...item, version: '' }), /Обновите Spektr Server/);
+    await assert.rejects(api[name](item), /Обновите список/);
+  }
+  assert.deepEqual(received, [
+    ['saveRule', rule.id, rule.version], ['deleteRule', rule.id, rule.version],
+    ['saveCollection', group.id, group.version], ['deleteCollection', group.id, group.version],
+  ]);
+});
+
 test('manual and fallback saves encode each SaveRule only once before sending', async t => {
   const delivered = [];
   const { telegram, port } = await fixture(t, {
@@ -173,7 +199,7 @@ test('manual and imported SaveRule match the server boundary of 8192 bytes and r
   assert.equal(result.failedRule, 2);
   assert.match(result.error, /8 КиБ/);
   await assert.rejects(telegram.saveRule(oversized), { message: result.error });
-  await assert.rejects(telegram.saveRule({ ...fits, id: '7' }), { message: result.error });
+  await assert.rejects(telegram.saveRule({ ...fits, id: '7', version: '1' }), { message: result.error });
   assert.deepEqual(delivered, [8192, 8192]);
 });
 

@@ -16,11 +16,16 @@ export function dockerDesktopExecutable({ ProgramFiles, ProgramW6432, SystemRoot
   return win32.join(programFiles, 'Docker', 'Docker', 'resources', 'bin', 'docker.exe');
 }
 
-function approvalContainer(inspected, { ip, port, healthPort }) {
+export function localProject(env) {
+  const project = env.SPEKTR_COMPOSE_PROJECT || LOCAL_DOCKER.project;
+  return /^[a-z0-9][a-z0-9_-]*$/.test(project) ? project : null;
+}
+
+function approvalContainer(inspected, { ip, port, healthPort }, trustedProject) {
   const match = inspected.trim().match(/^([a-f0-9]{64}) (\S+) (\S+) (.+)$/);
   if (!match) return null;
   const [, id, project, service, bindings] = match;
-  if (project !== LOCAL_DOCKER.project || service !== LOCAL_DOCKER.service) return null;
+  if (project !== trustedProject || service !== LOCAL_DOCKER.service) return null;
   const ports = JSON.parse(bindings);
   const bound = (internal, external) => ports[internal + '/tcp']?.some(entry =>
     entry.HostIp === ip && Number(entry.HostPort) === external);
@@ -35,10 +40,12 @@ export async function approveLocalDevice(target, code, proof, signal) {
   const host = ['--host', LOCAL_DOCKER.host];
   const options = { signal, timeout: REQUEST_TIMEOUT.dockerMs, windowsHide: true, maxBuffer: LOCAL_DOCKER.maxOutputBytes };
   try {
-    const { project, service, replica, approvalScript } = LOCAL_DOCKER;
+    const { service, replica, approvalScript } = LOCAL_DOCKER;
+    const project = localProject(process.env);
+    if (!project) return false;
     const container = `${project}-${service}-${replica}`;
     const { stdout } = await run(docker, [...host, 'inspect', '--format', inspectFormat, container], options);
-    const id = approvalContainer(stdout, target);
+    const id = approvalContainer(stdout, target, project);
     if (!id) return false;
     const digest = createHash('sha256').update(proof, 'ascii').digest('hex');
     await run(docker, [...host, 'exec', id, 'node', approvalScript, code, digest], options);

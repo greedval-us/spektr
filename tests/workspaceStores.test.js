@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, shallowRef } from 'vue';
+import { workspacePolling } from '../src/renderer/config/workspace.js';
 import { useSessionsStore } from '../src/renderer/stores/sessions.js';
 import { useSessionTargetsStore } from '../src/renderer/stores/sessionTargets.js';
 import { useTargetImportStore } from '../src/renderer/stores/targetImport.js';
@@ -145,6 +147,65 @@ test('changing participation while the queue reads sessions applies the change a
   await Promise.all([first, second, change]);
   assert.equal(reads, 1);
   assert.equal(sessions.acceptsJoins, true);
+});
+
+test('session poll failures reach the scheduler, retain rows and do not discard a queued mutation', async t => {
+  const delayed = Promise.withResolvers();
+  const session = { accountName: 'test', connected: true, acceptsJoins: false };
+  let reads = 0;
+  workspace(t, {
+    listSessions: async () => ++reads === 1 ? { sessions: [session] } : delayed.promise,
+    setParticipation: async ({ enabled }) => ({ ...session, acceptsJoins: enabled }),
+  });
+  const sessions = useSessionsStore();
+  await sessions.refresh();
+  const polling = sessions.refresh(undefined, true);
+  const update = sessions.setParticipation('test', true);
+  delayed.reject(new Error('offline'));
+  await assert.rejects(polling, /offline/);
+  await update;
+  assert.equal(sessions.acceptsJoins, true);
+  assert.equal(sessions.busy, false);
+});
+
+test('a failed initial session poll delays the next read and resumes the normal interval after recovery', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.document = { visibilityState: 'visible' };
+  t.after(() => { delete globalThis.document; });
+  let reads = 0;
+  workspace(t, { async listSessions() {
+    if (!reads++) throw new Error('first read failed');
+    return { sessions: [] };
+  } });
+  const sessions = useSessionsStore();
+  const failures = [];
+  const polling = createPagePolling(() => sessions.refresh(undefined, true), cause => failures.push(cause.message));
+  t.after(polling.stop);
+  await polling.refresh();
+  assert.deepEqual(failures, ['first read failed']);
+  assert.equal(sessions.ready, false);
+  assert.equal(sessions.busy, false);
+  t.mock.timers.tick(workspacePolling.intervalMs);
+  assert.equal(reads, 1);
+  t.mock.timers.tick(workspacePolling.intervalMs);
+  await setImmediate();
+  assert.equal(sessions.ready, true);
+  t.mock.timers.tick(workspacePolling.intervalMs);
+  assert.equal(reads, 3);
+});
+
+test('a read requested after a waiting write runs after that write, even when a read is in flight', async t => {
+  const reading = Promise.withResolvers();
+  const calls = [];
+  workspace(t, {
+    listSessions() { calls.push('read'); return reading.promise; },
+    setParticipation: async () => { calls.push('write'); return {}; },
+  });
+  const sessions = useSessionsStore();
+  const requests = [sessions.refresh(), sessions.setParticipation('test', false), sessions.refresh(), sessions.refresh()];
+  reading.resolve({ sessions: [] });
+  await Promise.all(requests);
+  assert.deepEqual(calls, ['read', 'write', 'read']);
 });
 
 test('removing an offline session invalidates its queue assignments and keeps the other sessions', async t => {

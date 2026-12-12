@@ -14,7 +14,10 @@ function targetFixture() {
   const sent = [];
   const actions = createTargetActions({
     activeChannel: () => ({}), isCurrent: () => true,
-    async unary(_method, { reference }) {
+    async unary(method, { reference, references }) {
+      if (method === 'addTargets') {
+        return { targetIds: references.map(value => String(sent.push(value))), errorCode: '' };
+      }
       sent.push(reference);
       return { id: String(sent.length), reference };
     },
