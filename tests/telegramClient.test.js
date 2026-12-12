@@ -116,6 +116,24 @@ test('every Telegram preload method reaches exactly its matching main handler', 
   for (const name of methods) assert.equal(await bridge[name](), name);
 });
 
+test('the sandboxed bridge exposes only public operations and drops extra arguments', async () => {
+  const handlers = new Map();
+  const bridge = preloadTelegram({
+    configure() {}, reset() {}, probe() {}, refreshEndpoint() {},
+    listSessions: input => input,
+    listRules: input => input,
+  }, handlers);
+  for (const internal of ['configure', 'reset', 'probe', 'refreshEndpoint', 'invoke']) {
+    assert.equal(Object.hasOwn(bridge, internal), false);
+    assert.equal(handlers.has('spektr:telegram:' + internal), false);
+  }
+  assert.equal(await bridge.listSessions('ignored'), undefined);
+  assert.deepEqual(await bridge.listRules({ limit: 6 }, 'ignored'), { limit: 6 });
+  runInNewContext(readFileSync(new URL('../src/main/preload.cjs', import.meta.url), 'utf8'), {
+    process: { isMainFrame: false }, require: () => assert.fail('A subframe cannot install the bridge'),
+  });
+});
+
 test('catalog edits carry the original version and block missing versions before the RPC', async t => {
   const rule = { id: '2', version: '9007199254740993', kind: 'phrase', value: 'новости', priority: 1 };
   const group = { id: '3', name: 'Утро', version: '9' };
@@ -218,6 +236,59 @@ test('bulk rule creation sends authenticated chunks and preserves exact sender I
   assert.deepEqual(batches.map(rows => rows.length), [100, 1]);
   assert.deepEqual(batches[1][0], { ...rule, collectionId: '5', id: '' });
   assert.deepEqual(result, { added: 101, duplicates: 0, failedRule: 0, error: '' });
+});
+
+test('large matches retain the cursor, collections and every reason on a single authenticated channel', async t => {
+  const { telegram, port } = await fixture(t, {
+    listMatches(_call, reply) { reply({ code: grpc.status.OUT_OF_RANGE }); },
+    streamMatch(call) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      assert.equal(call.request.search, 'пример');
+      call.write({ collections: ['Метки'] });
+      for (const value of ['a', 'b']) call.write({ items: [{ id: '7', reasons: [{ value }] }] });
+      call.write({ nextBeforeId: '7' });
+      call.end();
+    },
+  });
+  await telegram.configure({ port, token });
+  const page = await telegram.listMatches({ search: 'пример', limit: 25 });
+  assert.deepEqual(page.collections, ['Метки']);
+  assert.equal(page.nextBeforeId, '7');
+  assert.equal(page.items.length, 1);
+  assert.deepEqual(page.items[0].reasons.map(reason => reason.value), ['a', 'b']);
+});
+
+test('partial streams and mismatched records never replace the current feed', async t => {
+  const { telegram, port } = await fixture(t, {
+    listMatches(_call, reply) { reply({ code: grpc.status.OUT_OF_RANGE }); },
+    streamMatch(call) {
+      call.write({ items: [{ id: '3' }] });
+      if (call.request.search === 'mixed') {
+        call.write({ items: [{ id: '2' }] });
+        call.write({ nextBeforeId: '2' });
+      }
+      call.end();
+    },
+  });
+  await telegram.configure({ port, token });
+  for (const search of ['mixed', 'truncated']) {
+    await assert.rejects(telegram.listMatches({ search }), /неполная запись/);
+  }
+});
+
+test('old servers can return a smaller page when a full page exceeds the decoder limit', async t => {
+  const sizes = [];
+  const { telegram, port } = await fixture(t, {
+    listMatches(call, reply) {
+      sizes.push(call.request.limit);
+      const items = Array.from({ length: call.request.limit }, (_, i) => ({ id: String(3 - i), text: 'x'.repeat(2200000) }));
+      reply(null, { items, nextBeforeId: items.at(-1).id });
+    },
+  });
+  await telegram.configure({ port, token });
+  const page = await telegram.listMatches({ limit: 2 });
+  assert.deepEqual(sizes, [2, 1]);
+  assert.equal(page.nextBeforeId, '3');
 });
 
 test('match history crosses the preload bridge with exact IDs, filters, reasons and cursor', async t => {

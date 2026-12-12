@@ -60,6 +60,14 @@ export const rpcMethodMessages = Object.freeze({
     [grpc.status.FAILED_PRECONDITION]: 'Сценарий используется. Сначала снимите его со всех чатов.',
   },
   saveRule: catalogChanges,
+  listMatches: {
+    [grpc.status.OUT_OF_RANGE]: 'Ответ ленты слишком большой. Обновите сервер и повторите загрузку.',
+  },
+  streamMatch: {
+    [grpc.status.OUT_OF_RANGE]: 'Данные совпадения превышают допустимый размер. Уточните фильтры ленты.',
+    [grpc.status.DATA_LOSS]: 'Получена неполная запись. Обновите ленту.',
+    [grpc.status.UNIMPLEMENTED]: 'Для загрузки крупного совпадения обновите Spektr Server.',
+  },
   deleteRule: catalogChanges,
   saveCollection: catalogChanges,
   deleteCollection: {
