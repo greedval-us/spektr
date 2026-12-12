@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import grpc from '@grpc/grpc-js';
-import { createTargetActions } from '../src/main/telegram/targets.js';
+import { createTargetActions } from '../src/main/grpc/targets.js';
 
 const prefix = 't.me/news#';
 const boundaryReferences = [

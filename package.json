@@ -20,20 +20,30 @@
     "test:desktop": "node tests/desktop/startup.mjs",
     "check:files": "node scripts/checkRepositoryFiles.mjs",
     "check:contract": "node scripts/checkServerContract.mjs",
-    "check": "npm run check:files && npm test && npm run build && npm run test:desktop",
+    "check": "npm run check:files && npm run typecheck && npm run lint && npm test && npm run build && npm run test:desktop",
     "pack:win": "npm run build && electron-builder --win --x64 --dir --publish never",
-    "build:win": "npm run build && electron-builder --win --x64 --publish never"
+    "build:win": "npm run build && electron-builder --win --x64 --publish never",
+    "generate:types": "proto-loader-gen-types --grpcLib=@grpc/grpc-js --oneofs --defaults --enums=String --longs=String --importFileExtension=.js -O .cache/grpc proto/spektr/v1/telegram_sessions.proto proto/spektr/v1/client_access.proto",
+    "typecheck": "npm run generate:types && vue-tsc --noEmit",
+    "lint": "eslint src --max-warnings=0"
   },
   "devDependencies": {
+    "@types/node": "24.19.5",
     "@vitejs/plugin-vue": "6.0.1",
     "electron": "45.4.1",
     "electron-builder": "26.18.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-vue": "10.13.0",
     "fflate": "0.8.4",
     "papaparse": "5.7.1",
     "pinia": "3.0.4",
     "read-excel-file": "9.3.25",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
     "vite": "7.3.7",
-    "vue": "3.5.44"
+    "vue": "3.5.44",
+    "vue-eslint-parser": "10.5.1",
+    "vue-tsc": "3.4.1"
   },
   "overrides": {
     "@electron/asar": "4.3.4",

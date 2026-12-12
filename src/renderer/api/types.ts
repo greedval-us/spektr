@@ -1,71 +1,61 @@
+import type { Access, Endpoint } from '../../shared/connection.ts';
+export type { Access, Endpoint };
+import type { loginFields } from '../resources/sessions.js';
+import type { ConnectSessionRequest__Output as Account } from '../../../.cache/grpc/spektr/v1/ConnectSessionRequest.js';
+import type { SessionInfo__Output as Session } from '../../../.cache/grpc/spektr/v1/SessionInfo.js';
+import type { ConnectedSession__Output as ConnectedSession } from '../../../.cache/grpc/spektr/v1/ConnectedSession.js';
+import type { SessionErrorEntry__Output as SessionErrorEntry } from '../../../.cache/grpc/spektr/v1/SessionErrorEntry.js';
+import type { CleanupPreview__Output as CleanupPreview } from '../../../.cache/grpc/spektr/v1/CleanupPreview.js';
+import type { JoinTargetInfo__Output as Target } from '../../../.cache/grpc/spektr/v1/JoinTargetInfo.js';
+import type { TargetList__Output as TargetPage } from '../../../.cache/grpc/spektr/v1/TargetList.js';
+import type { ChatCaptureSelection__Output as Selection } from '../../../.cache/grpc/spektr/v1/ChatCaptureSelection.js';
+import type { ChatCaptureState__Output as CaptureState } from '../../../.cache/grpc/spektr/v1/ChatCaptureState.js';
+import type { RuleCollection__Output as Collection } from '../../../.cache/grpc/spektr/v1/RuleCollection.js';
+import type { CaptureScenario__Output as Scenario } from '../../../.cache/grpc/spektr/v1/CaptureScenario.js';
+import type { CleanupProgress__Output as CleanupWire } from '../../../.cache/grpc/spektr/v1/CleanupProgress.js';
+import type { MatchReason__Output as ReasonWire } from '../../../.cache/grpc/spektr/v1/MatchReason.js';
+import type { MatchObservation__Output as ObservationWire } from '../../../.cache/grpc/spektr/v1/MatchObservation.js';
+import type { MembershipInfo__Output as MembershipWire } from '../../../.cache/grpc/spektr/v1/MembershipInfo.js';
 import type { captureFilters, membershipKinds } from '../../shared/config/capture.js';
 import type { DEFAULT_SETTINGS } from '../../shared/config/preferences.js';
 import type { matchKinds } from '../../shared/config/telegram.js';
 
-type Cursor = { beforeId?: string; limit?: number };
-type EmptyReply = Record<string, never>;
-type Account = { accountName: string };
-type ConnectedSession = Account & { userId: string };
-type Identity = { id: string; version: string };
-type SaveIdentity = Identity | { id?: ''; version?: '' };
-type Session = ConnectedSession & { connected: boolean; acceptsJoins: boolean; revision?: string; joinedCount?: number };
-type SessionErrorEntry = {
-  id: string; occurredAt: string; operation: string; method: string; reason: string; rpcCode?: number; retryAt: string;
+export type { Account, Session, ConnectedSession, SessionErrorEntry, CleanupPreview, Target, TargetPage, Selection, CaptureState, Collection, Scenario };
+
+export type Cursor = { beforeId?: string; limit?: number };
+export type EmptyReply = Record<string, never>;
+export type Identity = { id: string; version: string };
+export type SaveIdentity = Identity | { id?: ''; version?: '' };
+export type CleanupProgress = Omit<CleanupWire, 'status'> & {
+  status: 'idle' | 'queued' | 'running' | 'succeeded' | 'partial' | 'failed';
 };
-type CleanupPreview = Account & {
-  previewId: string; total: number; groups: number; channels: number; privateChats: number; owned: number;
-};
-type CleanupProgress = Account & {
-  jobId: string; status: 'idle' | 'queued' | 'running' | 'succeeded' | 'partial' | 'failed';
-  total: number; removed: number; skipped: number; failed: number; remainingDialogs: number;
-  unresolvedRequests: number; reason: string; retryAfterSeconds: number; verified: boolean;
-};
-type RuleInput = { kind: 'phrase' | 'sender'; value: string; priority: number; comment?: string; collectionId?: string };
-type Rule = Required<RuleInput> & Identity & { enabled: boolean };
-type Collection = Identity & { name: string };
-type Scenario = Collection & { collectionId: string; minPriority: number; usageCount: number };
-type Target = Account & {
-  id: string; status: string; chatId: string; reference: string; attemptCount?: number;
-  nextAttemptAt?: string; failureReason?: string; nextCheckAt?: string;
-};
-type TargetPage = { targets: Target[]; nextBeforeId: string };
-type MembershipKey = Account & { chatId: string };
-type DeleteTarget =
+export type RuleInput = { kind: 'phrase' | 'sender'; value: string; priority: number; comment?: string; collectionId?: string };
+export type Rule = Required<RuleInput> & Identity & { enabled: boolean };
+export type MembershipKey = Account & { chatId: string };
+export type DeleteTarget =
   | { id: string; expectedAccountName?: string; expectedChatId?: string; accountName?: never; chatId?: never; expectedUserId?: never }
   | (MembershipKey & { expectedUserId: string; id?: never; expectedAccountName?: never; expectedChatId?: never });
-type Membership = {
-  chatId: string; title: string; username: string; kind: keyof typeof membershipKinds;
-  paused?: boolean; scenarioId?: string; scenarioName?: string; scenarioVersion?: string;
-};
-type MembershipDetails = {
+export type Membership = Omit<MembershipWire, 'kind'> & { kind: keyof typeof membershipKinds };
+export type MembershipDetails = {
   membership: Membership; description?: string; participantCount?: number; role?: 'owner' | 'admin' | 'member';
   forum?: boolean; verified?: boolean; source: 'cached' | 'live'; updatedAt: string;
 };
-type MembershipQuery = Account & Cursor & {
+export type MembershipQuery = Account & Cursor & {
   refresh?: boolean; search?: string; kind?: '' | keyof typeof membershipKinds; capture?: '' | keyof typeof captureFilters;
 };
-type Selection = ConnectedSession & { chatIds: string[] };
-type CaptureState = { chatId: string; paused: boolean; scenarioId: string };
-type CaptureChange = Selection & { expected?: CaptureState[] } & (
+export type CaptureChange = Selection & { expected?: CaptureState[] } & (
   | { paused: boolean; scenarioId?: never; expectedScenarioVersion?: '' }
   | { paused?: boolean; scenarioId: ''; expectedScenarioVersion?: '' }
   | { paused?: boolean; scenarioId: string; expectedScenarioVersion: string }
 );
-type Access = {
-  configured: boolean; remembered: boolean; ip: string; healthPort: number | null;
-  port?: number; tls?: boolean; approvalCode: string; restoreError: string;
-};
-export type Reason = {
-  kind: 'phrase' | 'sender'; value: string; matchedText: string; priority: number; collection: string; comment: string;
-};
-export type Observation = {
-  id: string; account: string; chatTitle: string; sender: string; sentAt: string; kind: keyof typeof matchKinds;
-  text: string; postUrl: string; commentUrl: string; priority: number; reasons: Reason[]; viewed: boolean;
+export type Reason = Omit<ReasonWire, 'kind'> & { kind: RuleInput['kind'] };
+export type Observation = Omit<ObservationWire, 'kind' | 'reasons'> & {
+  kind: keyof typeof matchKinds; reasons: Reason[];
 };
 
 export interface RulesApi {
-  listRules(query?: { offset?: number; limit?: number; collectionId?: string }): Promise<{
-    rules: Rule[]; collections: Collection[]; total: number;
+  listRules(query?: { cursor?: string; offset?: number; limit?: number; collectionId?: string }): Promise<{
+    rules: Rule[]; collections: Collection[]; total: number; nextCursor?: string;
   }>;
   saveRule(input: RuleInput & SaveIdentity): Promise<EmptyReply>;
   deleteRule(input: Identity & Pick<Rule, 'kind'>): Promise<EmptyReply>;
@@ -89,6 +79,11 @@ export interface SessionsApi {
   getSessionCleanup(input: Account & { jobId?: string }): Promise<CleanupProgress>;
 }
 
+export type MembershipPage = {
+  memberships: Membership[]; snapshotUserId?: string; nextBeforeId: string;
+  syncedAt: string; syncState: 'ready' | 'syncing' | 'error' | 'offline';
+};
+
 export interface TargetsApi {
   listTargets(input?: Cursor): Promise<TargetPage>;
   addTarget(input: { reference: string }): Promise<Target>;
@@ -99,10 +94,7 @@ export interface TargetsApi {
   deleteTarget(input: DeleteTarget): Promise<Pick<Target, 'id' | 'status'>>;
   retryTarget(input: { id: string }): Promise<Target>;
   getSessionMembership(input: MembershipKey): Promise<MembershipDetails>;
-  listSessionMemberships(input: MembershipQuery): Promise<{
-    memberships: Membership[]; snapshotUserId?: string; nextBeforeId: string;
-    syncedAt: string; syncState: 'ready' | 'syncing' | 'error' | 'offline';
-  }>;
+  listSessionMemberships(input: MembershipQuery): Promise<MembershipPage>;
   listSessionTargets(input: Account & Cursor & { category: 'joined' | 'waiting' }): Promise<TargetPage>;
 }
 
@@ -122,8 +114,8 @@ export interface CaptureApi {
   deleteCaptureScenario(input: Identity): Promise<EmptyReply>;
 }
 
-type LoginStep = { connected: ConnectedSession; challenge?: never }
-  | { connected?: never; challenge: { kind: keyof typeof import('../resources/sessions.js').loginFields } };
+export type LoginStep = { connected: ConnectedSession; challenge?: never }
+  | { connected?: never; challenge: { kind: keyof typeof loginFields } };
 export interface LoginApi {
   startLogin(input: Account & { phoneNumber: string }): Promise<LoginStep>;
   answerLogin(input: { value: string }): Promise<LoginStep>;
@@ -136,7 +128,7 @@ export interface ConnectionApi {
   onAccessChanged(listener: (state: Access) => void): () => void;
 }
 
-type Settings = {
+export type Settings = {
   -readonly [Key in keyof typeof DEFAULT_SETTINGS]: (typeof DEFAULT_SETTINGS)[Key] extends boolean ? boolean : string;
 };
 export interface SettingsApi {
@@ -144,9 +136,8 @@ export interface SettingsApi {
   set<Key extends keyof Settings>(key: Key, value: Settings[Key]): Promise<Settings>;
 }
 
-type Endpoint = { ip: string; port: number };
-type Disconnected = { endpoint: null; status: 'disconnected' };
-type Health = { endpoint: Endpoint; status: 'connected' | 'database_unavailable' | 'invalid_response' | 'unreachable' };
+export type Disconnected = { endpoint: null; status: 'disconnected' };
+export type Health = { endpoint: Endpoint; status: 'connected' | 'database_unavailable' | 'invalid_response' | 'unreachable' };
 export interface ServerApi {
   read(): Promise<Health | Disconnected>;
   connect(input: Endpoint & ({ grpcPort: number; tls: boolean } | { grpcPort?: never; tls?: never })): Promise<Health>;

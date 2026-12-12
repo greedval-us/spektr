@@ -1,7 +1,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { DEFAULT_GRPC_PORT, DEFAULT_HEALTH_PORT, DEFAULT_SERVER_IP, requiresTls } from '../../shared/config/network.js';
-import { useConnectionStore } from '../stores/connection.js';
-import { useServerEndpointStore } from '../stores/serverEndpoint.js';
+import { useConnectionStore } from '../stores/connection.ts';
+import { useServerEndpointStore } from '../stores/serverEndpoint.ts';
 
 export function useServerForm() {
   const connection = useConnectionStore();

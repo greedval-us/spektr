@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
-import { importTargets } from '../src/main/telegram/import-targets.js';
+import { importTargets } from '../src/main/grpc/import-targets.js';
 import { desktopKey } from '../src/renderer/api/desktop.ts';
 import { importText } from '../src/renderer/resources/targets.js';
-import { useTargetImportStore } from '../src/renderer/stores/targetImport.js';
+import { useTargetImportStore } from '../src/renderer/features/targets/stores/targetImport.ts';
 import { fitsTargetImport, targetImportLimits } from '../src/shared/config/targetImport.js';
 import { TELEGRAM_LIMIT } from '../src/shared/config/telegram.js';
 

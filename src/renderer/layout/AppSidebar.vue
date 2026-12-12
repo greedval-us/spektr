@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { matchesText } from '../resources/matches.js';
 import { pages } from '../resources/navigation.js';
-import { useMatchesStore } from '../stores/matches.js';
+import { useMatchesStore } from '../features/matches/stores/matches.ts';
 
 const props = defineProps({
   page: { type: String, required: true },

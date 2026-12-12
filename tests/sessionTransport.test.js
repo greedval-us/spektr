@@ -3,8 +3,8 @@ import test from 'node:test';
 import grpc from '@grpc/grpc-js';
 import { MAX_GRPC_REQUEST_BYTES } from '../src/main/config/transport.js';
 import { createServerProfile } from '../src/main/settings/serverProfile.js';
-import { createTelegramClient } from '../src/main/telegram/client.js';
-import { TelegramSessions } from '../src/main/telegram/protocol.js';
+import { createTelegramClient } from '../src/main/grpc/client.js';
+import { TelegramSessions } from '../src/main/grpc/protocol.js';
 
 async function connect(t, handlers, store = { readServerEndpoint: () => ({ ip: '127.0.0.1', port: 3000 }) }) {
   const server = new grpc.Server();

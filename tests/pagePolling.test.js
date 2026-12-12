@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
 import { workspacePolling } from '../src/renderer/config/workspace.js';
-import { createPagePolling } from '../src/renderer/workspace/pagePolling.js';
+import { createPagePolling } from '../src/renderer/shared/pagePolling.ts';
 
 test('resize and navigation both run in order after a background poll', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

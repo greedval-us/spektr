@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { effectScope, nextTick, shallowRef } from 'vue';
-import { parseTargetLines } from '../src/main/telegram/targets.js';
-import { targetPresentation } from '../src/renderer/workspace/targetPresentation.js';
-import { useSessionDialogs } from '../src/renderer/workspace/useSessionDialogs.js';
-import { startOrRecoverCleanup, validatePreview, validateProgress } from '../src/renderer/workspace/sessionCleanup.js';
+import { parseTargetLines } from '../src/main/grpc/targets.js';
+import { targetPresentation } from '../src/renderer/features/targets/targetPresentation.js';
+import { useSessionDialogs } from '../src/renderer/features/sessions/useSessionDialogs.ts';
+import { cleanupReason, startOrRecoverCleanup, validatePreview, validateProgress } from '../src/renderer/features/sessions/sessionCleanup.ts';
 import { queueText } from '../src/renderer/resources/targets.js';
 
 test('target import preserves the first source line across mixed newline styles', () => {
@@ -84,6 +84,8 @@ test('cleanup previews and progress belong to the selected account and job', () 
   assert.equal(validatePreview(preview, 'reader'), preview);
   assert.throws(() => validatePreview(preview, 'other'));
   assert.throws(() => validatePreview({ accountName: 'reader' }, 'reader'));
+  assert.match(cleanupReason({ reasonCode: 'rate_limited', reason: 'legacy' }), /Telegram/);
+  assert.equal(cleanupReason({ reasonCode: 'future', reason: 'legacy' }), 'legacy');
   assert.throws(() => validateProgress(progress, 'other', '42'));
   assert.throws(() => validateProgress(progress, 'reader', '43'));
   assert.throws(() => validateProgress({ ...progress, status: 'unknown' }, 'reader', '42'));

@@ -31,6 +31,12 @@ export const telegramMessages = Object.freeze({
   requestFailed: 'Не удалось выполнить запрос к службе Telegram.',
 });
 
+export const loginMessages = Object.freeze({
+  invalid_answer: 'Telegram отклонил код или пароль. Начните вход заново.',
+  expired_code: 'Срок действия кода Telegram истёк. Запросите новый код.',
+  unregistered: 'К этому номеру не привязан аккаунт Telegram.',
+});
+
 export const participationMessages = Object.freeze({
   telegram_restricted: 'Telegram ограничил действия аккаунта. Проверьте статус аккаунта в Telegram и обратитесь к администратору Spektr.',
   cleanup_running: 'Сейчас идёт очистка диалогов. Дождитесь её завершения и включите автовступление.',
@@ -79,7 +85,10 @@ export const rpcMethodMessages = Object.freeze({
     [grpc.status.NOT_FOUND]: 'Сценарий уже удалён. Обновите список.',
     [grpc.status.FAILED_PRECONDITION]: 'Сценарий используется. Сначала снимите его со всех чатов.',
   },
-  saveRule: catalogChanges,
+  saveRule: {
+    ...catalogChanges,
+    [grpc.status.UNIMPLEMENTED]: telegramMessages.updateCatalogServer,
+  },
   listMatches: {
     [grpc.status.OUT_OF_RANGE]: 'Ответ ленты слишком большой. Обновите сервер и повторите загрузку.',
   },
