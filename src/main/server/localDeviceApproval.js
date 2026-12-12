@@ -21,11 +21,19 @@ export function localProject(env) {
   return /^[a-z0-9][a-z0-9_-]*$/.test(project) ? project : null;
 }
 
-function approvalContainer(inspected, { ip, port, healthPort }, trustedProject) {
+export async function findApprovalContainer({ ip, port, healthPort }, trustedProject, invoke) {
+  if (!trustedProject || !isLoopback(ip)) return null;
+  const listed = await invoke('ps', '--no-trunc', '--quiet', '--filter', 'status=running',
+    '--filter', 'label=com.docker.compose.project=' + trustedProject,
+    '--filter', 'label=com.docker.compose.service=' + LOCAL_DOCKER.service);
+  // Require one running candidate. Pin its full ID through inspection and exec.
+  const candidate = listed.trim();
+  if (!/^[a-f0-9]{64}$/.test(candidate)) return null;
+  const inspected = await invoke('inspect', '--type', 'container', '--format', inspectFormat, candidate);
   const match = inspected.trim().match(/^([a-f0-9]{64}) (\S+) (\S+) (.+)$/);
   if (!match) return null;
   const [, id, project, service, bindings] = match;
-  if (project !== trustedProject || service !== LOCAL_DOCKER.service) return null;
+  if (id !== candidate || project !== trustedProject || service !== LOCAL_DOCKER.service) return null;
   const ports = JSON.parse(bindings);
   const bound = (internal, external) => ports[internal + '/tcp']?.some(entry =>
     entry.HostIp === ip && Number(entry.HostPort) === external);
@@ -40,15 +48,11 @@ export async function approveLocalDevice(target, code, proof, signal) {
   const host = ['--host', LOCAL_DOCKER.host];
   const options = { signal, timeout: REQUEST_TIMEOUT.dockerMs, windowsHide: true, maxBuffer: LOCAL_DOCKER.maxOutputBytes };
   try {
-    const { service, replica, approvalScript } = LOCAL_DOCKER;
-    const project = localProject(process.env);
-    if (!project) return false;
-    const container = `${project}-${service}-${replica}`;
-    const { stdout } = await run(docker, [...host, 'inspect', '--format', inspectFormat, container], options);
-    const id = approvalContainer(stdout, target, project);
+    const invoke = async (...args) => (await run(docker, [...host, ...args], options)).stdout;
+    const id = await findApprovalContainer(target, localProject(process.env), invoke);
     if (!id) return false;
     const digest = createHash('sha256').update(proof, 'ascii').digest('hex');
-    await run(docker, [...host, 'exec', id, 'node', approvalScript, code, digest], options);
+    await invoke('exec', id, 'node', LOCAL_DOCKER.approvalScript, code, digest);
     return true;
   } catch { return false; }
 }

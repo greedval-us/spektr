@@ -1,4 +1,6 @@
 export const MAX_GRPC_REQUEST_BYTES = 8 * 1024;
+export const MAX_GRPC_RESPONSE_BYTES = 4 * 1024 * 1024;
+export const MAX_MATCH_STREAM_BYTES = 64 * 1024 * 1024;
 
 export const REQUEST_TIMEOUT = Object.freeze({
   healthMs: 5000,
@@ -25,10 +27,10 @@ export const LOCAL_DOCKER = Object.freeze({
   host: 'npipe:////./pipe/docker_engine',
   project: 'spektr-server',
   service: 'server',
-  replica: 1,
   approvalScript: 'src/cli/approve-client.js',
   maxOutputBytes: 65536,
 });
-export const APPROVAL_CODE_PATTERN = /^[A-F0-9]{8}$/;
+export const APPROVAL_CODE_BYTES = 4;
+export const APPROVAL_CODE_PATTERN = new RegExp(`^[A-F0-9]{${APPROVAL_CODE_BYTES * 2}}$`);
 export const ENROLLMENT_PROOF_BYTES = 32;
 export const ENROLLMENT_PROOF_PATTERN = new RegExp(`^[a-f0-9]{${ENROLLMENT_PROOF_BYTES * 2}}$`);
