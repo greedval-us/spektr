@@ -1,10 +1,10 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { rulesText as text } from '../resources/rules.js';
 import { importText } from '../resources/ruleImport.js';
 import { actions } from '../resources/workspace.js';
 import { useRulesStore } from '../stores/rules.js';
-import GroupPagination from './GroupPagination.vue';
+import RuleEntryList from './RuleEntryList.vue';
 import RuleDialog from './RuleDialog.vue';
 import RuleImportDialog from './RuleImportDialog.vue';
 import { useGroupPageSize } from './useGroupPageSize.js';
@@ -12,11 +12,10 @@ import { useGroupPageSize } from './useGroupPageSize.js';
 defineProps({ tab: { type: String, required: true } });
 const store = useRulesStore();
 const pageSize = useGroupPageSize();
-const dialog = ref(null);
-const addButton = ref(null);
-const notice = ref('');
+const dialog = shallowRef(null);
+const addButton = useTemplateRef('addButton');
+const notice = shallowRef('');
 const busy = computed(() => store.loading || store.changing);
-const names = computed(() => new Map(store.collections.map(item => [item.id, item.name])));
 let opener;
 
 function open(mode, item = null) {
@@ -32,23 +31,16 @@ async function close(message) {
   (opener?.isConnected ? opener : addButton.value)?.focus();
 }
 
+function read(options) {
+  notice.value = '';
+  return store.read(options);
+}
+
 function refresh() {
-  notice.value = '';
-  return store.read({ size: pageSize.value, start: pageSize.value === store.limit ? store.offset : 0 });
+  return read({ size: pageSize.value, start: pageSize.value === store.limit ? store.offset : 0 });
 }
 
-function filter(event) {
-  notice.value = '';
-  store.read({ collection: event.target.value, start: 0 });
-}
-
-function paginate(direction) {
-  notice.value = '';
-  store.read({ start: store.offset + (direction === 'next' ? store.limit : -store.limit) });
-}
-
-onMounted(refresh);
-watch(pageSize, refresh);
+watch(pageSize, refresh, { immediate: true });
 </script>
 
 <template>
@@ -61,39 +53,8 @@ watch(pageSize, refresh);
       :disabled="busy" @click="open('import')">{{ importText.open }}</button>
     <button type="button" class="ui-button action-button queue-refresh" :disabled="busy" @click="refresh">{{ actions.refresh }}</button>
   </div>
-  <template v-if="tab === 'entries'">
-    <div class="rules-filter-row">
-      <label class="preference-label rules-filter" for="rules-filter">{{ text.collection }}
-        <select id="rules-filter" class="ui-select" :value="store.collectionId" :disabled="busy" @change="filter">
-          <option value="">{{ text.all }}</option>
-          <option v-for="item in store.collections" :key="item.id" :value="item.id">{{ item.name }}</option>
-        </select>
-      </label>
-      <span v-if="store.loaded" class="field-hint">{{ text.count(store.total) }}</span>
-    </div>
-    <ul v-if="store.rules.length" class="workspace-list">
-      <li v-for="rule in store.rules" :key="rule.kind + rule.id" :data-rule-id="rule.id" :data-rule-kind="rule.kind">
-        <div class="rule-content">
-          <strong>{{ rule.value }}</strong>
-          <div class="rule-meta field-hint">
-            <span>{{ text[rule.kind] }}</span><span>{{ text.priorityLabel(rule.priority) }}</span>
-            <span>{{ names.get(rule.collectionId) || text.none }}</span>
-            <span v-if="rule.enabled === false">{{ text.disabled }}</span>
-          </div>
-          <p v-if="rule.comment" class="rule-comment">{{ rule.comment }}</p>
-        </div>
-        <div class="target-actions">
-          <button type="button" class="ui-button target-text-action" data-rule-edit
-            :disabled="busy" @click="open('rule', rule)">{{ text.edit }}</button>
-          <button type="button" class="ui-button session-cleanup-button" data-rule-delete
-            :disabled="busy" @click="open('deleteRule', rule)">{{ text.remove }}</button>
-        </div>
-      </li>
-    </ul>
-    <p v-else-if="store.loaded" class="field-hint">{{ store.collectionId ? text.emptyCollection : text.empty }}</p>
-    <GroupPagination v-if="store.loaded" scope="rules" :label="text.navigation" :page="store.page"
-      :has-next="store.hasNext" :busy="busy" @navigate="paginate" />
-  </template>
+  <RuleEntryList v-if="tab === 'entries'" :busy="busy" @read="read"
+    @edit="open('rule', $event)" @remove="open('deleteRule', $event)" />
   <template v-else>
     <ul v-if="store.collections.length" class="workspace-list">
       <li v-for="item in store.collections" :key="item.id" :data-collection-id="item.id">
