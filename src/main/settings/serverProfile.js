@@ -15,6 +15,7 @@ function validCredentials(credentials, endpoint) {
 
 export function createServerProfile(profile, safeStorage) {
   const secrets = createProfileSecrets(safeStorage);
+  let endpointRevision = 0;
 
   function readCredentials(data) {
     try {
@@ -43,17 +44,20 @@ export function createServerProfile(profile, safeStorage) {
     const changed = !endpoint || data.serverEndpoint?.ip !== endpoint.ip || data.serverEndpoint?.port !== endpoint.port;
     if (changed) delete data.serverTransport;
     const previous = transport && !changed ? (data.serverTransport ?? readCredentials(data)) : null;
-    if (changed || (transport && (previous?.port !== transport.port || previous?.tls !== transport.tls))) {
+    const changedTarget = changed || (transport && (previous?.port !== transport.port || previous?.tls !== transport.tls));
+    if (changedTarget) {
       delete data.serverCredentials;
       delete data.enrollmentProof;
     }
     if (transport && endpoint && !data.serverCredentials) data.serverTransport = { port: transport.port, tls: transport.tls };
     data.serverEndpoint = endpoint;
     profile.write(data);
+    if (changedTarget) endpointRevision++;
   }
 
   return {
     readServerTarget, saveServerEndpoint,
+    serverEndpointRevision: () => endpointRevision,
     readServerEndpoint: () => profile.read().serverEndpoint ?? null,
     readServerTransport: () => profile.read().serverTransport ?? null,
     readServerCredentials: () => readCredentials(),

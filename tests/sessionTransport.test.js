@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import grpc from '@grpc/grpc-js';
 import { MAX_GRPC_REQUEST_BYTES } from '../src/main/config/transport.js';
+import { createServerProfile } from '../src/main/settings/serverProfile.js';
 import { createTelegramClient } from '../src/main/telegram/client.js';
 import { TelegramSessions } from '../src/main/telegram/protocol.js';
 
-async function connect(t, handlers) {
+async function connect(t, handlers, store = { readServerEndpoint: () => ({ ip: '127.0.0.1', port: 3000 }) }) {
   const server = new grpc.Server();
   const token = 'test-only';
   let lists = 0;
@@ -16,11 +17,45 @@ async function connect(t, handlers) {
   const port = await new Promise((resolve, reject) =>
     server.bindAsync('127.0.0.1:0', grpc.ServerCredentials.createInsecure(),
       (error, value) => error ? reject(error) : resolve(value)));
-  const client = createTelegramClient({ readServerEndpoint: () => ({ ip: '127.0.0.1', port: 3000 }) });
+  const client = createTelegramClient(store);
   t.after(() => { client.reset(); server.forceShutdown(); });
   await client.configure({ port, token });
-  return { client, lists: () => lists };
+  return { client, port, lists: () => lists };
 }
+
+test('normal RPCs avoid profile I/O and a server switch invalidates pending replies even after switching back', async t => {
+  const endpoint = { ip: '127.0.0.1', port: 3000 };
+  let data = { serverEndpoint: endpoint };
+  let reads = 0;
+  const store = createServerProfile({
+    read() { reads++; return structuredClone(data); },
+    write(next) { data = structuredClone(next); },
+  });
+  const pending = Promise.withResolvers();
+  const { client, lists, port } = await connect(t, {
+    ping(_call, reply) { reply(null, {}); },
+    listTargets(_call, reply) { pending.resolve(reply); },
+  }, store);
+  const before = reads;
+  await client.listSessions();
+  await client.listSessions();
+  const result = client.listTargets({});
+  const reply = await pending.promise;
+  assert.equal(reads, before);
+  store.saveServerEndpoint({ ...endpoint, port: 3001 });
+  store.saveServerEndpoint(endpoint, { port, tls: false });
+  reply(null, { targets: [] });
+  await assert.rejects(result, { code: grpc.status.CANCELLED });
+  await assert.rejects(client.listSessions(), /Подключите службу/);
+  assert.equal(lists(), 2);
+
+  await client.configure({ port, token: 'test-only' });
+  store.saveServerEndpoint(endpoint, { port, tls: false });
+  await client.listSessions();
+  store.saveServerEndpoint(endpoint, { port, tls: true });
+  await assert.rejects(client.listSessions(), /Подключите службу/);
+  assert.equal(lists(), 3);
+});
 
 test('a lightweight authenticated ping verifies access and idle connections, recent RPCs replace probes', async t => {
   let pings = 0;

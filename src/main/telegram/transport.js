@@ -20,6 +20,7 @@ function connectionParameters(endpoint, options) {
 export function createTelegramTransport(store, cancelLogin) {
   const savedAccess = createSavedAccess(store);
   let channel;
+  let channelRevision;
   let verified = false;
   let lastResponse = -Infinity;
 
@@ -33,7 +34,14 @@ export function createTelegramTransport(store, cancelLogin) {
     previous?.close();
   }
 
+  // Settings writes invalidate a channel synchronously, even for A → B → A.
+  // State/restore and the reconnect loop still pick up external profile edits.
+  function checkRevision() {
+    if (channel && channelRevision !== store.serverEndpointRevision?.()) reset();
+  }
+
   function refreshEndpoint() {
+    checkRevision();
     const endpoint = store.readServerEndpoint();
     if ((channel && !matchesEndpoint(channel.target, endpoint)) || savedAccess.issueForOtherEndpoint(endpoint)) reset();
     return endpoint;
@@ -45,17 +53,19 @@ export function createTelegramTransport(store, cancelLogin) {
   }
 
   function activeChannel() {
-    refreshEndpoint();
+    checkRevision();
     if (!verified) throw new TelegramError(connectionMessages.connectFirst);
     return channel;
   }
 
   function assertCurrent(current) {
-    refreshEndpoint();
+    checkRevision();
     if (current !== channel) throw rpcError(grpc.status.CANCELLED);
   }
 
   async function unary(method, request, current = activeChannel(), timeoutMs) {
+    // Import batches can retain a channel between requests.
+    assertCurrent(current);
     const result = await current.unary(method, request, timeoutMs);
     assertCurrent(current);
     lastResponse = performance.now();
@@ -74,8 +84,10 @@ export function createTelegramTransport(store, cancelLogin) {
     reset();
     const current = createTelegramChannel(target, token);
     channel = current;
+    channelRevision = store.serverEndpointRevision?.();
     try {
       await current.probe();
+      refreshEndpoint();
       assertCurrent(current);
       verified = true;
     } catch (error) {
