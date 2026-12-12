@@ -4,8 +4,7 @@ import { workspacePolling } from '../config/workspace.js';
 import { pageCursors } from '../stores/cursorPagination.js';
 import { useGroupPageSize } from './useGroupPageSize.js';
 
-export function useSessionTargetQuery(accountName, store) {
-  const category = ref('joined');
+export function useSessionTargetQuery(accountName, store, overviewVisible, category = shallowRef('joined')) {
   const search = ref('');
   const query = ref('');
   const filter = ref('');
@@ -32,8 +31,8 @@ export function useSessionTargetQuery(accountName, store) {
     cursors.value = pageCursors(cursors.value, direction, store.page?.nextBeforeId);
   }
 
-  watch([viewportSize, () => store.selectedChat], ([size, chat]) => {
-    if (!chat) listSize.value = size;
+  watch([viewportSize, overviewVisible], ([size, visible]) => {
+    if (visible) listSize.value = size;
   });
   watch([category, listSize, filters, accountName], firstPage);
   return { category, search, filter, filters, listSize, beforeId, pageNumber, navigate, firstPage };

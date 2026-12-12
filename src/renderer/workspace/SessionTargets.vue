@@ -1,16 +1,17 @@
 <script setup>
 import { storeToRefs } from 'pinia';
-import { ref, watch } from 'vue';
+import { shallowRef, watch } from 'vue';
 import { useMembershipDialog } from './useMembershipDialog.js';
 import SectionTabs from '../layout/SectionTabs.vue';
 import { pages } from '../resources/navigation.js';
-import { formatSyncedAt, membershipTabs as categories, membershipText } from '../resources/sessions.js';
-import { queueText, targetStatusLabel } from '../resources/targets.js';
+import { membershipTabs as categories, membershipText } from '../resources/sessions.js';
+import { queueText } from '../resources/targets.js';
 import { actions } from '../resources/workspace.js';
 import { captureText } from '../resources/capture.js';
 import MembershipFilters from './MembershipFilters.vue';
 import MembershipBulkControls from './MembershipBulkControls.vue';
 import MembershipList from './MembershipList.vue';
+import WaitingTargetList from './WaitingTargetList.vue';
 import ChatCapture from './ChatCapture.vue';
 import { useChatSelection } from './useChatSelection.js';
 import { useSessionTargetsStore } from '../stores/sessionTargets.js';
@@ -22,13 +23,15 @@ const props = defineProps({ accountName: { type: String, required: true } });
 const emit = defineEmits(['close', 'synced']);
 const store = useSessionTargetsStore();
 const { page, selectedChat, snapshotUserId } = storeToRefs(store);
-const { category, pageNumber, loading, error, search, filter, navigate, refreshPage, reloadPage } =
-  useSessionTargetPages(() => props.accountName, store, () => emit('synced'));
+const account = () => props.accountName;
+const category = shallowRef('joined');
 const { selecting, chosen, selection, full, toggle, configure, reconcile, reset, isCurrent } =
-  useChatSelection(() => props.accountName, snapshotUserId, category);
+  useChatSelection(account, snapshotUserId, category);
+const { pageNumber, loading, error, search, filter, navigate, overviewVisible, refreshPage } =
+  useSessionTargetPages(account, store, () => emit('synced'), { category, selection });
 const { rememberTrigger, focusCaptureAction, backToList } = useMembershipDialog(store);
-const actionNotice = ref('');
-watch([category, search, filter, pageNumber, () => props.accountName], () => {
+const actionNotice = shallowRef('');
+watch([category, search, filter, pageNumber, account], () => {
   actionNotice.value = '';
 });
 
@@ -59,14 +62,13 @@ async function closeCapture(count) {
     store.closeDetails();
     actionNotice.value = captureText.applied(count);
   }
-  await reloadPage();
   await focusCaptureAction();
 }
 
 async function afterRemoval(result) {
   actionNotice.value = queueText[result.status];
-  await backToList();
-  await refreshPage();
+  refreshPage();
+  await backToList({ removed: true });
   emit('synced');
 }
 </script>
@@ -86,7 +88,7 @@ async function afterRemoval(result) {
       @back="closeCapture()" @applied="closeCapture" />
     <MembershipDetails v-else-if="selectedChat" :account-name="accountName" :can-configure="!!snapshotUserId"
       @configure="configure(selectedChat)" @back="backToList" @removed="afterRemoval" />
-    <div v-show="!selectedChat && !selection" class="membership-overview">
+    <div v-show="overviewVisible" class="membership-overview">
       <div class="workspace-heading-row">
         <SectionTabs :tabs="categories" v-model="category" :id-prefix="'session-' + accountName"
           :label="membershipText.status" />
@@ -108,16 +110,7 @@ async function afterRemoval(result) {
           <MembershipList v-if="category === 'joined' && page" :page="page" :label="tab.label"
             :selecting="selecting" :chosen="chosen" :full="full" :filtered="!!(search.trim() || filter)"
             @open="openDetails" @reset="search = ''; filter = ''" />
-          <ul v-else-if="category === 'waiting' && page?.targets.length" class="workspace-list" :aria-label="tab.label">
-            <li v-for="target in page.targets" :key="target.id" :data-session-target-id="target.id">
-              <strong>{{ target.reference }}</strong>
-              <span class="field-hint">{{ targetStatusLabel(target.status) }}</span>
-              <span v-if="target.status === 'awaiting_approval' && target.nextCheckAt" class="field-hint">
-                {{ queueText.nextCheck }} · <time :datetime="target.nextCheckAt">{{ formatSyncedAt(target.nextCheckAt) }}</time>
-              </span>
-            </li>
-          </ul>
-          <p v-else-if="page" class="field-hint" role="status">{{ membershipText.waitingEmpty }}</p>
+          <WaitingTargetList v-else-if="page" :targets="page.targets" :label="tab.label" />
           <p v-else-if="!page && !error" class="field-hint" role="status">{{ membershipText.loading }}</p>
           <GroupPagination scope="session" :label="membershipText.pages" :page="pageNumber" :has-next="!!page?.nextBeforeId"
             :busy="loading" @navigate="navigate" />

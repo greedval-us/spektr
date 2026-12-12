@@ -136,6 +136,7 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   await click('[data-membership-back]');
   await waitForId('-1001');
   await settle(() => document.querySelectorAll('[data-session-target-id]').length === 3);
+  await settle(() => document.activeElement.dataset.membershipOpen === '-1001');
   assert.equal(await evaluate(() => {
     const list = document.querySelector('.membership-overview');
     return list.scrollHeight <= list.clientHeight && list.scrollWidth <= list.clientWidth;
@@ -152,6 +153,7 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   await click('[data-target-confirm-submit]');
   await settle(() => !document.querySelector('[data-membership-detail], [data-session-target-id="-1002"]')
     && !!document.querySelector('[data-session-target-id="-1004"]'));
+  await settle(() => document.activeElement.matches('[data-session-targets-close]'));
   await click('[data-session-refresh]');
   await settle(() => document.querySelector('[data-session-target-id="-1001"]')?.innerText.includes('Новое имя группы'));
   await click('#session-desktop-tab-waiting');

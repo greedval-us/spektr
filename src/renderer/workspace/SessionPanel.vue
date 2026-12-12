@@ -1,6 +1,6 @@
 <script setup>
 import { storeToRefs } from 'pinia';
-import { nextTick, ref, shallowRef, watch } from 'vue';
+import { shallowRef, useTemplateRef, watch } from 'vue';
 import { connectedNotice, sessionText } from '../resources/sessions.js';
 import { actions } from '../resources/workspace.js';
 import { useSessionsStore } from '../stores/sessions.js';
@@ -11,7 +11,7 @@ import SessionErrorJournal from './SessionErrorJournal.vue';
 import SessionTargets from './SessionTargets.vue';
 import SessionRow from './SessionRow.vue';
 import { useSessionDialogs } from './useSessionDialogs.js';
-import { createPagePolling } from './pagePolling.js';
+import { useSessionPolling } from './useSessionPolling.js';
 
 const props = defineProps({
   authorized: { type: Boolean, required: true },
@@ -20,12 +20,9 @@ const props = defineProps({
 const emit = defineEmits(['request-login', 'login-opened']);
 const store = useSessionsStore();
 const { sessions, ready, busy, error, notice } = storeToRefs(store);
-const creating = ref(false);
-const newButton = ref(null);
+const creating = shallowRef(false);
+const newButton = useTemplateRef('newButton');
 const { dialog, openDialog, closeDialog } = useSessionDialogs(sessions, newButton);
-const pollError = shallowRef('');
-let polling;
-let initialPoll;
 
 function openForm() {
   if (!props.authorized) {
@@ -40,15 +37,8 @@ function openForm() {
 async function closeForm(accountName) {
   creating.value = false;
   if (accountName) notice.value = connectedNotice(accountName);
-  // The watcher starts exactly one read when the form closes. Wait for the
-  // first snapshot before focusing a button disabled while it loads.
-  await nextTick();
-  if (!ready.value) await initialPoll;
+  await waitForList();
   newButton.value?.focus();
-}
-
-function refreshCounts() {
-  return polling?.refresh();
 }
 
 function closeGroups() {
@@ -66,19 +56,7 @@ watch([() => props.authorized, () => props.pendingLogin], ([authorized, pending]
   }
 }, { immediate: true });
 
-watch([() => props.authorized, creating], ([authorized, inLogin], _, onCleanup) => {
-  if (!authorized || inLogin) return;
-  polling = createPagePolling(() => store.refresh(undefined, true), cause => { pollError.value = cause.message; });
-  onCleanup(() => {
-    polling.stop();
-    polling = undefined;
-    initialPoll = undefined;
-    pollError.value = '';
-  });
-  initialPoll = polling.refresh();
-}, { immediate: true });
-
-watch(sessions, () => { pollError.value = ''; });
+const { pollError, refreshCounts, waitForList } = useSessionPolling(store, () => props.authorized && !creating.value);
 </script>
 
 <template>

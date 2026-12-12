@@ -5,6 +5,9 @@ import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, nextTick, ref } from 'vue';
 import { workspacePolling } from '../src/renderer/config/workspace.js';
 import { useSessionTargetsStore } from '../src/renderer/stores/sessionTargets.js';
+import { useSessionsStore } from '../src/renderer/stores/sessions.js';
+import { useSessionDialogs } from '../src/renderer/workspace/useSessionDialogs.js';
+import { useSessionPolling } from '../src/renderer/workspace/useSessionPolling.js';
 import { useSessionTargetPages } from '../src/renderer/workspace/useSessionTargetPages.js';
 import { useChatSelection } from '../src/renderer/workspace/useChatSelection.js';
 import { useCaptureForm } from '../src/renderer/workspace/useCaptureForm.js';
@@ -53,6 +56,74 @@ test('a pending search can replace the list without cancelling a newly opened ca
   await setImmediate();
   assert.equal(store.selectedChat, null);
   assert.equal(store.details, null);
+});
+
+test('cards and the bulk editor pause membership polling and return with one fresh page', async t => {
+  const calls = [];
+  const scope = workspace(t, {
+    getSessionMembership: async () => ({ membership: first }),
+    listSessionMemberships: async ({ refresh }) => {
+      calls.push(refresh);
+      return { snapshotUserId: '11', memberships: [first] };
+    },
+  });
+  const store = useSessionTargetsStore();
+  const selection = ref(null);
+  const view = scope.run(() => useSessionTargetPages(() => 'reader', store, assert.fail, { selection }));
+  const tick = async () => {
+    await nextTick();
+    t.mock.timers.tick(workspacePolling.intervalMs);
+    await setImmediate();
+  };
+  await setImmediate();
+  const rows = store.page;
+  await store.openDetails('reader', first);
+  await tick();
+  selection.value = request;
+  await tick();
+  selection.value = null;
+  await tick();
+  assert.deepEqual(calls, [false]);
+  assert.equal(store.page, rows);
+  assert.equal(store.selectedChat, first);
+  view.refreshPage();
+  store.closeDetails();
+  await setImmediate();
+  assert.deepEqual(calls, [false, true]);
+  selection.value = request;
+  await tick();
+  assert.deepEqual(calls, [false, true]);
+  selection.value = null;
+  await setImmediate();
+  assert.deepEqual(calls, [false, true, false]);
+  await tick();
+  assert.deepEqual(calls, [false, true, false, false]);
+});
+
+test('a replaced account closes the dialog while membership polling is paused', async t => {
+  let userId = '11';
+  const list = t.mock.fn(async () => ({ snapshotUserId: userId, memberships: [first] }));
+  const scope = workspace(t, {
+    listSessions: async () => ({ sessions: [{ accountName: 'reader', userId }] }),
+    listSessionMemberships: list,
+    getSessionMembership: async () => ({ membership: first }),
+  });
+  const sessions = useSessionsStore();
+  const store = useSessionTargetsStore();
+  const focus = t.mock.fn();
+  const { dialog, openDialog } = scope.run(() => useSessionDialogs(() => sessions.sessions, ref(null)));
+  scope.run(() => useSessionPolling(sessions, () => true));
+  await setImmediate();
+  openDialog('groups', sessions.sessions[0], { isConnected: true, focus });
+  scope.run(() => useSessionTargetPages(() => 'reader', store, assert.fail));
+  await setImmediate();
+  await store.openDetails('reader', first);
+  userId = '22';
+  t.mock.timers.tick(workspacePolling.intervalMs);
+  await setImmediate();
+  assert.equal(list.mock.callCount(), 1);
+  assert.equal(dialog.value, null);
+  assert.equal(focus.mock.callCount(), 1);
 });
 
 test('filters and pagination preserve selected IDs, while a new identity invalidates the editor', async t => {

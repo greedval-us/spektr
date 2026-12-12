@@ -1,24 +1,33 @@
-import { ref, watch } from 'vue';
+import { computed, shallowRef, watch } from 'vue';
 import { createPagePolling } from './pagePolling.js';
 import { useSessionTargetQuery } from './useSessionTargetQuery.js';
 
-export function useSessionTargetPages(accountName, store, onSynced) {
+export function useSessionTargetPages(accountName, store, onSynced, options = {}) {
+  const overviewVisible = computed(() => !store.selectedChat && !options.selection?.value);
   const { category, search, filter, filters, listSize, beforeId, pageNumber, navigate, firstPage } =
-    useSessionTargetQuery(accountName, store);
-  const error = ref('');
-  const loading = ref(false);
-  let polling;
+    useSessionTargetQuery(accountName, store, overviewVisible, options.category);
+  const request = computed(() => ({
+    account: accountName(), kind: category.value, cursor: beforeId.value, limit: listSize.value, criteria: filters.value,
+  }));
+  const error = shallowRef('');
+  const loading = shallowRef(false);
   let refreshCurrent;
+  let refreshOnReturn = false;
   let lastSyncedAt;
 
   watch([accountName, category], (_, __, onCleanup) => {
     const view = store.reset();
     lastSyncedAt = undefined;
+    refreshOnReturn = false;
     onCleanup(() => store.reset(view));
   }, { immediate: true });
 
-  watch([accountName, category, beforeId, listSize, filters], ([account, kind, cursor, limit, criteria], _, onCleanup) => {
-    store.resetPage();
+  watch([request, overviewVisible], ([query, visible], [previous], onCleanup) => {
+    // Keep the rows and the focused button across a card or editor visit. A search
+    // already submitted by the operator still gets one result, even behind a card.
+    if (query !== previous) store.resetPage();
+    else if (!visible) return;
+    const { account, kind, cursor, limit, criteria } = query;
     error.value = '';
     let active = true;
 
@@ -32,21 +41,34 @@ export function useSessionTargetPages(accountName, store, onSynced) {
           lastSyncedAt = page.syncedAt;
           onSynced();
         }
-        if (cursor && !store.selectedChat && !(page.memberships ?? page.targets).length) firstPage();
+        if (cursor && overviewVisible.value && !(page.memberships ?? page.targets).length) firstPage();
       } finally {
         if (active) loading.value = false;
       }
     }
 
-    polling = createPagePolling(load, cause => { error.value = cause.message; });
-    refreshCurrent = () => polling.refresh(() => load(true));
+    function report(cause) {
+      if (active) error.value = cause.message;
+    }
+
+    const polling = visible ? createPagePolling(load, report) : null;
     onCleanup(() => {
       active = false;
-      polling.stop();
+      loading.value = false;
+      refreshCurrent = undefined;
+      polling?.stop();
     });
-    polling.refresh();
+    if (!polling) return load().catch(report);
+    refreshCurrent = () => polling.refresh(() => load(true));
+    if (refreshOnReturn) refreshCurrent();
+    else polling.refresh();
+    refreshOnReturn = false;
   }, { immediate: true });
 
-  return { category, pageNumber, loading, error, search, filter, navigate,
-    refreshPage: () => refreshCurrent(), reloadPage: () => polling.refresh() };
+  function refreshPage() {
+    if (overviewVisible.value) return refreshCurrent?.();
+    refreshOnReturn = true;
+  }
+
+  return { category, pageNumber, loading, error, search, filter, navigate, overviewVisible, refreshPage };
 }
