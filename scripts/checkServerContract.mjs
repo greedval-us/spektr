@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { access, readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_DOCKER, MAX_GRPC_REQUEST_BYTES } from '../src/main/config/transport.js';
+import { APPROVAL_CODE_BYTES, APPROVAL_CODE_PATTERN, ENROLLMENT_PROOF_BYTES, ENROLLMENT_PROOF_PATTERN,
+  LOCAL_DOCKER, MAX_GRPC_REQUEST_BYTES, MAX_GRPC_RESPONSE_BYTES } from '../src/main/config/transport.js';
 import { ruleLimits } from '../src/shared/config/ruleCatalog.js';
 import { ACCOUNT_NAME_PATTERN, matchKinds, TELEGRAM_LIMIT } from '../src/shared/config/telegram.js';
 import { captureFilters, captureLimits, membershipKinds } from '../src/shared/config/capture.js';
@@ -11,7 +12,13 @@ const server = process.argv[2];
 if (!server) throw new Error('Укажите путь к исходникам сервера, например npm run check:contract -- ../spektr-server');
 
 const config = file => import(pathToFileURL(resolve(server, 'src/config', file)));
+const enrollment = await config('client-access.js');
+assert.equal(APPROVAL_CODE_BYTES, enrollment.APPROVAL_CODE_BYTES, 'Размеры кода подтверждения различаются');
+assert.deepEqual(APPROVAL_CODE_PATTERN, enrollment.APPROVAL_CODE_PATTERN, 'Форматы кода подтверждения различаются');
+assert.equal(ENROLLMENT_PROOF_BYTES, enrollment.ENROLLMENT_PROOF_BYTES, 'Размеры секрета устройства различаются');
+assert.deepEqual(ENROLLMENT_PROOF_PATTERN, enrollment.ENROLLMENT_PROOF_PATTERN, 'Форматы секрета устройства различаются');
 const { grpcLimits } = await config('network.js');
+assert.equal(MAX_GRPC_RESPONSE_BYTES, grpcLimits.maxFeedPageBytes, 'Лимиты ответа ленты различаются');
 const { ruleCatalogLimits, captureLimits: serverCaptureLimits, telegramPages, telegramConfig,
   matchKinds: serverMatchKinds, maxMatchViewIds, maxReferenceCodeUnits, maxTargetBatchEntries } = await config('telegram.js');
 const { isValidAccountName } = await config('index.js');

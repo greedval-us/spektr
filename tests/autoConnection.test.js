@@ -61,7 +61,10 @@ function fixture(t, savedToken = null) {
     },
   };
   const manager = createAutoConnection({
-    store, telegram, publish: snapshot => published.push(snapshot),
+    store, telegram, publish: snapshot => {
+      if (network.publishFailed) throw new Error('Window not ready');
+      published.push(snapshot);
+    },
     async enroll(target, proof, signal) {
       calls.push(['enroll', target.ip, proof, signal]);
       if (network.enroll) return network.enroll(target, proof, signal);
@@ -103,6 +106,53 @@ test('retries reach their cap, then a successful restore resets the next failure
   network.up = true;
   await advance(1000);
   assert.equal(manager.state().configured, true);
+});
+
+test('a temporarily unreadable profile retries at startup and during polling without using a stale channel', async t => {
+  const { manager, store, advance, calls, published } = fixture(t, 'device-secret');
+  const read = store.readServerTarget;
+  const unavailable = () => { throw new Error('private profile path'); };
+  store.readServerTarget = unavailable;
+  manager.sync();
+  assert.equal(published.at(-1).configured, false);
+  assert.doesNotMatch(published.at(-1).restoreError, /private/);
+  await advance(1000);
+  store.readServerTarget = read;
+  await advance(1999);
+  assert.deepEqual(calls, []);
+  await advance(1);
+  assert.equal(manager.state().configured, true);
+
+  store.readServerTarget = unavailable;
+  await advance(8000);
+  assert.equal(manager.state().configured, false);
+  store.readServerTarget = read;
+  await advance(1000);
+  assert.equal(published.at(-1).configured, true);
+  assert.equal(published.at(-1).restoreError, '');
+  assert.deepEqual(calls.map(([op]) => op), ['restore', 'restore']);
+});
+
+test('failures in state reporting or publication release the active attempt and retry the same snapshot', async t => {
+  const { manager, network, telegram, advance, published } = fixture(t, 'device-secret');
+  manager.sync();
+  network.publishFailed = true;
+  await advance(0);
+  assert.equal(published.at(-1).configured, false);
+  network.publishFailed = false;
+  await advance(1000);
+  assert.equal(published.at(-1).configured, true);
+  const state = telegram.state;
+  telegram.state = () => { throw new Error('locked'); };
+  await advance(8000);
+  telegram.state = state;
+  await advance(1000);
+  assert.equal(published.at(-1).configured, true);
+  assert.equal(published.at(-1).restoreError, '');
+  manager.stop();
+  const count = published.length;
+  await advance(120000);
+  assert.equal(published.length, count);
 });
 
 test('a remembered endpoint connects when the server starts late and recovers after an idle connection drops', async t => {

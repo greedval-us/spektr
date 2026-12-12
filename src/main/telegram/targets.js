@@ -1,7 +1,8 @@
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { membershipFilters } from './capture.js';
-import { importTargets, readReference } from './import-targets.js';
+import { importTargets } from './import-targets.js';
+import { readReference } from './target-requests.js';
 import { readAccountName, readChatId, readTargetId, targetPage } from './validation.js';
 
 export { parseTargetLines } from './import-targets.js';
@@ -17,7 +18,8 @@ export function createTargetActions(transport) {
         const selection = { id: readTargetId(input) };
         if (input.expectedAccountName !== undefined) selection.expectedAccountName = input.expectedAccountName === ''
           ? '' : readAccountName({ accountName: input.expectedAccountName });
-        if (input.expectedChatId !== undefined) selection.expectedChatId = readChatId({ chatId: input.expectedChatId });
+        if (input.expectedChatId !== undefined) selection.expectedChatId = input.expectedChatId === ''
+          ? '' : readChatId({ chatId: input.expectedChatId });
         return unary('deleteTarget', selection);
       }
       if (input?.expectedAccountName !== undefined || input?.expectedChatId !== undefined) throw new TelegramError(telegramMessages.invalidField);

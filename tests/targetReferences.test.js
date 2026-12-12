@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import grpc from '@grpc/grpc-js';
 import { createTargetActions } from '../src/main/telegram/targets.js';
 
 const prefix = 't.me/news#';
@@ -42,5 +43,26 @@ test('batch target submissions apply the same UTF-16 limit to each submitted ref
   assert.equal(result.accepted, 4);
   assert.deepEqual(result.failures.map(failure => failure.line), [2, 4, 6, 8]);
   assert.deepEqual(result.remaining, boundaryReferences.map(reference => reference + 'a'));
+  assert.equal(result.interrupted, '');
+});
+
+test('older servers trigger one batch capability check and reuse the original channel for each accepted reference', async () => {
+  const channel = {};
+  const requests = [];
+  const actions = createTargetActions({
+    activeChannel: () => channel,
+    isCurrent: current => current === channel,
+    async unary(method, payload, current) {
+      assert.equal(current, channel);
+      requests.push([method, payload.refreshMemberships]);
+      if (method === 'addTargets') throw Object.assign(new Error(), { code: grpc.status.UNIMPLEMENTED });
+      if (payload.reference === 'bad') throw Object.assign(new Error(), { code: grpc.status.INVALID_ARGUMENT });
+      return { id: String(requests.length) };
+    },
+  });
+  const result = await actions.addTargets('bad\n@one\n@two');
+  assert.deepEqual(requests, [['addTargets', true], ['addTarget', true], ['addTarget', true], ['addTarget', false]]);
+  assert.equal(result.accepted, 2);
+  assert.deepEqual(result.remaining, ['bad']);
   assert.equal(result.interrupted, '');
 });

@@ -1,5 +1,5 @@
-import grpc from '@grpc/grpc-js';
-import { connectOrProbe, handleConnectionFailure } from './connectionAttempt.js';
+import { connectionMessages } from '../resources/connection.js';
+import { attemptConnection } from './connectionAttempt.js';
 import { createDeviceEnrollment } from './deviceEnrollment.js';
 import { createReconnectSchedule } from './reconnectSchedule.js';
 
@@ -18,18 +18,31 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
   let lastPublished;
   let stopped = false;
   let probeTimedOut = false;
+  let profileUnavailable = false;
 
   function state() {
-    const current = telegram.state();
+    // A failed profile read must not trigger another one while reporting it.
+    const current = profileUnavailable ? { configured: false, remembered: false, ip: target?.ip ?? '' } : telegram.state();
     return { ...current, healthPort: target?.healthPort ?? null,
       port: target?.port ?? current.port, tls: target?.tls ?? current.tls,
-      approvalCode: enrollment.approvalCode, restoreError: message || (current.configured ? current.restoreError : '') };
+      approvalCode: profileUnavailable ? '' : enrollment.approvalCode,
+      restoreError: profileUnavailable ? connectionMessages.endpointSaveFailed : message || (current.configured ? current.restoreError : '') };
   }
 
   function notify() {
-    const current = state();
-    const digest = JSON.stringify(current);
-    if (digest !== lastPublished) { lastPublished = digest; publish(current); }
+    try {
+      const current = state();
+      const digest = JSON.stringify(current);
+      if (digest !== lastPublished) {
+        publish(current);
+        lastPublished = digest;
+      }
+      return true;
+    } catch {
+      // A profile or window may disappear between the probe and publication.
+      lastPublished = undefined;
+      return false;
+    }
   }
 
   function cancel() {
@@ -38,54 +51,64 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
     controller = undefined;
     probeTimedOut = false;
     message = '';
-    telegram.reset();
+    try { telegram.reset(); }
+    catch { message = connectionMessages.reconnecting; }
   }
 
   function sync() {
-    const next = store.readServerTarget();
-    if (sameTarget(target, next)) return;
-    enrollment.clear();
-    target = next;
-    invalidate();
+    if (stopped) return false;
+    let next;
+    try {
+      next = store.readServerTarget();
+    } catch {
+      if (!profileUnavailable) cancel();
+      profileUnavailable = true;
+      notify();
+      if (!stopped) schedule.afterAttempt(true);
+      return false;
+    }
+    const recovered = profileUnavailable;
+    profileUnavailable = false;
+    if (!sameTarget(target, next)) {
+      enrollment.clear();
+      target = next;
+      invalidate();
+    } else if (recovered && !target) notify();
+    return true;
   }
 
   function invalidate() {
     if (stopped) return;
     cancel();
     notify();
-    if (target && !stopped) schedule.wake();
+    if ((target || profileUnavailable) && !stopped) schedule.wake();
   }
 
   async function tick() {
-    sync();
-    if (stopped || !target || controller) return;
-    controller = new AbortController();
-    const { signal } = controller;
-    let failed = false;
+    if (controller || !sync() || !target || stopped) return;
+    const current = new AbortController();
+    controller = current;
+    let success = false;
     try {
-      await connectOrProbe(telegram, enrollment, target, signal);
-      if (signal.aborted) return;
-      probeTimedOut = false;
-      message = '';
-    } catch (error) {
-      if (signal.aborted) return;
-      failed = true;
-      // A single slow probe must not cancel an active login or unrelated RPCs.
-      if (error.code === grpc.status.DEADLINE_EXCEEDED && telegram.state().configured && !probeTimedOut) {
-        probeTimedOut = true;
-      } else {
-        probeTimedOut = false;
-        message = handleConnectionFailure(error, telegram, store);
+      const result = await attemptConnection({ telegram, enrollment, store }, target, current.signal, probeTimedOut);
+      if (controller !== current) return;
+      ({ success, probeTimedOut, message } = result);
+    } catch {
+      // Failure handling itself can encounter a locked profile.
+      if (controller === current) message = connectionMessages.endpointSaveFailed;
+    } finally {
+      // A cancelled attempt may finish after a replacement has started.
+      if (controller === current) {
+        controller = undefined;
+        const published = notify();
+        if (target && !stopped) schedule.afterAttempt(!success || !published, enrollment.approvalCode);
       }
     }
-    controller = undefined;
-    notify();
-    if (target && !stopped) schedule.afterAttempt(failed, enrollment.approvalCode);
   }
 
   return {
     state, sync, invalidate,
-    wake() { sync(); if (target && !stopped && !controller) schedule.wake(); return state(); },
+    wake() { if (sync() && target && !controller) schedule.wake(); return state(); },
     stop() { stopped = true; cancel(); enrollment.clear(); },
   };
 }

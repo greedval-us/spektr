@@ -65,6 +65,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       }
       assert.equal(call.request.id, '28');
       assert.equal(call.request.expectedAccountName, '');
+      assert.equal(call.request.expectedChatId, '');
       targets.splice(index, 1);
       done(null, { id: call.request.id, status: 'removed' });
     },
