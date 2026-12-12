@@ -2,14 +2,14 @@ import type { Ref } from 'vue';
 import type { Session } from '../../api/types.ts';
 import { nextTick, shallowRef, watch } from 'vue';
 
-type Kind = 'cleanup' | 'delete' | 'groups' | 'journal';
+export type SessionDialogKind = 'cleanup' | 'delete' | 'groups' | 'journal';
 type Identity = Pick<Session, 'accountName' | 'userId' | 'revision'>;
-type Dialog = Identity & { kind: Kind; trigger: HTMLElement | null };
+type Dialog = Identity & { kind: SessionDialogKind; trigger: HTMLElement | null };
 
 export function useSessionDialogs(sessions: Readonly<Ref<Session[]>>, fallbackButton: Readonly<Ref<HTMLElement | null>>) {
   const dialog = shallowRef<Dialog | null>(null);
 
-  function openDialog(kind: Kind, { accountName, userId, revision }: Identity, trigger: HTMLElement | null) {
+  function openDialog(kind: SessionDialogKind, { accountName, userId, revision }: Identity, trigger: HTMLElement | null) {
     dialog.value = { kind, accountName, userId, ...(revision !== undefined && { revision }), trigger };
   }
 

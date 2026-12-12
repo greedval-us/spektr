@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
+import { isCollectionNameSizeValid } from '../../../../shared/contracts/limits.js';
 import { rulesText as text } from '../../../resources/rules.js';
 import { actions } from '../../../resources/workspace.js';
 import { useRulesStore } from '../stores/rules.ts';
@@ -15,11 +16,12 @@ const error = shallowRef('');
 // Keep the identity from the opened form even if a background read replaces the list.
 const state = props.state;
 const name = shallowRef(state.mode === 'collection' ? state.item?.name ?? '' : '');
+const tooLong = computed(() => !isCollectionNameSizeValid(name.value));
 const deleting = computed(() => state.mode === 'deleteRule' || state.mode === 'deleteCollection');
 const title = dialogTitle(state);
 
 async function submit(draft?: RuleFields) {
-  if (store.changing) return;
+  if (store.changing || tooLong.value) return;
   error.value = '';
   try {
     if (state.mode === 'rule' && draft) {
@@ -52,7 +54,9 @@ onBeforeUnmount(() => dialog.value?.close());
       </template>
       <form v-else class="server-form" @submit.prevent="submit()">
         <label v-if="state.mode === 'collection'" class="server-field preference-label" for="collection-name">{{ text.collectionName }}
-          <input id="collection-name" v-model="name" class="server-input" type="text" required autofocus :disabled="store.changing" />
+          <input id="collection-name" v-model="name" class="server-input" type="text" required autofocus
+            :disabled="store.changing" :aria-invalid="tooLong" :aria-describedby="tooLong ? 'collection-size-error' : undefined" />
+          <span v-if="tooLong" id="collection-size-error" class="field-hint server-error" role="alert">{{ text.nameSizeError }}</span>
         </label>
         <p v-else-if="state.mode === 'deleteCollection'" class="field-hint">{{ text.collectionEffect }}</p>
         <div class="server-actions">
@@ -61,7 +65,7 @@ onBeforeUnmount(() => dialog.value?.close());
           <button v-if="deleting" type="submit" class="ui-button action-button action-danger" data-confirm-delete
             :disabled="store.changing">{{ text.remove }}</button>
           <button v-else id="collection-submit" type="submit" class="ui-button action-button action-primary"
-            :disabled="store.changing || !name.trim()">{{ text.save }}</button>
+            :disabled="store.changing || !name.trim() || tooLong">{{ text.save }}</button>
         </div>
       </form>
       <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>

@@ -1,8 +1,9 @@
 import { targetStatus as s, canAttemptJoin, canRequestRemoval, canRetryJoin } from '../../../shared/contracts/targets.js';
 import { queueText as text, targetFailureLabel, targetStatusLabel } from '../../resources/targets.js';
 
+/** @param {import('../../api/types.ts').Target} target */
 export function targetPresentation(target) {
-  const { status, nextAttemptAt, nextCheckAt, attemptCount } = target;
+  const { status, nextAttemptAt, nextCheckAt, attemptCount = 0 } = target;
   const awaitingApproval = status === s.awaitingApproval;
   const retryScheduled = nextAttemptAt && canAttemptJoin(status);
   const retryRemoval = status === s.removeFailed;

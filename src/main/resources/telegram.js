@@ -10,6 +10,7 @@ export const telegramMessages = Object.freeze({
   cannotSetParticipation: 'Не удалось изменить настройку автовступления. Обновите список сессий и попробуйте ещё раз.',
   updateSessionServer: 'Обновите Spektr Server для безопасного удаления сессий.',
   loginActive: 'Завершите текущий вход или отмените его.',
+  /** @param {string} seconds */
   loginRetryAfter: seconds => `Telegram ограничил число попыток. Повторите вход через ${seconds} с.`,
   restartLogin: 'Начните вход в сессию заново.',
   missingCategory: 'Выберите категорию групп и каналов.',
@@ -22,7 +23,11 @@ export const telegramMessages = Object.freeze({
   importFailed: 'Не удалось отправить список на сервер.',
   updateCatalogServer: 'Обновите Spektr Server для работы с версиями записей и коллекций.',
   invalidImportResult: 'Сервер вернул некорректный результат импорта.',
+  /** @param {number} bytes */
+  collectionTooLarge: bytes => `Название коллекции должно занимать не более ${bytes} байт в UTF-8.`,
+  /** @param {number} kib */
   requestTooLarge: kib => `Размер запроса превышает ${kib} КиБ. Сократите введённый текст.`,
+  /** @param {number} kib */
   ruleTooLarge: kib => `Размер одной записи превышает лимит запроса ${kib} КиБ.`,
   invalidLoginOrder: 'Сервер нарушил порядок шагов входа.',
   unknownLoginStep: 'Сервер вернул неизвестный шаг входа.',

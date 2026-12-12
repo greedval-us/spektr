@@ -1,3 +1,4 @@
+import { ruleLimits } from '../../shared/config/ruleCatalog.js';
 import { MAX_TARGET_ID } from '../../shared/config/telegram.js';
 
 export const ruleTabs = [
@@ -25,6 +26,7 @@ export const rulesText = {
   rename: 'Переименовать',
   renameCollection: 'Переименовать коллекцию',
   collectionName: 'Название коллекции',
+  nameSizeError: `Сократите название до ${ruleLimits.maxCollectionNameBytes} байт в UTF-8.`,
   empty: 'Записей пока нет.',
   emptyCollection: 'В этой коллекции пока нет записей.',
   noCollections: 'Коллекций пока нет.',
@@ -32,14 +34,19 @@ export const rulesText = {
   navigation: 'Страницы записей',
   collectionNavigation: 'Страницы коллекций',
   search: 'Поиск по названию',
+  /** @param {string} label */
   searchIn: label => 'Поиск в поле «' + label + '»',
   noResults: 'По этому запросу ничего не найдено.',
   restored: 'Черновик восстановлен. Проверьте данные перед сохранением.',
   catalogChanged: 'Список изменился. Показана первая страница.',
+  /** @param {string} value */
   removeRule: value => 'Удалить запись «' + value + '»?',
+  /** @param {string} name */
   removeCollection: name => 'Удалить коллекцию «' + name + '»?',
   collectionEffect: 'Записи из этой коллекции останутся в общем списке без коллекции.',
+  /** @param {number} count */
   count: count => 'Записей: ' + count,
+  /** @param {number} value */
   priorityLabel: value => 'Приоритет ' + value,
   ruleSaved: 'Запись сохранена.',
   ruleRemoved: 'Запись удалена.',

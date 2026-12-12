@@ -1,12 +1,15 @@
+/** @import { MembershipPage, SessionsApi } from '../api/types.ts' */
 export const membershipTabs = [
   { id: 'joined', label: 'Вступила' },
   { id: 'waiting', label: 'Ожидают вступления' },
 ];
 
+/** @param {string} accountName */
 export const connectedNotice = accountName => 'Сессия «' + accountName + '» подключена.';
 
 export const deleteSessionText = {
   action: 'Удалить',
+  /** @param {string} name */
   title: name => 'Удалить сессию «' + name + '»?',
   effect: 'Сервер распределит её группы и каналы между сессиями с автовступлением. Если доступных сессий нет, вступления останутся в очереди.',
   active: 'Сессия подключена. Удалить можно только неактивную сессию.',
@@ -15,6 +18,7 @@ export const deleteSessionText = {
   updateServer: 'Обновите Spektr Server для безопасного удаления сессий.',
   pending: 'Удаляем…',
   invalidResult: 'Не удалось подтвердить удаление. Обновите список сессий.',
+  /** @param {Awaited<ReturnType<SessionsApi['deleteSession']>>} result */
   completed({ accountName, queuedCount, coveredCount, needsInviteCount }) {
     const messages = ['Сессия «' + accountName + '» удалена.'];
     if (queuedCount) messages.push('Передано в очередь — ' + queuedCount + '.');
@@ -24,6 +28,7 @@ export const deleteSessionText = {
   },
 };
 
+/** @param {MembershipPage} page */
 export function membershipSyncMessage(page) {
   switch (page?.syncState) {
     case 'syncing': return 'Обновляем список…';
@@ -45,6 +50,11 @@ export const loginFields = /** @type {const} */ ({
 export const sessionText = {
   manage: 'Управление сессиями',
   list: 'Список сессий',
+  search: 'Найти сессию',
+  filter: 'Фильтр активности',
+  filters: { all: 'Все', active: 'Активные', inactive: 'Неактивные' },
+  noResults: 'Подходящих сессий нет.',
+  reset: 'Сбросить фильтры',
   newSession: 'Новая сессия',
   connected: 'Активна',
   disconnected: 'Неактивна',
@@ -107,12 +117,14 @@ export const membershipDetailsText = {
   invalid: 'Не удалось проверить сведения об этой группе.',
 };
 
+/** @param {string} username */
 export function publicChatLink(username) {
   return 'https://t.me/' + encodeURIComponent(username);
 }
 
 const syncDateTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
 
+/** @param {string} value */
 export function formatSyncedAt(value) {
   if (!value) return '';
   const date = new Date(value);

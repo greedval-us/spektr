@@ -16,7 +16,7 @@ import { challengeKinds } from './protocol.js';
 
 /** @param {string | undefined} kind @returns {kind is NonNullable<LoginStep['challenge']>['kind']} */
 function isChallenge(kind) {
-  return challengeKinds.has(kind);
+  return kind !== undefined && challengeKinds.has(kind);
 }
 
 /**

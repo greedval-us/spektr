@@ -3,19 +3,22 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { DEFAULT_SETTINGS } from '../../shared/config/preferences.js';
 
+/** @param {string} directory */
 export function createProfileDocument(directory) {
   const file = join(directory, 'settings.json');
 
+  /** @returns {import('./serverProfile.js').ProfileData} */
   function read() {
     try {
       const data = JSON.parse(readFileSync(file, 'utf8'));
       return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
     } catch (error) {
-      if (error.code === 'ENOENT' || error instanceof SyntaxError) return {};
+      if ((error instanceof Error && 'code' in error && error.code === 'ENOENT') || error instanceof SyntaxError) return {};
       throw error;
     }
   }
 
+  /** @param {Record<string, unknown>} data */
   function write(data) {
     // Fill missing fields while preserving values written by newer versions.
     const next = { ...DEFAULT_SETTINGS, ...data };

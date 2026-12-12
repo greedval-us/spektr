@@ -6,6 +6,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { groupPages } from '../../../config/workspace.js';
 import { queueText } from '../../../resources/targets.js';
 import { pageCursors, type PageDirection } from '../../../shared/cursorPagination.ts';
+import { reconcileRows } from '../../../shared/reconcileRows.ts';
 
 function checkedRemoval(result: Pick<Target, 'id' | 'status'>) {
   if (!result || !isRemovalResult(result.status)) throw new Error(queueText.invalidResult);
@@ -45,7 +46,7 @@ export const useTargetQueueStore = defineStore('target-queue', () => {
       if (id !== requestId) return;
       if (result.targets.length || path.length === 1) {
         limit = size;
-        targets.value = result.targets;
+        targets.value = reconcileRows(result.targets, targets.value, row => row.id);
         nextBeforeId.value = result.nextBeforeId;
         cursors.value = path;
         loaded.value = true;

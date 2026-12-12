@@ -2,15 +2,16 @@ import { computed, shallowRef } from 'vue';
 import type { Collection, Rule, RulesApi } from '../../../api/types.ts';
 import { groupPages } from '../../../config/workspace.js';
 import { rulesText } from '../../../resources/rules.js';
+import { useCollectionDirectory } from '../../../shared/collectionDirectory.ts';
+import { sameFields } from '../../../shared/reconcileRows.ts';
 
 export type RuleQuery = { start?: number; collection?: string; size?: number };
-type RulePage = Awaited<ReturnType<RulesApi['listRules']>>;
 
-function redirectPage({ start, collection, size }: Required<RuleQuery>, result: RulePage) {
-  if (collection && !result.collections.some(item => item.id === collection)) {
+function redirectPage({ start, collection, size }: Required<RuleQuery>, total: number, collections: Collection[]) {
+  if (collection && !collections.some(item => item.id === collection)) {
     return { start: 0, collection: '', size };
   }
-  const last = Math.floor(Math.max(result.total - 1, 0) / size) * size;
+  const last = Math.floor(Math.max(total - 1, 0) / size) * size;
   if (start > last) return { start: last, collection, size };
 }
 
@@ -20,7 +21,7 @@ function isCatalogConflict(cause: unknown) {
 
 export function useRulePages(api: Pick<RulesApi, 'listRules'>) {
   const rules = shallowRef<Rule[]>([]);
-  const collections = shallowRef<Collection[]>([]);
+  const directory = useCollectionDirectory<Collection>(sameFields);
   const collectionId = shallowRef('');
   const offset = shallowRef(0);
   const limit = shallowRef<number>(groupPages.regular);
@@ -38,7 +39,7 @@ export function useRulePages(api: Pick<RulesApi, 'listRules'>) {
     readId++;
     cursors.clear();
     rules.value = [];
-    collections.value = [];
+    directory.reset();
     total.value = offset.value = 0;
     collectionId.value = error.value = notice.value = '';
     limit.value = groupPages.regular;
@@ -68,11 +69,12 @@ export function useRulePages(api: Pick<RulesApi, 'listRules'>) {
     const { request, start, collection, size, cursor } = current;
     try {
       const result = await api.listRules({
-        offset: start, limit: size, collectionId: collection, ...(cursor === undefined ? {} : { cursor }),
+        offset: start, limit: size, collectionId: collection, ...directory.query(),
+        ...(cursor === undefined ? {} : { cursor }),
       });
       if (request !== readId) return;
-      collections.value = result.collections;
-      const redirect = redirectPage(current, result);
+      directory.apply(result);
+      const redirect = redirectPage(current, result.total, directory.collections.value);
       if (redirect) return read(redirect);
       if (result.nextCursor) cursors.set(start + size, result.nextCursor);
       rules.value = result.rules;
@@ -92,6 +94,6 @@ export function useRulePages(api: Pick<RulesApi, 'listRules'>) {
     }
   }
 
-  return { rules, collections, collectionId, offset, limit, total, loaded, loading, error, notice,
+  return { rules, collections: directory.collections, collectionId, offset, limit, total, loaded, loading, error, notice,
     page, hasNext, read, clearPages };
 }

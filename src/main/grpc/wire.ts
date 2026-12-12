@@ -1,3 +1,4 @@
+import type { createTelegramChannel } from './channel.js';
 import type { handleUnaryCall } from '@grpc/grpc-js';
 import type { TelegramSessionsDefinition, TelegramSessionsHandlers } from '../../../.cache/grpc/spektr/v1/TelegramSessions.js';
 
@@ -26,3 +27,17 @@ export interface UnaryTransport {
   isCurrent(channel: object): boolean;
   unary<M extends UnaryMethod>(method: M, request: WireInput<M>, channel?: object, timeoutMs?: number): Promise<WireOutput<M>>;
 }
+
+export type Channel = ReturnType<typeof createTelegramChannel>;
+export type PendingCalls = Set<{ cancel(): void }>;
+export type CatalogStream = 'streamRules' | 'streamCaptureScenarios';
+export type ResponseStream = CatalogStream | 'streamMatch';
+export type TransportRequest = WireInput<UnaryMethod>;
+export type ReadRequest = WireInput<'listRules'> & WireInput<'listMatches'> & WireInput<'listCaptureScenarios'>;
+export interface CallDriver {
+  invoke(name: UnaryMethod, request: TransportRequest, deadline: number): Promise<unknown>;
+  readMatches(request: ReadRequest, deadline: number): Promise<WireOutput<'streamMatch'>>;
+  readCatalog(name: CatalogStream, request: ReadRequest, deadline: number): Promise<WireOutput<CatalogStream>>;
+}
+export type PageReader = (send: (input: ReadRequest) => Promise<unknown>, request: ReadRequest, deadline: number) => Promise<unknown>;
+export type ChannelCall = <M extends UnaryMethod>(method: M, request: WireInput<M>, timeoutMs?: number) => Promise<WireOutput<M>>;

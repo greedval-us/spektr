@@ -1,8 +1,10 @@
 import { useMatchesApi } from '../../../api/desktop.ts';
 import { defineStore } from 'pinia';
 import { computed, shallowRef } from 'vue';
-import type { MatchesApi, MatchPage, MatchPageQuery, Observation } from '../../../api/types.ts';
+import type { MatchesApi, MatchPageQuery, Observation } from '../../../api/types.ts';
 import { matchFeed } from '../../../config/workspace.js';
+import { useCollectionDirectory } from '../../../shared/collectionDirectory.ts';
+import { reconcileRows, sameFields } from '../../../shared/reconcileRows.ts';
 import { pageCursors, type PageDirection } from '../../../shared/cursorPagination.ts';
 import { useMatchViews } from './matchViews.ts';
 
@@ -13,25 +15,12 @@ function applyViews(rows: Observation[], acknowledged: ReadonlySet<string>) {
   return rows.map(item => acknowledged.has(item.id) ? { ...item, viewed: true } : item);
 }
 
-function sameFields<T extends object>(left: T, right: T, except?: keyof T): boolean {
-  for (const key in left) if (key !== except && left[key] !== right[key]) return false;
-  for (const key in right) if (!(key in left)) return false;
-  return true;
-}
-
-// The bridge clones every reply. Keep unchanged props stable across polls, but still
-// publish a fresh array so visibility tracking can retry an unacknowledged view.
-function reconcile(rows: Observation[], previous: Observation[]) {
-  const byId = new Map(previous.map(item => [item.id, item]));
-  return rows.map(item => {
-    const old = byId.get(item.id);
-    if (!old || old === item || !sameFields(item, old, 'reasons')) return item;
-    if (item.reasons === old.reasons) return old;
-    if (item.reasons?.length !== old.reasons?.length) return item;
-    return item.reasons.every((reason, index) => {
-      const prior = old.reasons[index];
-      return prior && sameFields(reason, prior);
-    }) ? old : item;
+function sameObservation(item: Observation, old: Observation) {
+  if (!sameFields(item, old, 'reasons')) return false;
+  if (item.reasons === old.reasons) return true;
+  return item.reasons?.length === old.reasons?.length && item.reasons.every((reason, index) => {
+    const prior = old.reasons[index];
+    return prior && sameFields(reason, prior);
   });
 }
 
@@ -39,8 +28,7 @@ export const useMatchesStore = defineStore('matches', () => {
   const api = useMatchesApi();
   const filters = shallowRef(initialFilters);
   const items = shallowRef<Observation[]>([]);
-  const collections = shallowRef<string[]>([]);
-  let collectionsVersion: string | undefined = '';
+  const directory = useCollectionDirectory<string>();
   const cursors = shallowRef(['']);
   const nextBeforeId = shallowRef('');
   const loaded = shallowRef(false);
@@ -73,18 +61,8 @@ export const useMatchesStore = defineStore('matches', () => {
     views.reset();
     activeRead = undefined;
     filters.value = initialFilters;
-    collections.value = [];
-    collectionsVersion = '';
+    directory.reset();
     clearPage();
-  }
-
-  function applyDirectory(page: MatchPage) {
-    if (page.collections === null) return;
-    const names = page.collections;
-    collectionsVersion = page.collectionsVersion;
-    // Legacy servers return a full snapshot even when nothing has changed.
-    if (collectionsVersion || collections.value.length !== names.length ||
-        names.some((name, index) => collections.value[index] !== name)) collections.value = names;
   }
 
   function markVisible(ids: string[]) {
@@ -107,12 +85,12 @@ export const useMatchesStore = defineStore('matches', () => {
     try {
       reading = activeRead = Promise.resolve(api.listMatches({
         ...filters.value, beforeId: path.at(-1) ?? '', limit: matchFeed.pageSize,
-        ...(collectionsVersion === undefined ? {} : { knownCollectionsVersion: collectionsVersion }),
+        ...directory.query(),
       }));
       const result = await reading;
       if (id !== requestId) return;
-      items.value = reconcile(applyViews(result.items, acknowledged), items.value);
-      applyDirectory(result);
+      items.value = reconcileRows(applyViews(result.items, acknowledged), items.value, item => item.id, sameObservation);
+      directory.apply(result);
       nextBeforeId.value = result.nextBeforeId;
       cursors.value = path;
       loaded.value = true;
@@ -127,6 +105,6 @@ export const useMatchesStore = defineStore('matches', () => {
     }
   }
 
-  return { filters, items, collections, nextBeforeId, pageNumber, loaded, loading,
+  return { filters, items, collections: directory.collections, nextBeforeId, pageNumber, loaded, loading,
     unreadCount: views.unreadCount, readUnreadCount: views.readUnreadCount, readPage, markVisible, setFilters, reset };
 });

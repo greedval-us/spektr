@@ -5,6 +5,7 @@ import { ruleLimits } from '../../../shared/config/ruleCatalog.js';
 import { importText as text } from '../../resources/ruleImport.js';
 import { parseRuleRows } from './ruleImportRows.ts';
 
+/** @param {ArrayBuffer} buffer */
 function csvRows(buffer) {
   const bytes = new Uint8Array(buffer);
   let csv;
@@ -14,13 +15,14 @@ function csvRows(buffer) {
     try { csv = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
     catch { csv = new TextDecoder('windows-1251').decode(bytes); }
   }
-  const header = csv.split(/[\r\n]/, 1)[0];
+  const header = csv.split(/[\r\n]/, 1)[0] ?? '';
   const delimiter = header.includes(';') ? ';' : header.includes('\t') ? '\t' : ',';
   const result = Papa.parse(csv, { delimiter });
   if (result.errors.length) throw new Error(text.badCsv);
   return result.data;
 }
 
+/** @param {File} file */
 async function workbookRows(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let unpackedBytes = 0;
@@ -36,6 +38,7 @@ async function workbookRows(file) {
   catch { throw new Error(text.badWorkbook); }
 }
 
+/** @param {File} file */
 export async function parseRuleFile(file) {
   if (file.size > ruleLimits.maxImportBytes) throw new Error(text.tooLarge);
   if (/\.csv$/i.test(file.name)) return parseRuleRows(csvRows(await file.arrayBuffer()));

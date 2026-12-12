@@ -1,3 +1,8 @@
+import { lookup } from './lookup.ts';
+
+/** @import { SessionErrorEntry } from '../api/types.ts' */
+/** @typedef {readonly [reason: string, action?: string]} Explanation */
+
 export const journalText = {
   title: 'Журнал ошибок',
   load: 'Загружаем записи…',
@@ -47,13 +52,21 @@ const methodLabels = {
 
 // Each optional second label describes the prerequisite for another attempt.
 // A wait received with this particular event takes precedence over these labels.
+/** @type {Explanation} */
 const rateLimit = ['Telegram ограничил частоту запросов.'];
+/** @type {Explanation} */
 const revoked = ['Сессия потеряла авторизацию в Telegram.', 'После нового входа'];
+/** @type {Explanation} */
 const network = ['Не удалось связаться с Telegram.', 'После восстановления связи'];
+/** @type {Explanation} */
 const wrongCode = ['Telegram отклонил код подтверждения.', 'После ввода верного кода'];
+/** @type {Explanation} */
 const expiredCode = ['Срок действия кода подтверждения истёк.', 'После получения нового кода'];
+/** @type {Explanation} */
 const invite = ['Приглашение недействительно или отозвано.', 'С действующим приглашением'];
+/** @type {Explanation} */
 const invalidChat = ['Telegram не распознал указанный чат.', 'После проверки чата'];
+/** @type {Record<string, Explanation>} */
 const reasons = {
   FLOOD_WAIT: rateLimit, FLOOD_PREMIUM_WAIT: rateLimit, FLOOD_TEST_PHONE_WAIT: rateLimit,
   PHONE_NUMBER_FLOOD: rateLimit, PHONE_PASSWORD_FLOOD: rateLimit,
@@ -90,11 +103,11 @@ const reasons = {
   UNAVAILABLE: ['Соединение с Telegram или выполнение запроса прервалось.'],
 };
 
+/** @param {SessionErrorEntry} entry @param {number} now */
 export function describeSessionError(entry, now) {
   const method = entry.method;
-  const operation = (Object.hasOwn(methodLabels, method) && methodLabels[method]) ||
-    method || (Object.hasOwn(operationLabels, entry.operation) ? operationLabels[entry.operation] : operationLabels.rpc);
-  const [reason, action] = Object.hasOwn(reasons, entry.reason) ? reasons[entry.reason] : fallbackReason(entry.rpcCode);
+  const operation = lookup(methodLabels, method) || method || lookup(operationLabels, entry.operation) || operationLabels.rpc;
+  const [reason, action] = lookup(reasons, entry.reason) ?? fallbackReason(entry.rpcCode);
   const deadline = Date.parse(entry.retryAt);
   if (Number.isFinite(deadline)) {
     const pending = deadline > now;
@@ -103,17 +116,19 @@ export function describeSessionError(entry, now) {
   return { operation, reason, retry: action ? { kind: 'action', label: action } : { kind: 'unknown', label: 'Срок не указан' } };
 }
 
+/** @param {number | undefined} rpcCode @returns {Explanation} */
 function fallbackReason(rpcCode) {
   if (rpcCode === 401) return ['Telegram отклонил авторизацию сессии.'];
   if (rpcCode === 403) return ['У аккаунта нет прав на эту операцию.'];
   if (rpcCode === 420 || rpcCode === 429) return rateLimit;
-  if (rpcCode >= 500) return ['На стороне Telegram произошла ошибка.'];
+  if (rpcCode !== undefined && rpcCode >= 500) return ['На стороне Telegram произошла ошибка.'];
   return ['Telegram вернул ошибку операции.'];
 }
 
 const date = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
 const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
+/** @param {string} value */
 export function journalDateTime(value) {
   const stamp = Date.parse(value);
   return Number.isFinite(stamp) ? { day: date.format(stamp), time: time.format(stamp) } : null;

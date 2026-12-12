@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useConnectionStore } from '../stores/connection.ts';
 import { matchesText } from '../resources/matches.js';
-import { pages } from '../resources/navigation.js';
+import { pages, serverIndicator } from '../resources/navigation.js';
 import { useMatchesStore } from '../features/matches/stores/matches.ts';
 
-const props = defineProps({
-  page: { type: String, required: true },
-  collapsed: { type: Boolean, required: true },
+const props = defineProps<{ page: string; collapsed: boolean }>();
+const emit = defineEmits<{ navigate: [page: string]; server: [] }>();
+const connection = useConnectionStore();
+const status = computed(() => {
+  const state = connection.access;
+  if (connection.accessError) return 'failed';
+  if (state?.configured) return 'online';
+  if (state?.approvalCode) return 'approval';
+  if (state?.restoreError) return 'failed';
+  return state?.ip || connection.restoring ? 'connecting' : 'offline';
 });
-const emit = defineEmits(['navigate']);
 const matches = useMatchesStore();
 const unread = computed(() => matches.unreadCount && matches.unreadCount !== '0' ? matches.unreadCount : '');
 const badge = computed(() => props.collapsed && unread.value.length > 2 ? '99+' : unread.value);
@@ -56,6 +63,19 @@ const badge = computed(() => props.collapsed && unread.value.length > 2 ? '99+' 
             :class="{ 'nav-unread-long': !collapsed && unread.length > 3 }" aria-hidden="true">{{ badge }}</span>
         </button>
       </div>
+      <a href="#settings-tab-server" class="server-indicator" :data-connection="status"
+        :aria-label="serverIndicator[status] + '. ' + serverIndicator.settings"
+        :title="serverIndicator[status] + ' · ' + serverIndicator.settings" @click.prevent="emit('server')">
+        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/>
+          <path d="M7 7.5h1M7 16.5h1"/><circle cx="19" cy="18" r="4"/>
+        </svg>
+        <span v-if="!collapsed" class="server-summary">
+          <strong>{{ serverIndicator[status] }}</strong>
+          <span>{{ connection.access?.ip || serverIndicator.settings }}</span>
+        </span>
+      </a>
     </div>
   </nav>
 </template>

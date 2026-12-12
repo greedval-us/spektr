@@ -10,6 +10,22 @@ import { sessionText, connectedNotice } from '../src/renderer/resources/sessions
 const identity = { accountName: 'reader', userId: '42' };
 const online = { ...identity, connected: true };
 
+test('repeated polls reuse unchanged session rows even after a reorder and replace changed rows', async t => {
+  let rows = [online, { ...online, accountName: 'other', joinedCount: 0 }];
+  const store = setup(t, { listSessions: async () => ({ sessions: structuredClone(rows) }) });
+  await store.refresh();
+  const [first, second] = store.sessions;
+  rows = [{ ...rows[1], joinedCount: 1 }, online];
+  await store.refresh(undefined, true);
+  assert.equal(store.sessions[1], first);
+  assert.notEqual(store.sessions[0], second);
+  assert.equal(store.sessions[0].joinedCount, 1);
+  rows = [{ ...rows[1], userId: '44' }];
+  await store.refresh(undefined, true);
+  assert.notEqual(store.sessions[0], first);
+  assert.equal(store.sessions[0].userId, '44');
+});
+
 function setup(t, sessions) {
   const pinia = createPinia();
   createApp({}).provide(desktopKey, { sessions, targets: {} }).use(pinia);

@@ -7,10 +7,12 @@ export const matchesText = {
   comment: 'Комментарий',
   minPriority: 'Приоритет от',
   anyPriority: 'Любой',
+  /** @param {number} minimum @param {number} maximum */
   priorityHint: (minimum, maximum) => 'Введите целое число от ' + minimum + ' до ' + maximum + '.',
   source: 'Время и источник',
   content: 'Событие',
   reasons: 'Сработавшие правила',
+  /** @param {number} count */
   moreReasons: count => 'Ещё причин · ' + count,
   collapseReasons: 'Свернуть причины',
   empty: 'Совпадений пока нет.',
@@ -20,6 +22,7 @@ export const matchesText = {
   loadFailed: 'Не удалось загрузить совпадения.',
   openFailed: 'Не удалось открыть ссылку Telegram.',
   navigation: 'Страницы совпадений',
+  /** @param {string} count */
   unreadCount: count => 'Непросмотренных совпадений: ' + count,
   post: 'Открыть пост',
   openComment: 'Открыть комментарий',
@@ -31,6 +34,7 @@ export const matchesText = {
 };
 
 const dateTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium' });
+/** @param {string} value */
 export function formatMatchTime(value) {
   const time = Date.parse(value);
   return Number.isFinite(time) ? dateTime.format(time) : '—';

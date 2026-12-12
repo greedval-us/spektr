@@ -23,7 +23,7 @@ async function openLink(url: string) {
 </script>
 
 <template>
-  <tr :data-match-id="item.id">
+  <tr :data-match-id="item.id" :class="{ 'match-unread': item.viewed === false }">
     <td class="match-source">
       <time :datetime="item.sentAt">{{ formatMatchTime(item.sentAt) }}</time>
       <strong v-if="item.chatTitle" dir="auto">{{ item.chatTitle }}</strong>

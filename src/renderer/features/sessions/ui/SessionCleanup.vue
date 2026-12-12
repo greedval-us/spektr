@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { cleanupReason } from '../sessionCleanup.ts';
+import { cleanupStatuses } from '../../../../shared/contracts/transport.js';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { cleanupText, cleanupTitles as titles } from '../../../resources/sessionCleanup.js';
 import { accountLabel, actions } from '../../../resources/workspace.js';
@@ -9,7 +10,7 @@ const props = defineProps({ accountName: { type: String, required: true } });
 const emit = defineEmits<{ close: []; changed: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const nameInput = ref<HTMLInputElement | null>(null);
-const { preview, progress, confirmation, busy, error, jobId, processed, inspect, checkStatus, startCleanup }
+const { preview, progress, confirmation, busy, error, jobId, processed, pending, inspect, checkStatus, startCleanup }
   = useSessionCleanup(props.accountName, () => emit('changed'));
 
 watch(preview, value => { if (value) nameInput.value?.focus(); }, { flush: 'post' });
@@ -47,7 +48,8 @@ onBeforeUnmount(() => dialog.value?.close());
     <div v-else class="cleanup-body">
       <div v-if="progress" class="cleanup-body" :data-cleanup-status="progress.status">
         <p role="status"><strong>{{ titles[progress.status] }}</strong></p>
-        <template v-if="progress.status === 'running'">
+        <p v-if="progress.status === cleanupStatuses.queued" class="field-hint">{{ cleanupText.queued }}</p>
+        <template v-else-if="progress.status === cleanupStatuses.running">
           <progress v-if="progress.total" :max="progress.total" :value="processed" :aria-label="cleanupText.processed"></progress>
           <p class="field-hint">{{ cleanupText.running(processed, progress.total) }}</p>
         </template>
@@ -69,7 +71,7 @@ onBeforeUnmount(() => dialog.value?.close());
         <button data-cleanup-close type="button" class="ui-button action-button" autofocus @click="$emit('close')">{{ actions.close }}</button>
         <button v-if="error && jobId" type="button" class="ui-button action-button" :disabled="busy"
           @click="checkStatus">{{ cleanupText.checkStatus }}</button>
-        <button v-if="!busy && progress?.status !== 'running' && (progress || error)"
+        <button v-if="!busy && !pending && (progress || error)"
           data-cleanup-preview type="button" class="ui-button action-button" @click="inspect(true)">{{ cleanupText.preview }}</button>
       </div>
     </div>

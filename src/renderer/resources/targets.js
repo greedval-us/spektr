@@ -1,6 +1,9 @@
 import { targetStatus } from '../../shared/contracts/targets.js';
 import { targetImportLimits } from '../../shared/config/targetImport.js';
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
+import { lookup } from './lookup.ts';
+
+/** @typedef {Awaited<ReturnType<import('../api/types.ts').TargetsApi['addTargets']>>} TargetImport */
 
 export const groupTabs = [
   { id: 'queue', label: 'Очередь' },
@@ -21,7 +24,8 @@ const targetStatuses = {
   [targetStatus.removeFailed]: 'Не удалось удалить',
 };
 
-export const targetStatusLabel = status => targetStatuses[status] ?? 'Статус неизвестен';
+/** @param {string} status */
+export const targetStatusLabel = status => lookup(targetStatuses, status) ?? 'Статус неизвестен';
 
 const failureReasons = {
   invalid_link: 'Ссылка недействительна',
@@ -45,9 +49,10 @@ const removalFailureReasons = {
   failed: 'Сессии не удалось выйти из чата',
 };
 
+/** @param {string | undefined} reason @param {string} status */
 export function targetFailureLabel(reason, status) {
   const labels = status === targetStatus.removeFailed ? removalFailureReasons : failureReasons;
-  return Object.hasOwn(labels, reason) ? labels[reason] : '';
+  return lookup(labels, reason) ?? '';
 }
 
 export const queueText = {
@@ -59,7 +64,9 @@ export const queueText = {
   refreshError: 'Не удалось обновить очередь. Повторим попытку автоматически.',
   session: 'Сессия',
   addInvite: 'Добавить ссылку',
+  /** @param {string} id */
   chatId: id => 'ID в Telegram · ' + id,
+  /** @param {number} number */
   page: number => 'Страница ' + number,
   navigation: 'Страницы очереди',
   previous: 'Назад',
@@ -72,19 +79,25 @@ export const queueText = {
   retryLeave: 'Повторить удаление',
   remove: 'Удалить',
   leave: 'Выйти',
+  /** @param {string} action @param {string} name */
   actionFor: (action, name) => action + ' · ' + name,
+  /** @param {number} count */
   attempts: count => 'Попыток — ' + count,
   nextAttempt: 'Следующая попытка',
   nextCheck: 'Следующая проверка',
   checkIssue: 'Ошибка проверки',
+  /** @param {number} count */
   checkFailures: count => 'Ошибок проверки — ' + count,
   checkCount: 'Ошибок проверки',
   approvalHint: 'Заявка отправлена. Сервер проверит, одобрил ли её администратор.',
   invalidResult: 'Не удалось проверить результат. Обновите список.',
+  /** @param {string} name */
   confirmTitle: name => 'Удалить «' + name + '»?',
+  /** @param {string} name @param {string} account @param {string} userId */
   confirmLeave: (name, account, userId) => `Выйти из «${name}» в сессии «${account}» (ID ${userId})?`,
   missingIdentity: 'Сервер не передал ID аккаунта. Обновите Spektr Server и заново откройте список групп.',
   cancelTarget: 'Сервер уберёт запись из очереди и отменит новые попытки вступления.',
+  /** @param {string} account */
   cancelAndLeave: account => 'Сервер уберёт запись из очереди. Если сессия «' + account + '» состоит в этом чате, она выйдет из него.',
   leaveEffect: 'Сервер выполнит выход, когда сессия будет подключена. Ход удаления можно посмотреть в очереди.',
   removed: 'Запись удалена.',
@@ -103,14 +116,17 @@ export const importText = {
   submit: 'Добавить в очередь',
   showQueue: 'Перейти в очередь',
   tooLarge: `Разделите список на части до ${targetImportLimits.maxLines.toLocaleString('ru-RU')} строк и ${targetImportLimits.maxCodeUnits.toLocaleString('ru-RU')} знаков каждая. Список остался в поле ввода.`,
+  /** @param {TargetImport} result */
   summary({ accepted, duplicates, remaining }) {
     const parts = ['Принято — ' + accepted + '.'];
     if (duplicates) parts.push('Повторы — ' + duplicates + '.');
     if (remaining.length) parts.push('Осталось — ' + remaining.length + '.');
     return parts.join(' ');
   },
+  /** @param {number} count */
   failures: count => 'Строки с ошибками (' + count + ')',
   failurePages: 'Страницы ошибок импорта',
+  /** @param {TargetImport['failures'][number]} failure */
   failure({ line, reference, message }) {
     const max = TELEGRAM_LIMIT.targetReferenceCodeUnits;
     const preview = reference.length > max ? reference.slice(0, max).toWellFormed() + '…' : reference;

@@ -69,3 +69,12 @@ export function rpcError(code, method = '', metadata) {
   }
   return new TelegramError(message ?? methodMessages[method]?.[code] ?? statusMessages[code] ?? telegramMessages.rpcFailed, code);
 }
+
+/** @param {unknown} error @param {string} method */
+export function transportError(error, method) {
+  if (error instanceof TelegramError) return error;
+  if (!error || typeof error !== 'object') return rpcError(grpc.status.UNKNOWN, method);
+  const code = 'code' in error && typeof error.code === 'number' ? error.code : grpc.status.UNKNOWN;
+  const metadata = 'metadata' in error && error.metadata instanceof grpc.Metadata ? error.metadata : undefined;
+  return rpcError(code, method, metadata);
+}

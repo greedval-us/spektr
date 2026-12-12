@@ -21,15 +21,19 @@ export const useRulesStore = defineStore('rules', () => {
     if (!preserveDraft) editor.discardDraft();
   }
 
-  async function change<T>(operation: () => Promise<T>, removedId?: string): Promise<T | false> {
+  async function change<T>(operation: () => Promise<T>, options: {
+    removedId?: string | undefined;
+    refresh?: (result: T) => boolean;
+  } = {}): Promise<T | false> {
     if (changing.value) return false;
     const version = generation;
     changing.value = true;
     try {
       const result = await operation();
       if (generation !== version) return false;
-      // Any write invalidates every cursor in the old revision.
-      const collection = removedId === pages.collectionId.value ? '' : pages.collectionId.value;
+      // A duplicate-only import keeps the current cursor. Reload on uncertain outcomes.
+      if (options.refresh && !options.refresh(result)) return result;
+      const collection = options.removedId === pages.collectionId.value ? '' : pages.collectionId.value;
       await pages.read({ start: 0, collection });
       return generation === version ? result : false;
     } catch (cause) {
@@ -41,13 +45,15 @@ export const useRulesStore = defineStore('rules', () => {
   }
 
   async function commit(operation: () => Promise<unknown>, removedId?: string) {
-    return (await change(operation, removedId)) !== false;
+    return (await change(operation, { removedId })) !== false;
   }
 
   return {
     ...pages, ...editor, changing, reset,
     saveRule: (input: Payload<'saveRule'>) => commit(() => api.saveRule(input)),
-    importRules: (input: Payload<'importRules'>) => change(() => api.importRules(input)),
+    importRules: (input: Payload<'importRules'>) => change(() => api.importRules(input), {
+      refresh: result => result.added !== 0 || Boolean(result.error),
+    }),
     deleteRule: (input: Payload<'deleteRule'>) => commit(() => api.deleteRule(input)),
     saveCollection: (input: Payload<'saveCollection'>) => commit(() => api.saveCollection(input)),
     deleteCollection: (input: Payload<'deleteCollection'>) => commit(() => api.deleteCollection(input), input.id),

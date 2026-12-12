@@ -12,6 +12,6 @@ export const WINDOW_SIZE = Object.freeze({
 });
 
 export const WINDOW_BACKGROUND = Object.freeze({
-  dark: '#1c1c1f',
-  light: '#f6f6f8',
+  dark: '#111824',
+  light: '#f3f6fb',
 });

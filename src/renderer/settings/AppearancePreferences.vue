@@ -1,11 +1,11 @@
-<script setup>
+<script setup lang="ts">
+import type { Settings } from '../api/types.ts';
 import { FONT_FAMILIES, FONT_SIZES, PALETTES } from '../../shared/config/preferences.js';
 import { appearanceText } from '../resources/settings.js';
 
-defineProps({
-  settings: { type: Object, required: true },
-});
-const emit = defineEmits(['change']);
+const fontFamily = defineModel<Settings['fontFamily']>('fontFamily', { required: true });
+const fontSize = defineModel<Settings['fontSize']>('fontSize', { required: true });
+const paletteChoice = defineModel<Settings['palette']>('palette', { required: true });
 </script>
 
 <template>
@@ -17,8 +17,7 @@ const emit = defineEmits(['change']);
         <select
           id="font-family"
           class="ui-select"
-          :value="settings.fontFamily"
-          @change="emit('change', 'fontFamily', $event.target.value)"
+          v-model="fontFamily"
         >
           <option v-for="font in FONT_FAMILIES" :key="font.value" :value="font.value">
             {{ font.label }}
@@ -30,8 +29,7 @@ const emit = defineEmits(['change']);
         <select
           id="font-size"
           class="ui-select"
-          :value="settings.fontSize"
-          @change="emit('change', 'fontSize', $event.target.value)"
+          v-model="fontSize"
         >
           <option v-for="size in FONT_SIZES" :key="size.value" :value="size.value">
             {{ size.label }}
@@ -44,8 +42,7 @@ const emit = defineEmits(['change']);
           id="palette-choice"
           class="ui-select compact-choice"
           aria-labelledby="palette-label"
-          :value="settings.palette"
-          @change="emit('change', 'palette', $event.target.value)"
+          v-model="paletteChoice"
         >
           <option v-for="palette in PALETTES" :key="palette.value" :value="palette.value">
             {{ palette.label }}
@@ -64,8 +61,7 @@ const emit = defineEmits(['change']);
                 name="palette"
                 class="visually-hidden-input"
                 :value="palette.value"
-                :checked="settings.palette === palette.value"
-                @change="emit('change', 'palette', palette.value)"
+                v-model="paletteChoice"
               />
               <span class="palette-color" aria-hidden="true">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">

@@ -1,5 +1,7 @@
 import type { CleanupPreview, CleanupProgress, SessionsApi } from '../../api/types.ts';
-import { cleanupErrors, cleanupMessages, cleanupTitles } from '../../resources/sessionCleanup.js';
+import { cleanupStatuses, isCleanupStatus } from '../../../shared/contracts/transport.js';
+import { cleanupErrors, cleanupMessages } from '../../resources/sessionCleanup.js';
+import { lookup } from '../../resources/lookup.ts';
 
 export function validatePreview(result: CleanupPreview, accountName: string) {
   if (result?.accountName !== accountName || !result.previewId) throw new Error(cleanupErrors.preview);
@@ -7,14 +9,13 @@ export function validatePreview(result: CleanupPreview, accountName: string) {
 }
 
 export function validateProgress(result: CleanupProgress, accountName: string, jobId?: string) {
-  if (result?.accountName !== accountName || !result.jobId || !Object.hasOwn(cleanupTitles, result.status) ||
+  if (result?.accountName !== accountName || !result.jobId || !isCleanupStatus(result.status) || result.status === cleanupStatuses.idle ||
       (jobId && result.jobId !== jobId)) throw new Error(cleanupErrors.status);
-  return { ...result, status: result.status as keyof typeof cleanupTitles };
+  return { ...result, status: result.status };
 }
 
 export function cleanupReason(result: CleanupProgress) {
-  const code = result.reasonCode;
-  return Object.hasOwn(cleanupMessages, code) ? cleanupMessages[code as keyof typeof cleanupMessages] : result.reason;
+  return lookup(cleanupMessages, result.reasonCode) ?? result.reason;
 }
 
 export async function startOrRecoverCleanup(api: Pick<SessionsApi, 'cleanSession' | 'getSessionCleanup'>,

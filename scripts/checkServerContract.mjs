@@ -57,6 +57,14 @@ async function checkHealthContract() {
 }
 await checkHealthContract();
 
+const { grpcConfig } = await import(pathToFileURL(resolve(server, 'src/grpc/config.js')));
+const { requiresTls } = await import('../src/shared/config/network.js');
+for (const host of ['127.0.0.1', '127.42.0.9', '::1', '0:0:0:0:0:0:0:1', '::', '192.0.2.8', '2001:db8::1']) {
+  const config = grpcConfig({ GRPC_HOST: host, GRPC_TOKEN: 'a'.repeat(64) }, '');
+  if (requiresTls(host)) await assert.rejects(config, /TLS/);
+  else assert.equal((await config).host, host);
+}
+
 const enrollment = await config('client-access.js');
 assert.equal(APPROVAL_CODE_BYTES, enrollment.APPROVAL_CODE_BYTES, 'Размеры кода подтверждения различаются');
 assert.deepEqual(APPROVAL_CODE_PATTERN, enrollment.APPROVAL_CODE_PATTERN, 'Форматы кода подтверждения различаются');

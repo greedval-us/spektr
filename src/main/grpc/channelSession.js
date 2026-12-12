@@ -6,13 +6,16 @@ import { rpcError, TelegramError } from './errors.js';
 // A channel can be pending verification, active, or superseded. An old operation
 // must never authenticate a replacement or mark it as recently responsive.
 export class ChannelSession {
+  /** @type {import('./wire.ts').Channel | undefined} */
   #channel;
+  /** @type {number | undefined} */
   #revision;
   #verified = false;
   #lastResponse = -Infinity;
   #readRevision;
   #onReset;
 
+  /** @param {() => number | undefined} readRevision @param {() => void} onReset */
   constructor(readRevision, onReset) {
     this.#readRevision = readRevision;
     this.#onReset = onReset;
@@ -25,11 +28,13 @@ export class ChannelSession {
 
   get verified() { return Boolean(this.current && this.#verified); }
 
+  /** @param {import('./wire.ts').Channel} channel */
   attach(channel) {
     this.#channel = channel;
     this.#revision = this.#readRevision();
   }
 
+  /** @param {object} channel */
   verify(channel) {
     this.#assertCurrent(channel);
     this.#verified = true;
@@ -45,14 +50,16 @@ export class ChannelSession {
   };
 
   activeChannel = () => {
-    if (!this.verified) throw new TelegramError(connectionMessages.connectFirst);
+    if (!this.verified || !this.#channel) throw new TelegramError(connectionMessages.connectFirst);
     return this.#channel;
   };
 
+  /** @param {object} channel @returns {asserts channel is import('./wire.ts').Channel} */
   #assertCurrent(channel) {
     if (channel !== this.current) throw rpcError(grpc.status.CANCELLED);
   }
 
+  /** @type {import('./wire.ts').UnaryTransport['unary']} */
   unary = async (method, request, channel = this.activeChannel(), timeoutMs) => {
     this.#assertCurrent(channel);
     const result = await channel.unary(method, request, timeoutMs);

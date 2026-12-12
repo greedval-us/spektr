@@ -4,4 +4,5 @@ export const actions = {
   close: 'Закрыть',
 };
 
+/** @param {string} label @param {string} name */
 export const accountLabel = (label, name) => label + ' · ' + name;

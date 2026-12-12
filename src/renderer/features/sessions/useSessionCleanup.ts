@@ -1,4 +1,5 @@
 import { useSessionsApi } from '../../api/desktop.ts';
+import { cleanupStatuses, isCleanupActive } from '../../../shared/contracts/transport.js';
 import { computed, ref, shallowRef } from 'vue';
 import type { CleanupPreview } from '../../api/types.ts';
 import { useCleanupPolling } from './useCleanupPolling.ts';
@@ -11,7 +12,8 @@ export function useSessionCleanup(accountName: string, onChange: () => void) {
   const confirmation = ref('');
   const jobId = ref('');
   const processed = computed(() => progress.value ? progress.value.removed + progress.value.skipped + progress.value.failed : 0);
-  const { busy, error, request, isActive } = useCleanupPolling(() => progress.value?.status === 'running', checkStatus);
+  const pending = computed(() => isCleanupActive(progress.value?.status));
+  const { busy, error, request, isActive } = useCleanupPolling(() => pending.value, checkStatus);
 
   function showProgress(result: ReturnType<typeof validateProgress>) {
     if (!isActive()) return;
@@ -35,7 +37,7 @@ export function useSessionCleanup(accountName: string, onChange: () => void) {
       progress.value = null;
       const current = await api.getSessionCleanup({ accountName });
       if (!isActive()) return;
-      if (current.status === 'running' || (!fresh && current.status !== 'idle')) {
+      if (isCleanupActive(current.status) || (!fresh && current.status !== cleanupStatuses.idle)) {
         showProgress(validateProgress(current, accountName));
       } else await readPreview();
     });
@@ -60,5 +62,5 @@ export function useSessionCleanup(accountName: string, onChange: () => void) {
     });
   }
 
-  return { preview, progress, confirmation, busy, error, jobId, processed, inspect, checkStatus, startCleanup };
+  return { preview, progress, confirmation, busy, error, jobId, processed, pending, inspect, checkStatus, startCleanup };
 }

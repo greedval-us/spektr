@@ -15,11 +15,16 @@ test('catalog streams preserve versions and totals, reuse the cache, and never p
   let unaryCalls = 0;
   const oversized = (_, reply) => { unaryCalls++; reply({ code: grpc.status.OUT_OF_RANGE }); };
   server.addService(TelegramSessions.service, {
-    listRules: oversized,
+    listRules(call, reply) {
+      if (call.request.offset !== 3) return oversized(call, reply);
+      assert.equal(call.request.knownCollectionsVersion, '1');
+      reply(null, { total: 111, collectionsVersion: '1', rules: [{ id: '9' }] });
+    },
     listCaptureScenarios: oversized,
     streamRules(call) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer fixture']);
       const { knownCollectionsVersion, offset } = call.request;
+      assert.notEqual(offset, 3, 'the directory is cached, so the page now fits a unary response');
       call.write({ total: 111, collectionsVersion: offset === 2 ? 'bad' : '1', rules: [{ id: '7' }] });
       if (offset === 2) {
         call.emit('error', { code: grpc.status.UNAVAILABLE });
@@ -48,8 +53,13 @@ test('catalog streams preserve versions and totals, reuse the cache, and never p
   assert.deepEqual(first.collections.map(c => c.id), ['1', '2']);
   await assert.rejects(catalog.listRules({ offset: 2 }), { code: grpc.status.UNAVAILABLE });
   assert.deepEqual((await catalog.listRules({ offset: 1 })).collections, first.collections);
+  const acknowledged = await catalog.listRules({ offset: 3, knownCollectionsVersion: '1' });
+  assert.equal(acknowledged.collections, null);
+  assert.equal(acknowledged.rules[0].id, '9');
+  const stale = await catalog.listRules({ offset: 3, knownCollectionsVersion: 'stale' });
+  assert.deepEqual(stale.collections, first.collections);
   const capture = await channel.unary('listCaptureScenarios', {});
   assert.deepEqual(capture.scenarios.map(s => s.id), ['8', '9']);
   assert.equal(capture.collections[0].id, '3');
-  assert.equal(unaryCalls, 2);
+  assert.equal(unaryCalls, 4, 'versioned rules try the small reply first, falling back on overflow');
 });
