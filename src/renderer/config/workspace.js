@@ -29,5 +29,6 @@ export const matchPreview = Object.freeze({
 
 export const sessionJournalPageSize = 25;
 export const sessionJournalWindowPages = 4;
+export const sessionJournalCachedPages = sessionJournalWindowPages * 2;
 export const rulePreviewPageSize = 25;
 export const targetFailurePageSize = 25;

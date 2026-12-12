@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { UnaryTransport, WireInput, WireOutput } from './wire.ts' */
-/** @import { Rule, Observation, MatchPage } from '../../shared/desktop.ts' */
+/** @import { Rule, Observation, MatchPage, RulePage as RuleReply } from '../../shared/desktop.ts' */
 import grpc from '@grpc/grpc-js';
 import { matchKinds } from '../../shared/config/telegram.js';
 import { rpcError } from './errors.js';
@@ -37,7 +37,7 @@ function checkKinds(page) {
  * @overload
  * @param {'listRules'} method
  * @param {DirectoryTransport} transport
- * @returns {(request: WireInput<'listRules'>) => Promise<RulePage>}
+ * @returns {(request: WireInput<'listRules'>, rendererVersion?: string) => Promise<RuleReply>}
  */
 /**
  * @overload
@@ -55,7 +55,7 @@ export function createDirectoryReader(method, { activeChannel, unary }) {
   /**
    * @param {WireInput<typeof method>} request
    * @param {string} [rendererVersion]
-   * @returns {Promise<RulePage | MatchPage>}
+   * @returns {Promise<RuleReply | MatchPage>}
    */
   return async function read(request, rendererVersion) {
     const channel = activeChannel();
@@ -70,7 +70,7 @@ export function createDirectoryReader(method, { activeChannel, unary }) {
     if (previous?.version === version) {
       // Only skip IPC when the renderer applied this exact snapshot too.
       // A stale read or a renderer reset can leave only main's cache populated.
-      if ('items' in page && rendererVersion === version) return { ...page, collections: null };
+      if (rendererVersion === version) return { ...page, collectionsVersion: version, collections: null };
       page.collections = previous.collections;
       return page;
     }

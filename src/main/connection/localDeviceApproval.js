@@ -10,6 +10,7 @@ import { isLoopback } from './endpoint.js';
 const run = promisify(execFile);
 const inspectFormat = '{{.Id}} {{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}} {{json .NetworkSettings.Ports}}';
 
+/** @param {NodeJS.ProcessEnv} env */
 export function dockerDesktopExecutable({ ProgramFiles, ProgramW6432, SystemRoot, SPEKTR_DOCKER_DESKTOP_DIR }) {
   // Auto-approval must never search PATH or use a network executable.
   if (SPEKTR_DOCKER_DESKTOP_DIR) {
@@ -21,11 +22,13 @@ export function dockerDesktopExecutable({ ProgramFiles, ProgramW6432, SystemRoot
   return win32.join(programFiles, 'Docker', 'Docker', 'resources', 'bin', 'docker.exe');
 }
 
+/** @param {NodeJS.ProcessEnv} env */
 export function localProject(env) {
   const project = env.SPEKTR_COMPOSE_PROJECT || LOCAL_DOCKER.project;
   return /^[a-z0-9][a-z0-9_-]*$/.test(project) ? project : null;
 }
 
+/** @param {import('./ports.ts').ServerTarget} target @param {string | null} trustedProject @param {(...args: string[]) => Promise<string>} invoke */
 export async function findApprovalContainer({ ip, port, healthPort }, trustedProject, invoke) {
   if (!trustedProject || !isLoopback(ip)) return null;
   const listed = await invoke('ps', '--no-trunc', '--quiet', '--filter', 'status=running',
@@ -38,14 +41,17 @@ export async function findApprovalContainer({ ip, port, healthPort }, trustedPro
   const match = inspected.trim().match(/^([a-f0-9]{64}) (\S+) (\S+) (.+)$/);
   if (!match) return null;
   const [, id, project, service, bindings] = match;
-  if (id !== candidate || project !== trustedProject || service !== LOCAL_DOCKER.service) return null;
+  if (!bindings || id !== candidate || project !== trustedProject || service !== LOCAL_DOCKER.service) return null;
+  /** @type {Record<string, {HostIp: string, HostPort: string}[]>} */
   const ports = JSON.parse(bindings);
+  /** @param {number} internal @param {number} external */
   const bound = (internal, external) => ports[internal + '/tcp']?.some(entry =>
     entry.HostIp === ip && Number(entry.HostPort) === external);
   return bound(DEFAULT_HEALTH_PORT, healthPort) && bound(DEFAULT_GRPC_PORT, port) ? id : null;
 }
 
 // Only the Windows user who already controls this local Docker daemon can grant access.
+/** @param {import('./ports.ts').ServerTarget} target @param {string} code @param {string} proof @param {AbortSignal} signal */
 export async function approveLocalDevice(target, code, proof, signal) {
   if (process.platform !== 'win32' || !isLoopback(target.ip) || !APPROVAL_CODE_PATTERN.test(code)) return false;
   const docker = dockerDesktopExecutable(process.env);
@@ -53,6 +59,7 @@ export async function approveLocalDevice(target, code, proof, signal) {
   const host = ['--host', LOCAL_DOCKER.host];
   const options = { signal, timeout: REQUEST_TIMEOUT.dockerMs, windowsHide: true, maxBuffer: LOCAL_DOCKER.maxOutputBytes };
   try {
+    /** @param {...string} args */
     const invoke = async (...args) => (await run(docker, [...host, ...args], options)).stdout;
     const id = await findApprovalContainer(target, localProject(process.env), invoke);
     if (!id) return false;

@@ -5,6 +5,8 @@ import { parseTargetLines } from '../src/main/grpc/targets.js';
 import { targetPresentation } from '../src/renderer/features/targets/targetPresentation.js';
 import { useSessionDialogs } from '../src/renderer/features/sessions/useSessionDialogs.ts';
 import { cleanupReason, startOrRecoverCleanup, validatePreview, validateProgress } from '../src/renderer/features/sessions/sessionCleanup.ts';
+import { useSessionCleanup } from '../src/renderer/features/sessions/useSessionCleanup.ts';
+import { workspacePolling } from '../src/renderer/config/workspace.js';
 import { queueText } from '../src/renderer/resources/targets.js';
 
 test('target import preserves the first source line across mixed newline styles', () => {
@@ -89,4 +91,32 @@ test('cleanup previews and progress belong to the selected account and job', () 
   assert.throws(() => validateProgress(progress, 'other', '42'));
   assert.throws(() => validateProgress(progress, 'reader', '43'));
   assert.throws(() => validateProgress({ ...progress, status: 'unknown' }, 'reader', '42'));
+  assert.throws(() => validateProgress({ ...progress, status: 'idle' }, 'reader', '42'));
+});
+
+test('queued cleanup jobs keep polling the same job until completion without a new preview', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const scope = effectScope();
+  const statuses = ['queued', 'running', 'succeeded'];
+  const requested = [];
+  globalThis.window = { spektrTelegram: {
+    async getSessionCleanup(input) {
+      requested.push(input.jobId);
+      return { accountName: 'reader', jobId: '42', status: statuses.shift() };
+    },
+    previewSessionCleanup: assert.fail,
+  } };
+  t.after(() => { scope.stop(); delete globalThis.window; });
+  const cleanup = scope.run(() => useSessionCleanup('reader', () => {}));
+  await cleanup.inspect(true);
+  assert.equal(cleanup.progress.value.status, 'queued');
+  for (const status of ['running', 'succeeded', 'succeeded']) {
+    t.mock.timers.tick(workspacePolling.cleanupIntervalMs);
+    await nextTick();
+    await nextTick();
+    assert.equal(cleanup.progress.value.status, status);
+  }
+  assert.deepEqual(requested, [undefined, '42', '42']);
+  assert.equal(cleanup.pending.value, false);
+  assert.equal(cleanup.error.value, '');
 });

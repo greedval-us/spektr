@@ -10,7 +10,7 @@ import SessionCleanup from './SessionCleanup.vue';
 import SessionDeleteDialog from './SessionDeleteDialog.vue';
 import SessionErrorJournal from './SessionErrorJournal.vue';
 import SessionTargets from '../../targets/ui/SessionTargets.vue';
-import SessionRow from './SessionRow.vue';
+import SessionList from './SessionList.vue';
 import { useSessionDialogs } from '../useSessionDialogs.ts';
 import { useSessionPolling } from '../useSessionPolling.ts';
 
@@ -60,18 +60,22 @@ const { pollError, refreshCounts, waitForList } = useSessionPolling(store, () =>
   <section class="surface-panel workspace-panel" :aria-label="sessionText.manage">
     <SessionLogin v-if="creating" @cancel="closeForm()" @connected="closeForm" />
     <template v-else>
-      <div class="server-actions">
-        <button id="new-session" ref="newButton" type="button" class="ui-button action-button action-primary"
-          :disabled="busy" @click="openForm">{{ sessionText.newSession }}</button>
-        <button v-if="authorized" type="button" class="ui-button action-button" :disabled="busy" @click="store.refresh()">{{ actions.refresh }}</button>
+      <div class="server-actions session-toolbar">
+        <button id="new-session" ref="newButton" type="button" class="ui-button action-button" :class="{ 'action-primary': authorized }"
+          :disabled="busy" @click="openForm">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          {{ sessionText.newSession }}
+        </button>
+        <button v-if="authorized" type="button" class="ui-button action-button" :disabled="busy" @click="store.refresh()">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M13.5 6a5.7 5.7 0 1 0 0 4M14 2v4h-4" stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+          {{ actions.refresh }}
+        </button>
       </div>
       <slot v-if="!authorized" name="connection" />
-      <ul v-else-if="sessions.length" class="session-list" :aria-label="sessionText.list">
-        <SessionRow v-for="session in sessions" :key="session.accountName" :session="session" :busy="busy"
-          @open="openDialog('groups', session, $event)" @cleanup="openDialog('cleanup', session, $event)"
-          @delete="openDialog('delete', session, $event)" @journal="openDialog('journal', session, $event)"
-          @connect="store.refresh(session.accountName)" @participation="store.setParticipation(session, $event)" />
-      </ul>
+      <SessionList v-else-if="sessions.length" :sessions="sessions" :busy="busy"
+        @dialog="openDialog" @connect="store.refresh($event)" @participation="store.setParticipation" />
       <p v-else-if="ready" class="field-hint" role="status">{{ sessionText.empty }}</p>
       <p v-else-if="busy" class="field-hint" role="status">{{ sessionText.loading }}</p>
       <p v-if="notice" data-session-notice class="field-hint" role="status">{{ notice }}</p>

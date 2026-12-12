@@ -1,14 +1,10 @@
-<script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+<script setup lang="ts">
+import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import AppSidebar from './AppSidebar.vue';
 
-const props = defineProps({
-  page: { type: String, required: true },
-  collapsed: { type: Boolean, required: true },
-});
-const emit = defineEmits(['navigate', 'update:collapsed']);
-
-const content = ref(null);
+const props = defineProps<{ page: string; collapsed: boolean }>();
+const emit = defineEmits<{ navigate: [page: string]; 'update:collapsed': [value: boolean]; server: [] }>();
+const content = useTemplateRef<HTMLElement>('content');
 const menuLabel = computed(() => props.collapsed ? 'Развернуть меню' : 'Свернуть меню');
 
 watch(() => props.page, async () => {
@@ -17,7 +13,7 @@ watch(() => props.page, async () => {
   if (!content.value?.contains(document.activeElement)) content.value?.focus({ preventScroll: true });
 });
 
-function navigate(page) {
+function navigate(page: string) {
   if (page === props.page) content.value?.focus({ preventScroll: true });
   emit('navigate', page);
 }
@@ -59,7 +55,7 @@ function navigate(page) {
         <span class="brand-name" aria-hidden="true">Spektr</span>
       </div>
     </header>
-    <AppSidebar :page="page" :collapsed="collapsed" @navigate="navigate" />
+    <AppSidebar :page="page" :collapsed="collapsed" @navigate="navigate" @server="emit('server')" />
     <main ref="content" class="page-content" tabindex="-1">
       <slot />
     </main>

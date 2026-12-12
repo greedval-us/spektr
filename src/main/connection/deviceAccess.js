@@ -8,12 +8,15 @@ import { connectionMessages } from '../resources/connection.js';
 import { createGrpcClient } from './grpcClient.js';
 
 const proto = fileURLToPath(new URL('../../../proto/spektr/v1/client_access.proto', import.meta.url));
+/** @type {import('../../../.cache/grpc/client_access.js').ProtoGrpcType['spektr']['v1']['ClientAccess'] | undefined} */
 let service;
 
+/** @param {import('./ports.ts').ServerTarget} target @param {string} proof @param {AbortSignal} signal */
 export async function requestDeviceAccess({ ip, port, tls }, proof, signal) {
   if (!isIP(ip) || !isValidTls(ip, tls)) throw new Error(connectionMessages.tlsRequired);
-  service ??= grpc.loadPackageDefinition(loader.loadSync(proto, { defaults: true })).spektr.v1.ClientAccess;
+  service ??= /** @type {grpc.GrpcObject & import('../../../.cache/grpc/client_access.js').ProtoGrpcType} */ (grpc.loadPackageDefinition(loader.loadSync(proto, { defaults: true }))).spektr.v1.ClientAccess;
   const client = createGrpcClient(service, { ip, port, tls });
+  /** @type {grpc.ClientUnaryCall | undefined} */
   let call;
   const abort = () => call?.cancel();
   try {

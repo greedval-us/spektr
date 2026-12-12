@@ -88,3 +88,25 @@ test('directory search and pagination keep the selected option available on ever
   rows.value = rows.value.slice(0, 3);
   assert.equal(view.visible.value.length, 3);
 });
+
+test('duplicate-only imports retain the visible page and new rules refresh the catalog', async t => {
+  const requests = [];
+  let added = 0;
+  const { store } = setup(t, {
+    async listRules(input) {
+      requests.push(input.cursor);
+      return { rules: [existing], collections: [], total: 3, nextCursor: 'next' };
+    },
+    async importRules() { return { added, duplicates: 1 - added, failedRule: 0, error: '' }; },
+  });
+  await store.read({ size: 1 });
+  await store.read({ start: 1 });
+  const input = { rules: [{ kind: existing.kind, value: existing.value, priority: 1 }] };
+  await store.importRules(input);
+  assert.equal(store.page, 2);
+  assert.deepEqual(requests, ['', 'next']);
+  added = 1;
+  await store.importRules(input);
+  assert.equal(store.page, 1);
+  assert.deepEqual(requests, ['', 'next', '']);
+});

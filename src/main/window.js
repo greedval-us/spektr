@@ -2,7 +2,9 @@ import { BrowserWindow, nativeTheme } from 'electron';
 import { join } from 'node:path';
 import { DESKTOP_APP, WINDOW_BACKGROUND, WINDOW_SIZE } from './config/desktop.js';
 
+/** @param {string} rendererUrl @param {() => void} invalidateConnection */
 export function createMainWindow(rendererUrl, invalidateConnection) {
+  /** @type {BrowserWindow | undefined} */
   let mainWindow;
 
   async function open() {

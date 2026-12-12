@@ -6,6 +6,10 @@ export type HighlightRequest = { id: number; text: string; reasons: Phrase[]; ex
 export type HighlightResult = { id: number; parts: Part[]; truncated: boolean };
 export type MatchPreview = Omit<HighlightResult, 'id'>;
 
+export function needsHighlightWorker(text: string, reasons: readonly Phrase[]) {
+  return text.length * reasons.length > matchPreview.maxSyncHighlightWork;
+}
+
 export function highlight({ id, text, reasons, expanded }: HighlightRequest): HighlightResult {
   const body = matchBody(text, reasons);
   return { id, parts: expanded ? body.full : body.preview, truncated: body.truncated };

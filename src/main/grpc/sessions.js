@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { SessionsApi, CleanupProgress } from '../../shared/desktop.ts' */
 /** @import { WireOutput, UnaryTransport } from './wire.ts' */
+import { isCleanupStatus } from '../../shared/contracts/transport.js';
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { REQUEST_TIMEOUT } from '../config/transport.js';
 import { telegramMessages } from '../resources/telegram.js';
@@ -11,8 +12,7 @@ import { field, readAccountName, readExpectedUserId } from './validation.js';
 /** @param {WireOutput<'getSessionCleanup'>} progress @returns {CleanupProgress} */
 function cleanupProgress(progress) {
   const { status } = progress;
-  if (status !== 'idle' && status !== 'queued' && status !== 'running' &&
-      status !== 'succeeded' && status !== 'partial' && status !== 'failed') {
+  if (!isCleanupStatus(status)) {
     throw TelegramError.invalidResponse();
   }
   return { ...progress, status };

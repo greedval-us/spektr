@@ -1,11 +1,11 @@
 // @ts-check
 import { useSessionsApi } from '../../api/desktop.ts';
 import { onScopeDispose, shallowReactive, shallowRef, watch } from 'vue';
-import { sessionJournalPageSize, sessionJournalWindowPages } from '../../config/workspace.js';
+import { sessionJournalPageSize } from '../../config/workspace.js';
 import { describeSessionError, journalDateTime, journalText } from '../../resources/sessionErrors.js';
+import { JournalWindow } from './JournalWindow.ts';
 
-/** @import { SessionErrorEntry, SessionsApi } from '../../api/types.ts' */
-/** @typedef {Awaited<ReturnType<SessionsApi['listSessionErrors']>>} JournalPage */
+/** @import { SessionErrorEntry } from '../../api/types.ts' */
 /** @typedef {ReturnType<typeof formatRow>} Row */
 
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
@@ -24,14 +24,12 @@ function formatRow(entry) {
 /** @param {() => string} accountName */
 export function useSessionErrorJournal(accountName) {
   const api = useSessionsApi();
-  /** @type {Array<{ page: JournalPage, rows: Row[] }>} */
-  const pages = [];
+  const pages = new JournalWindow(formatRow);
   const rows = shallowRef(/** @type {Row[]} */ ([]));
   const nextBeforeId = shallowRef('');
   const hasNewer = shallowRef(false);
   const loading = shallowRef(false);
   const error = shallowRef('');
-  let first = 0;
   let generation = 0;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
@@ -48,44 +46,36 @@ export function useSessionErrorJournal(accountName) {
     if (Number.isFinite(next)) timer = setTimeout(updateDeadlines, Math.min(next - now, MAX_TIMER_DELAY_MS));
   }
 
-  // Keep the original pages for backwards navigation. Only the visible window
-  // participates in rendering and deadline updates.
-  function display(start = 0) {
-    first = start;
-    const visible = pages.slice(first, first + sessionJournalWindowPages);
+  function display() {
+    const visible = pages.visible;
     rows.value = visible.flatMap(item => item.rows);
-    hasNewer.value = first > 0;
+    hasNewer.value = pages.hasNewer;
     nextBeforeId.value = visible.at(-1)?.page.nextBeforeId ?? '';
     updateDeadlines();
   }
 
-  function showNewer() {
-    if (!first || loading.value) return;
+  /** @param {'refresh' | 'newer' | 'older'} direction */
+  async function navigate(direction) {
+    if (loading.value) return;
     error.value = '';
-    display(first - 1);
-    return pages[first]?.page.entries.at(-1)?.id;
-  }
-
-  async function readPage(append = false) {
-    if (loading.value || (append && !nextBeforeId.value)) return;
-    error.value = '';
-    const cached = append && pages[first + sessionJournalWindowPages];
+    const cached = direction !== 'refresh' && pages.move(direction);
     if (cached) {
-      display(first + 1);
-      return cached.page;
+      display();
+      return cached;
     }
+    const beforeId = direction === 'newer' ? pages.newerCursor : direction === 'older' ? nextBeforeId.value : '';
+    if (beforeId === undefined || (direction === 'older' && !beforeId)) return;
     const current = generation;
     loading.value = true;
     try {
       const page = await api.listSessionErrors({
-        accountName: accountName(), beforeId: append ? nextBeforeId.value : '', limit: sessionJournalPageSize,
+        accountName: accountName(), beforeId, limit: sessionJournalPageSize,
       });
       if (generation !== current) return;
-      if (!append) pages.length = 0;
-      const previous = pages.at(-1);
-      if (previous && !page.entries.length) previous.page = { ...previous.page, nextBeforeId: '' };
-      else pages.push({ page, rows: page.entries.map(formatRow) });
-      display(Math.max(0, pages.length - sessionJournalWindowPages));
+      if (direction === 'refresh') pages.clear();
+      if (direction === 'newer') pages.prepend(beforeId, page);
+      else pages.append(beforeId, page);
+      display();
       return page;
     } catch (cause) {
       if (generation === current) error.value = cause instanceof Error && cause.message || journalText.failed;
@@ -94,10 +84,19 @@ export function useSessionErrorJournal(accountName) {
     }
   }
 
+  function readPage(append = false) {
+    return navigate(append ? 'older' : 'refresh');
+  }
+
+  async function showNewer() {
+    const page = await navigate('newer');
+    return page?.entries.at(-1)?.id;
+  }
+
   watch(accountName, () => {
     ++generation;
     loading.value = false;
-    pages.length = 0;
+    pages.clear();
     display();
     readPage();
   }, { immediate: true });

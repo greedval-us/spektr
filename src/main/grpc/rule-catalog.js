@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { RulesApi, RuleInput } from '../../shared/desktop.ts' */
 /** @import { UnaryTransport, WireInput } from './wire.ts' */
+import { isCollectionNameSizeValid } from '../../shared/contracts/limits.js';
 import { isRulePriority, ruleLimits } from '../../shared/config/ruleCatalog.js';
 import { isPositiveId } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
@@ -53,12 +54,13 @@ function ruleRequest({ id, version, kind, value, priority, comment = '', collect
 export function createCatalogActions({ unary, activeChannel }) {
   const readRules = createDirectoryReader('listRules', { activeChannel, unary });
   return {
-    async listRules({ offset = 0, limit, collectionId, cursor } = {}) {
+    async listRules({ offset = 0, limit, collectionId, cursor, knownCollectionsVersion } = {}) {
       requireValid(Number.isInteger(offset) && offset >= 0 && offset <= ruleLimits.maxOffset);
       requireValid(limit === undefined || (Number.isInteger(limit) && limit > 0 && limit <= ruleLimits.maxPageSize));
       requireValid(cursor === undefined || typeof cursor === 'string');
+      requireValid(knownCollectionsVersion === undefined || typeof knownCollectionsVersion === 'string');
       return readRules({ offset, collectionId: optionalId(collectionId),
-        ...(limit !== undefined && { limit }), ...(cursor !== undefined && { cursor }) });
+        ...(limit !== undefined && { limit }), ...(cursor !== undefined && { cursor }) }, knownCollectionsVersion);
     },
     saveRule(input) {
       return unary('saveRule', ruleRequest(input));
@@ -76,11 +78,14 @@ export function createCatalogActions({ unary, activeChannel }) {
     deleteRule(input) {
       return unary('deleteRule', { ...existingItem(input), kind: ruleKind(input.kind) });
     },
-    saveCollection(input) {
+    async saveCollection(input) {
       requireValid(input);
       const { id, name, version } = input;
-      requireValid(typeof name === 'string' && name.trim());
-      return unary('saveCollection', { ...saveIdentity(id, version), name });
+      requireValid(typeof name === 'string' && name.trim() && name.isWellFormed() && !name.includes('\0'));
+      if (!isCollectionNameSizeValid(name)) {
+        throw TelegramError.invalidInput(telegramMessages.collectionTooLarge(ruleLimits.maxCollectionNameBytes));
+      }
+      return unary('saveCollection', { ...saveIdentity(id, version), name: name.trim().normalize('NFC') });
     },
     deleteCollection(input) {
       return unary('deleteCollection', existingItem(input));

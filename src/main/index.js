@@ -17,6 +17,7 @@ app.setName(DESKTOP_APP.name);
 app.setAppUserModelId(DESKTOP_APP.windowsAppId);
 app.commandLine.appendSwitch('lang', DESKTOP_APP.locale);
 
+/** @param {unknown} error */
 function reportStartupError(error) {
   console.error(desktopMessages.startupFailed, error);
   dialog.showErrorBox(DESKTOP_APP.name, desktopMessages.windowFailed);

@@ -2,6 +2,7 @@ import type { ConnectedSession, Session } from '../../../api/types.ts';
 import { defineStore } from 'pinia';
 import { computed, shallowRef } from 'vue';
 import { workspacePolling } from '../../../config/workspace.js';
+import { reconcileRows } from '../../../shared/reconcileRows.ts';
 import { useSessionsApi } from '../../../api/desktop.ts';
 import { connectedNotice, deleteSessionText, sessionText } from '../../../resources/sessions.js';
 import { useTargetQueueStore } from '../../targets/stores/targetQueue.ts';
@@ -51,7 +52,7 @@ export const useSessionsStore = defineStore('sessions', () => {
       if (!current()) return;
       const result = await api.listSessions();
       if (!current()) return;
-      sessions.value = result.sessions;
+      sessions.value = reconcileRows(result.sessions, sessions.value, row => row.accountName);
       participationCheckedAt.value = performance.now();
       ready.value = true;
       if (accountName) {

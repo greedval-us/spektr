@@ -3,12 +3,10 @@
 /** @import { TargetsApi } from '../../shared/desktop.ts' */
 import { setImmediate as yieldToMain } from 'node:timers/promises';
 import grpc from '@grpc/grpc-js';
-import { fitsTargetImport } from '../../shared/config/targetImport.js';
+import { fitsTargetImport, targetImportLimits } from '../../shared/config/targetImport.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { rpcError, TelegramError } from './errors.js';
 import { createTargetSender, validReference } from './target-requests.js';
-
-const linesPerTurn = 4096;
 
 // Scan in place instead of retaining a split array alongside the deduplication map.
 /** @param {string} text @param {number} chunkSize */
@@ -41,7 +39,7 @@ export function parseTargetLines(text) {
 
 /** @param {string} text @param {UnaryTransport} transport */
 export async function importTargets(text, { unary, activeChannel, isCurrent }) {
-  const reader = scanTargetLines(text, linesPerTurn);
+  const reader = scanTargetLines(text, targetImportLimits.linesPerTurn);
   let step = reader.next();
   // Pin the destination before yielding. Changing servers must never redirect a paste.
   /** @type {object | undefined} */

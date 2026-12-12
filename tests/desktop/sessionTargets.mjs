@@ -75,6 +75,22 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   assert.match(await count('unsynced'), /нет данных/i);
   assert.equal(await state('desktop'), 'Активна');
   assert.equal(await state('archive'), 'Неактивна');
+  await click('[data-session-filter="inactive"]');
+  await settle(() => !document.querySelector('[data-session-row="desktop"]') &&
+    !!document.querySelector('[data-session-row="archive"]'));
+  await evaluate(() => {
+    const input = document.querySelector('[data-session-search]');
+    input.value = 'DESK';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await settle(() => !!document.querySelector('[data-session-reset]'));
+  await click('[data-session-filter="active"]');
+  await settle(() => document.querySelectorAll('[data-session-row]').length === 1 &&
+    !!document.querySelector('[data-session-row="desktop"]'));
+  await click('[data-session-filter="inactive"]');
+  await click('[data-session-reset]');
+  await settle(() => !!document.querySelector('[data-session-row="desktop"]') &&
+    !!document.querySelector('[data-session-row="archive"]'));
   await resizeTo(1000, 680);
   const buttonPositions = await evaluate(() => [...document.querySelectorAll('[data-session-targets-toggle]')]
     .map(button => Math.round(button.getBoundingClientRect().left)));

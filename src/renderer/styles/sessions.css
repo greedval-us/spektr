@@ -242,3 +242,54 @@
   .membership-tools .action-button { padding-inline: 8px; }
   .capture-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.session-filters, .session-status-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+.session-filters { justify-content: space-between; gap: 10px; }
+.session-status-filters .ui-button {
+  min-block-size: 34px;
+  padding: 5px 9px;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--type-control);
+}
+.session-status-filters [aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 620; }
+.session-status-filters span { font-variant-numeric: tabular-nums; }
+.session-search { position: relative; flex: 0 1 14rem; min-inline-size: 0; }
+.session-search svg { position: absolute; inset-inline-start: 10px; top: calc(50% - 8px); color: var(--muted); }
+.session-search .server-input { padding-inline-start: 32px; }
+.session-no-results { display: grid; gap: 12px; justify-items: center; padding-block: 28px; }
+@container telegram-panel (max-width: 39rem) {
+  .session-search { flex: 1 1 100%; }
+}
+@container telegram-panel (min-width: 48rem) {
+  .session-list { grid-template-columns: minmax(8em, 1fr) fit-content(30%) auto auto auto; }
+  .session-row-actions { display: grid; grid-column: 3 / -1; grid-template-columns: subgrid; justify-items: center; }
+  .session-row-actions .session-cleanup-button { justify-self: end; }
+}
+.session-toolbar { justify-content: space-between; }
+.session-toolbar svg { flex: none; }
+.session-row:is(:hover, :focus-within) { background-color: var(--row-hover); }
+.session-monogram { display: none; }
+@container telegram-panel (min-width: 27rem) {
+  .session-identity { grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: center; }
+  .session-monogram {
+    grid-row: span 2;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    block-size: 36px;
+    font-weight: 650;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .session-row:has([data-session-state="inactive"]) .session-monogram {
+    background: var(--canvas); color: var(--muted);
+  }
+  .session-row { padding-block: 12px; }
+}

@@ -1,7 +1,6 @@
-<script setup>
-defineProps({
-  theme: { type: String, required: true },
-});
+<script setup lang="ts">
+import type { Settings } from '../api/types.ts';
+defineProps<{ theme: Settings['theme'] }>();
 </script>
 
 <template>

@@ -43,6 +43,11 @@ function navigate(destination: string) {
   connection.refresh();
 }
 
+function showServer() {
+  navigate(pages.settings.id);
+  settingsTab.value = settingsTabs.server.id;
+}
+
 function openConnection(createSession = false) {
   returnTo.value = { page: page.value, createSession };
   settingsTab.value = settingsTabs.server.id;
@@ -76,7 +81,7 @@ onBeforeUnmount(connection.stop);
 
 <template>
   <ApplicationLayout v-if="preferences.settings" :page="page" :collapsed="preferences.settings.hidden"
-    @navigate="navigate" @update:collapsed="preferences.setPreference('hidden', $event)">
+    @navigate="navigate" @server="showServer" @update:collapsed="preferences.setPreference('hidden', $event)">
     <p v-if="preferences.error" class="settings-error" role="alert">{{ preferences.error }}</p>
     <div v-if="connection.accessError" class="settings-error" role="alert">{{ connection.accessError }}
       <button class="ui-button action-button" type="button" @click="connection.restore()">{{ connectionText.retry }}</button>

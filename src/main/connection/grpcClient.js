@@ -2,10 +2,12 @@ import { isIP } from 'node:net';
 import grpc from '@grpc/grpc-js';
 import { MAX_GRPC_REQUEST_BYTES, MAX_GRPC_RESPONSE_BYTES } from '../config/transport.js';
 
+/** @param {unknown} code */
 export function credentialsRejected(code) {
   return code === grpc.status.UNAUTHENTICATED || code === grpc.status.PERMISSION_DENIED;
 }
 
+/** @template {grpc.Client} T @param {new (address: string, credentials: grpc.ChannelCredentials, options: grpc.ClientOptions) => T} Service @param {{ip: string, port: number, tls: boolean}} target */
 export function createGrpcClient(Service, { ip, port, tls }) {
   const host = isIP(ip) === 6 ? `[${ip}]` : ip;
   const credentials = tls

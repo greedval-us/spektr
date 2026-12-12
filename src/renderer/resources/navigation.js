@@ -10,3 +10,8 @@ export const settingsTabs = {
   general: { id: 'general', label: 'Общие' },
   server: { id: 'server', label: 'Сервер' },
 };
+
+export const serverIndicator = {
+  online: 'Подключено', offline: 'Нет подключения', failed: 'Ошибка связи',
+  approval: 'Ждём подтверждения', connecting: 'Подключение…', settings: 'Настройки сервера',
+};

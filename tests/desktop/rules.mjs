@@ -34,6 +34,10 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   await shows('#rules-new');
   await click('#rules-tab-collections');
   await click('#collection-new');
+  await fill('#collection-name', 'А'.repeat(4100));
+  await settle(() => document.querySelector('#collection-submit').disabled &&
+    document.querySelector('#collection-name').getAttribute('aria-invalid') === 'true' &&
+    !!document.querySelector('#collection-size-error'));
   await fill('#collection-name', 'Расписание');
   await click('#collection-submit');
   await shows(collection, 'Расписание');

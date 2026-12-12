@@ -10,12 +10,16 @@ export const importText = {
   excelHint: `Для Excel используется первый лист. ID длиннее ${EXCEL_SIGNIFICANT_DIGITS} цифр вводите в ячейки текстового формата.`,
   choose: 'Импортировать',
   reading: 'Чтение файла…',
+  /** @param {number} count */
   previewTitle: count => `Предпросмотр строк (${count})`,
   previewPages: 'Страницы предпросмотра',
   sourceRow: 'Строка',
   saving: 'Сохранение записей…',
+  /** @param {number} phrases @param {number} senders */
   ready: (phrases, senders) => `К импорту — слов и фраз: ${phrases}, ID: ${senders}.`,
+  /** @param {number} added @param {number} duplicates */
   result: (added, duplicates) => `Добавлено: ${added}. Пропущено повторов: ${duplicates}.`,
+  /** @param {number} row */
   interrupted: row => `Импорт прерван на строке ${row}. Файл можно загрузить повторно.`,
   unconfirmed: 'Сервер не подтвердил результат последнего пакета. Часть записей могла сохраниться. При повторном импорте дубликаты будут пропущены.',
   badExtension: 'Выберите файл с расширением .xlsx или .csv.',
@@ -33,5 +37,6 @@ export const importText = {
   numericId: 'Задайте текстовый формат ячейки и заново введите полный ID.',
   badPriority: `Укажите целый приоритет от ${ruleLimits.minPriority} до ${ruleLimits.maxPriority}.`,
   badText: 'Проверьте текст ячейки.',
+  /** @param {number} row @param {string} message */
   atRow: (row, message) => `Строка ${row}. ${message}`,
 };

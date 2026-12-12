@@ -1039,16 +1039,20 @@ test('oversized collection and match filters stop before gRPC while real rate li
     },
   });
   await telegram.configure({ port, token });
-  const collection = 'ю'.repeat(4093) + 'x';
+  const collection = 'ю'.repeat(4032);
   const search = 'ю'.repeat(4080);
   await telegram.saveCollection({ name: collection });
+  await telegram.saveCollection({ name: collection, id: '1', version: '1' });
+  await telegram.listMatches({ collection, limit: 25 });
   await assert.rejects(telegram.listMatches({ search: 'ю'.repeat(4089) + 'x', limit: 25 }), /8 КиБ/);
   await telegram.listMatches({ search, beforeId: connected.userId, limit: 25 });
-  assert.deepEqual(delivered, [['collection', 8192], ['matches', 8192]]);
-  await assert.rejects(telegram.saveCollection({ name: collection + 'x' }), /8 КиБ/);
+  assert.equal(delivered.length, 4);
+  assert.ok(delivered.every(([, bytes]) => bytes <= 8192));
+  assert.deepEqual(delivered.at(-1), ['matches', 8192]);
+  await assert.rejects(telegram.saveCollection({ name: collection + 'x' }), /8064/);
   await assert.rejects(telegram.listMatches({ search: search + 'x', limit: 25 }), /8 КиБ/);
   await assert.rejects(telegram.listMatches({ search: 'limited' }), /Повторите попытку позже/);
-  assert.equal(delivered.length, 2);
+  assert.equal(delivered.length, 4);
 });
 
 test('match labels are restored across page and stream reads only on the same channel', async t => {

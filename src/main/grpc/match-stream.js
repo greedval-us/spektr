@@ -2,8 +2,11 @@ import grpc from '@grpc/grpc-js';
 import { readResponseStream } from './response-stream.js';
 import { rpcError } from './errors.js';
 
+/** @param {import('@grpc/grpc-js').Client} client @param {import('./wire.ts').ReadRequest} request
+ * @param {import('@grpc/grpc-js').Metadata} metadata @param {number} deadline @param {import('./wire.ts').PendingCalls} calls */
 export async function readMatchStream(client, request, metadata, deadline, calls) {
-  const page = { collections: [], items: [], nextBeforeId: '' };
+  /** @type {import('./wire.ts').WireOutput<'streamMatch'>} */
+  const page = { collections: [], items: [], nextBeforeId: '', collectionsVersion: '' };
   let complete = false;
   await readResponseStream('streamMatch', client, request, metadata, deadline, calls, frame => {
     if (complete) throw rpcError(grpc.status.DATA_LOSS);

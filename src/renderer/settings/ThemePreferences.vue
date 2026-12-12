@@ -1,13 +1,10 @@
-<script setup>
+<script setup lang="ts">
+import type { Settings } from '../api/types.ts';
 import ThemePreview from './ThemePreview.vue';
 import { THEMES } from '../../shared/config/preferences.js';
 import { appearanceText } from '../resources/settings.js';
 
-defineProps({
-  theme: { type: String, required: true },
-});
-
-const emit = defineEmits(['update:theme']);
+const theme = defineModel<Settings['theme']>('theme', { required: true });
 </script>
 
 <template>
@@ -22,8 +19,7 @@ const emit = defineEmits(['update:theme']);
       class="ui-select compact-choice"
       aria-labelledby="theme-title"
       aria-describedby="theme-hint"
-      :value="theme"
-      @change="emit('update:theme', $event.target.value)"
+      v-model="theme"
     >
       <option v-for="option in THEMES" :key="option.value" :value="option.value">
         {{ option.label }}
@@ -37,8 +33,7 @@ const emit = defineEmits(['update:theme']);
             type="radio"
             name="theme"
             :value="option.value"
-            :checked="theme === option.value"
-            @change="emit('update:theme', option.value)"
+            v-model="theme"
           />
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" stroke-width="1.7" stroke-linecap="round"

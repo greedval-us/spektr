@@ -1,11 +1,11 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { targetFailurePageSize as pageSize } from '../../../config/workspace.js';
 import { importText } from '../../../resources/targets.js';
 import { useTargetImportStore } from '../stores/targetImport.ts';
 import GroupPagination from '../../../shared/GroupPagination.vue';
 
-defineEmits(['show-queue']);
+defineEmits<{ 'show-queue': [] }>();
 const form = useTargetImportStore();
 const page = ref(1);
 const failures = computed(() => form.result?.failures ?? []);
@@ -31,7 +31,7 @@ watch(failures, () => { page.value = 1; });
     <p v-if="form.result" role="status" class="field-hint">
       {{ importText.summary(form.result) }}
     </p>
-    <p v-if="form.error || form.result?.interrupted" role="alert" class="field-hint server-error">{{ form.error || form.result.interrupted }}</p>
+    <p v-if="form.error || form.result?.interrupted" role="alert" class="field-hint server-error">{{ form.error || form.result?.interrupted }}</p>
     <details v-if="failures.length" class="target-import-errors field-hint">
       <summary>{{ importText.failures(failures.length) }}</summary>
       <GroupPagination scope="target-failures" :label="importText.failurePages" :page="page"

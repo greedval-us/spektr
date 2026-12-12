@@ -25,6 +25,10 @@ async function load(append = false) {
   if (body.value) body.value.scrollTop = 0;
 }
 
+async function loadNewer() {
+  await focusEntry(await showNewer());
+}
+
 onMounted(() => dialog.value?.showModal());
 onBeforeUnmount(() => dialog.value?.close());
 </script>
@@ -50,7 +54,7 @@ onBeforeUnmount(() => dialog.value?.close());
       <p v-if="!rows.length" class="journal-feedback field-hint" role="status">{{ text.empty }}</p>
       <template v-if="rows.length">
         <button v-if="hasNewer" data-session-errors-newer class="ui-button action-button journal-more" type="button"
-          :disabled="loading" @click="focusEntry(showNewer())">{{ text.newer }}</button>
+          :disabled="loading" @click="loadNewer">{{ text.newer }}</button>
         <div class="journal-columns" aria-hidden="true">
           <span>{{ text.occurred }}</span><span>{{ text.details }}</span><span>{{ text.retry }}</span>
         </div>

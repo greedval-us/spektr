@@ -1,15 +1,15 @@
-<script setup>
-const props = defineProps({
-  tabs: { type: Array, required: true },
-  idPrefix: { type: String, required: true },
-  label: { type: String, required: true },
-});
-const active = defineModel({ type: String, required: true });
+<script setup lang="ts">
+const props = defineProps<{
+  tabs: readonly { id: string; label: string }[];
+  idPrefix: string;
+  label: string;
+}>();
+const active = defineModel<string>({ required: true });
 
-function moveFocus(event) {
+function moveFocus(event: KeyboardEvent) {
   const ids = props.tabs.map(tab => tab.id);
   const index = ids.indexOf(active.value);
-  let target;
+  let target: string | undefined;
   switch (event.key) {
     case 'Home': target = ids[0]; break;
     case 'End': target = ids.at(-1); break;
@@ -17,6 +17,7 @@ function moveFocus(event) {
     case 'ArrowRight': target = ids[(index + 1) % ids.length]; break;
     default: return;
   }
+  if (!target) return;
   event.preventDefault();
   active.value = target;
   document.getElementById(props.idPrefix + '-tab-' + target)?.focus();
