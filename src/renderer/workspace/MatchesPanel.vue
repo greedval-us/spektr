@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { ruleLimits } from '../../shared/config/ruleCatalog.js';
 import { matchKinds } from '../../shared/config/telegram.js';
 import { matchFeed } from '../config/workspace.js';
@@ -10,59 +10,25 @@ import { useMatchesStore } from '../stores/matches.js';
 import GroupPagination from './GroupPagination.vue';
 import MatchRow from './MatchRow.vue';
 import { observeVisibleMatches } from './observeVisibleMatches.js';
-import { createPagePolling } from './pagePolling.js';
+import { useMatchPages } from './useMatchPages.js';
 
 const store = useMatchesStore();
 const body = ref<HTMLTableSectionElement | null>(null);
 watch([body, () => store.items], ([element, items], _, onCleanup) => {
   onCleanup(observeVisibleMatches(element, items, store.markVisible));
 }, { flush: 'post' });
-const error = ref('');
+const { error, filter, refresh } = useMatchPages(store);
 const invalidPriority = ref(false);
 const filtered = computed(() => Object.values(store.filters).some(Boolean));
 const search = computed({
   get: () => store.filters.search,
   set: value => filter('search', value, matchFeed.searchDelayMs),
 });
-let polling: ReturnType<typeof createPagePolling>;
-let debounce: ReturnType<typeof setTimeout>;
-
-async function read(direction = 'current') {
-  const owner = polling;
-  await store.readPage(direction);
-  if (owner === polling) error.value = '';
-}
-
-function startPolling(delay = 0) {
-  clearTimeout(debounce);
-  polling?.stop();
-  polling = createPagePolling(() => read(), cause => { error.value = cause?.message || text.loadFailed; });
-  if (delay) debounce = setTimeout(() => polling.refresh(), delay);
-  else polling.refresh();
-}
-
-function filter(key: string, value: string, delay = 0) {
-  store.setFilters({ [key]: value });
-  error.value = '';
-  startPolling(delay);
-}
-
 function priorityInput(event: Event) {
   const field = event.target as HTMLInputElement;
   invalidPriority.value = !field.validity.valid;
   if (field.validity.valid) filter('minPriority', field.value === '' ? '' : String(field.valueAsNumber), matchFeed.searchDelayMs);
 }
-
-function refresh(direction = 'current') {
-  clearTimeout(debounce);
-  polling.refresh(() => read(direction));
-}
-
-onMounted(() => startPolling());
-onBeforeUnmount(() => {
-  clearTimeout(debounce);
-  polling?.stop();
-});
 </script>
 
 <template>

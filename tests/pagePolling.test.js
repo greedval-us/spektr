@@ -26,6 +26,26 @@ test('resize and navigation both run in order after a background poll', async t 
   assert.deepEqual(calls, ['poll', 'resize', 'next']);
 });
 
+test('the badge has its own interval and resumes that interval after a successful retry', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.document = { visibilityState: 'visible' };
+  t.after(() => { delete globalThis.document; });
+  const interval = workspacePolling.unreadIntervalMs;
+  let calls = 0;
+  const polling = createPagePolling(async () => {
+    if (++calls === 1) throw new Error('offline');
+  }, () => {}, interval);
+  t.after(polling.stop);
+  await polling.refresh();
+  t.mock.timers.tick(2 * interval - 1);
+  assert.equal(calls, 1);
+  t.mock.timers.tick(1);
+  await setImmediate();
+  assert.equal(calls, 2);
+  t.mock.timers.tick(interval);
+  assert.equal(calls, 3);
+});
+
 test('stopping a view discards its queued callbacks', async () => {
   const current = Promise.withResolvers();
   const polling = createPagePolling(() => current.promise, assert.fail);

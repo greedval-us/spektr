@@ -1,6 +1,7 @@
 <script setup>
 import { storeToRefs } from 'pinia';
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
+import { useMembershipDialog } from './useMembershipDialog.js';
 import SectionTabs from '../layout/SectionTabs.vue';
 import { pages } from '../resources/navigation.js';
 import { formatSyncedAt, membershipTabs as categories, membershipText } from '../resources/sessions.js';
@@ -25,13 +26,11 @@ const { category, pageNumber, loading, error, search, filter, navigate, refreshP
   useSessionTargetPages(() => props.accountName, store, () => emit('synced'));
 const { selecting, chosen, selection, full, toggle, configure, reconcile, reset, isCurrent } =
   useChatSelection(() => props.accountName, snapshotUserId, category);
-const dialog = ref(null);
-const closeButton = ref(null);
+const { rememberTrigger, focusCaptureAction, backToList } = useMembershipDialog(store);
 const actionNotice = ref('');
 watch([category, search, filter, pageNumber, () => props.accountName], () => {
   actionNotice.value = '';
 });
-let detailButton;
 
 function refreshSelection(chats) {
   reconcile(chats);
@@ -49,7 +48,7 @@ function toggleSelection() {
 function openDetails(chat, button) {
   if (selecting.value) return toggle(chat);
   actionNotice.value = '';
-  detailButton = button;
+  rememberTrigger(button);
   store.openDetails(props.accountName, chat);
 }
 
@@ -61,14 +60,7 @@ async function closeCapture(count) {
     actionNotice.value = captureText.applied(count);
   }
   await reloadPage();
-  await nextTick();
-  (dialog.value?.querySelector('[data-open-capture], [data-configure-selected], [data-select-chats]') || closeButton.value)?.focus();
-}
-
-async function backToList() {
-  store.closeDetails();
-  await nextTick();
-  (detailButton?.isConnected ? detailButton : closeButton.value)?.focus();
+  await focusCaptureAction();
 }
 
 async function afterRemoval(result) {
@@ -77,9 +69,6 @@ async function afterRemoval(result) {
   await refreshPage();
   emit('synced');
 }
-
-onMounted(() => dialog.value.showModal());
-onBeforeUnmount(() => dialog.value?.close());
 </script>
 
 <template>

@@ -1,6 +1,7 @@
 export const workspacePolling = Object.freeze({
   searchDelayMs: 250,
   intervalMs: 3_000,
+  unreadIntervalMs: 10_000,
   maxDelayMs: 30_000,
   cleanupIntervalMs: 1_500,
   cleanupRetryMs: 5_000,

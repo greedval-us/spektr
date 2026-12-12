@@ -2,8 +2,8 @@ import { workspacePolling } from '../config/workspace.js';
 
 // Each visible list owns one timer. Manual refresh waits for an active poll and
 // changing the page cancels retries and callbacks belonging to the previous view.
-export function createPagePolling(poll, onError) {
-  let delay = workspacePolling.intervalMs;
+export function createPagePolling(poll, onError, interval = workspacePolling.intervalMs) {
+  let delay = interval;
   let stopped = false;
   let timer;
   let pending;
@@ -23,7 +23,7 @@ export function createPagePolling(poll, onError) {
       if (stopped) return;
       try {
         await task();
-        delay = workspacePolling.intervalMs;
+        delay = interval;
       } catch (error) {
         if (stopped) return;
         delay = Math.min(2 * delay, workspacePolling.maxDelayMs);
