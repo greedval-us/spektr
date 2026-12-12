@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import AppSidebar from './AppSidebar.vue';
+import type { PageId } from '../resources/navigation.ts';
 
-const props = defineProps<{ page: string; collapsed: boolean }>();
-const emit = defineEmits<{ navigate: [page: string]; 'update:collapsed': [value: boolean]; server: [] }>();
+const props = defineProps<{ page: PageId; collapsed: boolean }>();
+const emit = defineEmits<{ navigate: [page: PageId]; 'update:collapsed': [value: boolean]; server: [] }>();
 const content = useTemplateRef<HTMLElement>('content');
 const menuLabel = computed(() => props.collapsed ? 'Развернуть меню' : 'Свернуть меню');
 
@@ -13,7 +14,7 @@ watch(() => props.page, async () => {
   if (!content.value?.contains(document.activeElement)) content.value?.focus({ preventScroll: true });
 });
 
-function navigate(page: string) {
+function navigate(page: PageId) {
   if (page === props.page) content.value?.focus({ preventScroll: true });
   emit('navigate', page);
 }

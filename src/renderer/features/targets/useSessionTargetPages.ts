@@ -2,6 +2,7 @@ import type { Ref } from 'vue';
 import type { Selection } from '../../api/types.ts';
 import { computed, shallowRef, watch } from 'vue';
 import { createPagePolling } from '../../shared/pagePolling.ts';
+import { membershipTabs } from '../../resources/navigation.ts';
 import { useSessionTargetQuery, type Category, type TargetStore } from './useSessionTargetQuery.ts';
 
 export function useSessionTargetPages(accountName: () => string, store: TargetStore, onSynced: () => void,
@@ -40,7 +41,7 @@ export function useSessionTargetPages(accountName: () => string, store: TargetSt
         const page = await store.load(account, kind, cursor, refresh, limit, criteria);
         if (!active || !page) return;
         error.value = '';
-        if (kind === 'joined' && 'memberships' in page && page.syncedAt && lastSyncedAt !== page.syncedAt) {
+        if (kind === membershipTabs.joined.id && 'memberships' in page && page.syncedAt && lastSyncedAt !== page.syncedAt) {
           lastSyncedAt = page.syncedAt;
           onSynced();
         }
@@ -63,8 +64,8 @@ export function useSessionTargetPages(accountName: () => string, store: TargetSt
     });
     if (!polling) return load().catch(report);
     refreshCurrent = () => polling.refresh(() => load(true));
-    if (refreshOnReturn) refreshCurrent();
-    else polling.refresh();
+    if (refreshOnReturn) void refreshCurrent();
+    else void polling.refresh();
     refreshOnReturn = false;
   }, { immediate: true });
 

@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { RulesApi, RuleInput } from '../../shared/desktop.ts' */
 /** @import { UnaryTransport, WireInput } from './wire.ts' */
+import { isCatalogText, canonicalName } from '../../shared/contracts/text.js';
 import { isCollectionNameSizeValid } from '../../shared/contracts/limits.js';
 import { isRulePriority, ruleLimits } from '../../shared/config/ruleCatalog.js';
 import { isPositiveId } from '../../shared/config/telegram.js';
@@ -44,7 +45,8 @@ function ruleKind(kind) {
 // Validate before protobuf encoding, which otherwise coerces strings and truncates numbers.
 /** @param {WireInput<'saveRule'>} [input] */
 function ruleRequest({ id, version, kind, value, priority, comment = '', collectionId } = {}) {
-  requireValid(typeof value === 'string' && typeof comment === 'string');
+  requireValid(isCatalogText(value) && isCatalogText(comment));
+  if (kind === 'phrase') value = canonicalName(value);
   requireValid(kind === 'sender' ? isPositiveId(value) : value.trim().length > 0);
   requireValid(typeof priority === 'number' && isRulePriority(priority));
   return { ...saveIdentity(id, version), kind: ruleKind(kind), value, priority, comment, collectionId: optionalId(collectionId) };
@@ -81,11 +83,11 @@ export function createCatalogActions({ unary, activeChannel }) {
     async saveCollection(input) {
       requireValid(input);
       const { id, name, version } = input;
-      requireValid(typeof name === 'string' && name.trim() && name.isWellFormed() && !name.includes('\0'));
+      requireValid(isCatalogText(name) && name.trim());
       if (!isCollectionNameSizeValid(name)) {
         throw TelegramError.invalidInput(telegramMessages.collectionTooLarge(ruleLimits.maxCollectionNameBytes));
       }
-      return unary('saveCollection', { ...saveIdentity(id, version), name: name.trim().normalize('NFC') });
+      return unary('saveCollection', { ...saveIdentity(id, version), name: canonicalName(name) });
     },
     deleteCollection(input) {
       return unary('deleteCollection', existingItem(input));

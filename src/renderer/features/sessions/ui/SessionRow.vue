@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Session } from '../../../api/types.ts';
 import type { SessionDialogKind } from '../useSessionDialogs.ts';
-import { pages } from '../../../resources/navigation.js';
+import { pages } from '../../../resources/navigation.ts';
 import { cleanupText } from '../../../resources/sessionCleanup.js';
 import { deleteSessionText, sessionText } from '../../../resources/sessions.js';
 import { accountLabel } from '../../../resources/workspace.js';

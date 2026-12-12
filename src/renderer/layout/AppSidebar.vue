@@ -2,11 +2,11 @@
 import { computed } from 'vue';
 import { useConnectionStore } from '../stores/connection.ts';
 import { matchesText } from '../resources/matches.js';
-import { pages, serverIndicator } from '../resources/navigation.js';
+import { pages, serverIndicator, settingsTabs, tabId, type PageId } from '../resources/navigation.ts';
 import { useMatchesStore } from '../features/matches/stores/matches.ts';
 
-const props = defineProps<{ page: string; collapsed: boolean }>();
-const emit = defineEmits<{ navigate: [page: string]; server: [] }>();
+const props = defineProps<{ page: PageId; collapsed: boolean }>();
+const emit = defineEmits<{ navigate: [page: PageId]; server: [] }>();
 const connection = useConnectionStore();
 const status = computed(() => {
   const state = connection.access;
@@ -63,7 +63,7 @@ const badge = computed(() => props.collapsed && unread.value.length > 2 ? '99+' 
             :class="{ 'nav-unread-long': !collapsed && unread.length > 3 }" aria-hidden="true">{{ badge }}</span>
         </button>
       </div>
-      <a href="#settings-tab-server" class="server-indicator" :data-connection="status"
+      <a :href="'#' + tabId(pages.settings.id, settingsTabs.server.id)" class="server-indicator" :data-connection="status"
         :aria-label="serverIndicator[status] + '. ' + serverIndicator.settings"
         :title="serverIndicator[status] + ' · ' + serverIndicator.settings" @click.prevent="emit('server')">
         <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"

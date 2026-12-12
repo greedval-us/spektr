@@ -27,7 +27,7 @@ export function useChatSelection(accountName: () => string, snapshotUserId: Watc
 
   function configure(chat?: Membership) {
     const chatIds = chat ? [chat.chatId] : [...chosen.value];
-    const userId = toValue(snapshotUserId);
+    const userId = toValue<string | undefined>(snapshotUserId);
     if (!userId || !chatIds.length) return;
     selection.value = { accountName: accountName(), userId, chatIds };
   }

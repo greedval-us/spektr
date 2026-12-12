@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { get } from 'node:http';
+import { get, IncomingMessage } from 'node:http';
 import { isIP } from 'node:net';
 import { isValidPort, isValidTls } from '../../shared/config/network.js';
 import { HEALTH_RESPONSE_MAX_BYTES, REQUEST_TIMEOUT } from '../config/transport.js';
@@ -24,20 +24,26 @@ async function checkHealth({ ip, port }) {
       hostname: ip, port, path: healthEndpoint.path, headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT.healthMs),
     });
-    const [response] = await once(request, 'response');
+    /** @type {unknown[]} */
+    const args = await once(request, 'response');
+    const response = args[0];
+    if (!(response instanceof IncomingMessage)) return 'invalid_response';
     try {
       const { ok, unavailable } = healthEndpoint;
       if (response.statusCode !== ok.code && response.statusCode !== unavailable.code) return 'invalid_response';
       const chunks = [];
       let size = 0;
       for await (const chunk of response) {
+        if (!Buffer.isBuffer(chunk)) return 'invalid_response';
         size += chunk.length;
         if (size > HEALTH_RESPONSE_MAX_BYTES) return 'invalid_response';
         chunks.push(chunk);
       }
+      /** @type {unknown} */
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if (response.statusCode === ok.code && body?.status === ok.status) return 'connected';
-      if (response.statusCode === unavailable.code && body?.status === unavailable.status) return unavailable.status;
+      if (!body || typeof body !== 'object' || !('status' in body)) return 'invalid_response';
+      if (response.statusCode === ok.code && body.status === ok.status) return 'connected';
+      if (response.statusCode === unavailable.code && body.status === unavailable.status) return unavailable.status;
       return 'invalid_response';
     } finally {
       response.destroy();

@@ -26,7 +26,7 @@ export function useSessionDialogs(sessions: Readonly<Ref<Session[]>>, fallbackBu
     const { kind, accountName, userId, revision } = dialog.value;
     const current = rows.find(session => session.accountName === accountName);
     if (!current || current.userId !== userId || current.revision !== revision ||
-        (kind === 'delete' && current.connected) || (kind === 'cleanup' && !current.connected)) closeDialog();
+        (kind === 'delete' && current.connected) || (kind === 'cleanup' && !current.connected)) return closeDialog();
   });
 
   return { dialog, openDialog, closeDialog };

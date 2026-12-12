@@ -1110,5 +1110,47 @@ test('invalid server statuses and missing membership data are reported as data l
     () => telegram.getSessionMembership({ ...account, chatId: '-21' }),
     () => telegram.listSessionErrors(account),
   ]) await assert.rejects(request, { publicCode: 'DATA_LOSS' });
-  assert.equal((await telegram.getSessionCleanup(account)).status, 'succeeded');
+  assert.equal((await telegram.getSessionCleanup({ ...account, expectedUserId: '11' })).status, 'succeeded');
+});
+
+test('cleanup preview requires the selected Telegram identity and rejects a mismatched reply', async t => {
+  const { telegram, port } = await fixture(t, {
+    previewSessionCleanupChecked({ request }, done) {
+      assert.equal(request.expectedUserId, '11');
+      done(null, { accountName: request.accountName, userId: '22', previewId: 'plan' });
+    },
+  });
+  await telegram.configure({ port, token, tls: false });
+  assert.throws(() => telegram.previewSessionCleanup({ accountName: 'reader' }));
+  await assert.rejects(telegram.previewSessionCleanup({ accountName: 'reader', expectedUserId: '11' }),
+    { code: grpc.status.DATA_LOSS });
+});
+
+test('a session list version reuses only a snapshot from the same channel', async t => {
+  const sent = [];
+  const { telegram, port } = await fixture(t, {
+    ping(_call, done) { done(null, {}); },
+    listSessions({ request }, done) {
+      sent.push(request.knownVersion);
+      done(null, { version: 'v1', sessions: request.knownVersion ? [] : [participating] });
+    },
+  });
+  const login = () => telegram.configure({ port, token, tls: false });
+  await login();
+  assert.deepEqual(await telegram.listSessions(), { sessions: [participating] });
+  assert.deepEqual(await telegram.listSessions(), { sessions: [participating] });
+  await login();
+  assert.deepEqual(await telegram.listSessions(), { sessions: [participating] });
+  assert.deepEqual(sent, ['', 'v1', '']);
+});
+
+test('malformed and NFC-expanded rules are checked before protobuf transmission', async t => {
+  const { telegram, port, received } = await fixture(t);
+  await telegram.configure({ port, token, tls: false });
+  const before = received.length;
+  const rule = { kind: 'phrase', value: 'ok', priority: 1 };
+  assert.throws(() => telegram.saveRule({ ...rule, value: '\ud800' }));
+  assert.throws(() => telegram.saveRule({ ...rule, comment: '\ud800' }));
+  await assert.rejects(telegram.saveRule({ ...rule, value: 'x\u0344'.repeat(1650) }), { code: grpc.status.INVALID_ARGUMENT });
+  assert.equal(received.length, before);
 });

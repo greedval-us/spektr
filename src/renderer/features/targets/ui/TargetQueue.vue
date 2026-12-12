@@ -3,7 +3,7 @@ import type { Target } from '../../../api/types.ts';
 import type { PageDirection } from '../../../shared/cursorPagination.ts';
 import { targetStatus } from '../../../../shared/contracts/targets.js';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { pages } from '../../../resources/navigation.js';
+import { pages } from '../../../resources/navigation.ts';
 import { queueText as text } from '../../../resources/targets.js';
 import { actions } from '../../../resources/workspace.js';
 import { useSessionsStore } from '../../sessions/stores/sessions.ts';

@@ -1,5 +1,5 @@
 import { captureFilters, membershipKinds } from '../../shared/config/capture.js';
-import { pages } from './navigation.js';
+import { pages } from './navigation.ts';
 
 export const captureText = {
   title: 'Сбор сообщений',

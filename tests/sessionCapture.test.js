@@ -218,6 +218,54 @@ test('a changed candidate scenario requires review before the client can assign 
   assert.deepEqual(applied, [2]);
 });
 
+test('a catalog poll never silently upgrades a scenario chosen for a mixed selection', async t => {
+  let version = '1';
+  const writes = [];
+  const { form } = await openForm(t, {
+    getChatCapture: async () => ({ memberships: [{ ...first, scenarioId: '3', scenarioVersion: version }, second] }),
+    listCaptureScenarios: async () => ({ scenarios: [{ id: '3', version }], collections: [] }),
+    setChatCapture: async input => writes.push(input.expectedScenarioVersion),
+  });
+  form.scenarioId.value = '3';
+  assert.equal(form.canApply.value, true);
+  version = '2';
+  t.mock.timers.tick(workspacePolling.intervalMs);
+  await setImmediate();
+  assert.equal(form.scenarios.selected.value.version, '2');
+  assert.ok(form.review.value);
+  await form.apply();
+  assert.deepEqual(writes, []);
+  form.acknowledge();
+  await form.apply();
+  assert.deepEqual(writes, ['2']);
+});
+
+test('a failed chat recheck cannot bypass scenario review after a write conflict', async t => {
+  let version = '1', reads = 0;
+  const writes = [];
+  const { form } = await openForm(t, {
+    getChatCapture: async () => {
+      if (++reads === 3) throw new Error('recheck failed');
+      return { memberships: [first, second] };
+    },
+    listCaptureScenarios: async () => ({ scenarios: [{ id: '3', version }], collections: [] }),
+    setChatCapture: async input => {
+      writes.push(input.expectedScenarioVersion);
+      if (input.expectedScenarioVersion !== version) throw new DesktopError('conflict', 'ABORTED');
+    },
+  });
+  form.scenarioId.value = '3';
+  version = '2';
+  await form.apply();
+  assert.equal(form.error.value, 'recheck failed');
+  assert.ok(form.review.value);
+  await form.apply();
+  assert.deepEqual(writes, ['1']);
+  form.acknowledge();
+  await form.apply();
+  assert.deepEqual(writes, ['1', '2']);
+});
+
 test('an unversioned scenario cannot be assigned, but removing a scenario requires no version', async t => {
   const writes = [];
   const { form, applied } = await openForm(t, {

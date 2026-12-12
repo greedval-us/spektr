@@ -2,11 +2,12 @@
 import { describeConnection, publishChanges } from './connectionView.js';
 import { connectionMessages } from '../resources/connection.js';
 import { attemptConnection } from './connectionAttempt.js';
+import { ConnectionLifecycle } from './connectionLifecycle.js';
 import { createDeviceEnrollment } from './deviceEnrollment.js';
 import { createReconnectSchedule } from './reconnectSchedule.js';
 import { sameServerAddress, serverAddress } from '../../shared/serverAddress.js';
 
-/** @import { ConnectionOptions, ConnectionPhase, ConnectionServices, Profile, Publish, ServerTarget } from './ports.ts' */
+/** @import { ConnectionOptions, ConnectionServices, Profile, Publish, ServerTarget } from './ports.ts' */
 
 /** @param {ServerTarget | null | undefined} previous @param {ServerTarget | null} next */
 function sameTarget(previous, next) {
@@ -20,13 +21,8 @@ class AutoConnection {
   #notify;
   /** @type {ServerTarget | null | undefined} */
   #target;
-  /** @type {ConnectionPhase} */
-  #phase = { kind: 'idle' };
+  #lifecycle = new ConnectionLifecycle();
   #message = '';
-  #probeTimedOut = false;
-
-  get #stopped() { return this.#phase.kind === 'stopped'; }
-  get #profileUnavailable() { return this.#phase.kind === 'unavailable'; }
 
   /** @param {ConnectionServices} services @param {Publish} publish */
   constructor(services, publish) {
@@ -40,56 +36,52 @@ class AutoConnection {
   sync = () => Boolean(this.#syncProfile());
 
   wake = () => {
-    if (this.#syncProfile() && this.#target && this.#phase.kind === 'idle') this.#schedule.wake();
+    if (this.#syncProfile() && this.#target && this.#lifecycle.phase === 'idle') this.#schedule.wake();
     return this.state();
   };
 
   invalidate = () => {
-    if (this.#stopped) return;
+    if (this.#lifecycle.stopped) return;
     this.#cancel();
     this.#notify();
-    if ((this.#target || this.#profileUnavailable) && !this.#stopped) this.#schedule.wake();
+    if ((this.#target || this.#lifecycle.unavailable) && !this.#lifecycle.stopped) this.#schedule.wake();
   };
 
   stop = () => {
-    if (this.#stopped) return;
+    if (this.#lifecycle.stopped) return;
     this.#cancel('stopped');
     this.#services.enrollment.clear();
   };
 
   /** @param {Profile} [snapshot] */
   #describe(snapshot) {
-    return describeConnection(this.#services, { target: this.#target, unavailable: this.#profileUnavailable,
+    return describeConnection(this.#services, { target: this.#target, unavailable: this.#lifecycle.unavailable,
       message: this.#message }, snapshot);
   }
 
   /** @param {'idle' | 'unavailable' | 'stopped'} [next] */
-  #cancel(next = this.#profileUnavailable ? 'unavailable' : 'idle') {
-    const previous = this.#phase;
-    this.#phase = { kind: next };
+  #cancel(next = this.#lifecycle.unavailable ? 'unavailable' : 'idle') {
     this.#schedule.cancel();
-    if (previous.kind === 'connecting') previous.controller.abort();
-    this.#probeTimedOut = false;
+    this.#lifecycle.cancel(next);
     this.#message = '';
     try { this.#services.telegram.reset(); }
     catch { this.#message = connectionMessages.reconnecting; }
   }
 
   #syncProfile() {
-    if (this.#stopped) return;
+    if (this.#lifecycle.stopped) return;
     const { store, enrollment } = this.#services;
     let snapshot, next;
     try {
       snapshot = store.readConnectionSnapshot?.();
       next = snapshot ? snapshot.target : store.readServerTarget();
     } catch {
-      if (!this.#profileUnavailable) this.#cancel('unavailable');
+      if (!this.#lifecycle.unavailable) this.#cancel('unavailable');
       this.#notify();
-      if (!this.#stopped) this.#schedule.afterAttempt(true);
+      if (!this.#lifecycle.stopped) this.#schedule.afterAttempt(true);
       return;
     }
-    const recovered = this.#profileUnavailable;
-    if (recovered) this.#phase = { kind: 'idle' };
+    const recovered = this.#lifecycle.recover();
     if (!sameTarget(this.#target, next)) {
       enrollment.clear();
       this.#target = next;
@@ -99,25 +91,22 @@ class AutoConnection {
   }
 
   async #tick() {
-    if (this.#phase.kind === 'connecting') return;
+    if (this.#lifecycle.phase === 'connecting') return;
     const profile = this.#syncProfile();
-    if (!profile || !this.#target || this.#stopped) return;
-    const current = new AbortController();
-    this.#phase = { kind: 'connecting', controller: current };
+    if (!profile || !this.#target || this.#lifecycle.stopped) return;
+    const signal = this.#lifecycle.begin();
+    if (!signal) return;
     let result;
     try {
-      result = await attemptConnection({ ...this.#services, ...profile }, this.#target, current.signal, this.#probeTimedOut);
+      result = await attemptConnection({ ...this.#services, ...profile }, this.#target, signal, this.#lifecycle.probeTimedOut);
     } catch {
       // Failure handling itself can encounter a locked profile.
-      result = { success: false, probeTimedOut: this.#probeTimedOut, message: connectionMessages.endpointSaveFailed };
+      result = { success: false, probeTimedOut: this.#lifecycle.probeTimedOut, message: connectionMessages.endpointSaveFailed };
     }
-    // A cancelled attempt may finish after a replacement has started.
-    if (this.#phase.kind !== 'connecting' || this.#phase.controller !== current || !result) return;
-    this.#phase = { kind: 'idle' };
-    this.#probeTimedOut = result.probeTimedOut;
+    if (!result || !this.#lifecycle.complete(signal, result)) return;
     this.#message = result.message;
     const published = this.#notify(result.snapshot);
-    if (this.#target && !this.#stopped) {
+    if (this.#target && !this.#lifecycle.stopped) {
       this.#schedule.afterAttempt(!result.success || !published, this.#services.enrollment.approvalCode);
     }
   }

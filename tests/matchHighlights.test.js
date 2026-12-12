@@ -6,10 +6,10 @@ const phrase = (value, matchedText) => ({ kind: 'phrase', value, matchedText });
 const marked = parts => parts.filter(part => part.marked).map(part => part.text);
 const content = parts => parts.map(part => part.text).join('');
 
-test('marks saved phrase forms in their original case, ignoring sender IDs', () => {
+test('marks both the literal rule and its saved form in their original case, ignoring sender IDs', () => {
   const message = 'Встреча. На ВСТРЕЧУ и встречу 90555.';
   const body = matchBody(message, [phrase('встреча', 'встречу'), { kind: 'sender', value: '90555' }]);
-  assert.deepEqual(marked(body.full), ['ВСТРЕЧУ', 'встречу']);
+  assert.deepEqual(marked(body.full), ['Встреча', 'ВСТРЕЧУ', 'встречу']);
   assert.equal(content(body.full), message);
   assert.equal(body.truncated, false);
 });
@@ -74,4 +74,18 @@ test('an overlap crossing the edge expands the context without omitting later hi
   assert.deepEqual(marked(body.preview), ['abcdefg', 'END']);
   assert.equal(content(body.preview), '…' + message.slice(148, 348) + '…');
   assert.equal(content(body.full), message);
+});
+
+test('Russian stem evidence belongs to whole words, not a substring inside another word', () => {
+  const message = 'Настройки обновлены. Сроки стройки изменились. Стройка продолжается.';
+  const body = matchBody(message, [phrase('стройка', 'стройки')]);
+  assert.deepEqual(marked(body.full), ['стройки', 'Стройка']);
+  assert.equal(content(body.full), message);
+});
+
+test('Russian stem highlighting respects boundaries, normalized letters and legacy literals', () => {
+  const text = 'Е\u0308лочки заёлочки ёлочками ёлочки_2';
+  const reasons = [phrase('ёлочка', 'ёлочки')];
+  assert.deepEqual(marked(matchBody(text, reasons).full), ['Е\u0308лочки', 'ёлочками']);
+  assert.deepEqual(marked(matchBody('Настройки', [phrase('стройки')]).full), ['стройки']);
 });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Access } from '../../../api/types.ts';
-import { pages } from '../../../resources/navigation.js';
+import { pages } from '../../../resources/navigation.ts';
 import { connectionText } from '../../../resources/settings.js';
 import ConnectionPrompt from '../../../layout/ConnectionPrompt.vue';
 import SessionPanel from './SessionPanel.vue';

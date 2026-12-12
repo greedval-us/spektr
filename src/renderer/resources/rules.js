@@ -1,11 +1,6 @@
 import { ruleLimits } from '../../shared/config/ruleCatalog.js';
 import { MAX_TARGET_ID } from '../../shared/config/telegram.js';
 
-export const ruleTabs = [
-  { id: 'entries', label: 'Записи' },
-  { id: 'collections', label: 'Коллекции' },
-];
-
 export const rulesText = {
   add: 'Добавить запись',
   edit: 'Изменить',

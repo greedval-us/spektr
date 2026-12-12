@@ -1,9 +1,4 @@
 /** @import { MembershipPage, SessionsApi } from '../api/types.ts' */
-export const membershipTabs = [
-  { id: 'joined', label: 'Вступила' },
-  { id: 'waiting', label: 'Ожидают вступления' },
-];
-
 /** @param {string} accountName */
 export const connectedNotice = accountName => 'Сессия «' + accountName + '» подключена.';
 
@@ -50,6 +45,7 @@ export const loginFields = /** @type {const} */ ({
 export const sessionText = {
   manage: 'Управление сессиями',
   list: 'Список сессий',
+  pages: 'Страницы списка сессий',
   search: 'Найти сессию',
   filter: 'Фильтр активности',
   filters: { all: 'Все', active: 'Активные', inactive: 'Неактивные' },

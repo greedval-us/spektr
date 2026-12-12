@@ -20,7 +20,7 @@ export function useMatchPages(store: ReturnType<typeof useMatchesStore>) {
     polling?.stop();
     polling = createPagePolling(() => read(), cause => { error.value = cause.message || text.loadFailed; });
     if (delay) debounce = setTimeout(() => polling.refresh(), delay);
-    else polling.refresh();
+    else void polling.refresh();
   }
 
   function filter<Key extends keyof MatchFilters>(key: Key, value: MatchFilters[Key], delay = 0) {
@@ -31,7 +31,7 @@ export function useMatchPages(store: ReturnType<typeof useMatchesStore>) {
 
   function refresh(direction: PageDirection = 'current') {
     clearTimeout(debounce);
-    polling.refresh(() => read(direction));
+    return polling.refresh(() => read(direction));
   }
 
   onMounted(() => startPolling());

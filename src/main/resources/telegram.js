@@ -78,6 +78,10 @@ export const rpcMethodMessages = Object.freeze({
   listRules: { [grpc.status.DATA_LOSS]: incompleteCatalog },
   streamRules: catalogStreamErrors,
   streamCaptureScenarios: catalogStreamErrors,
+  previewSessionCleanupChecked: {
+    [grpc.status.ABORTED]: sessionChanged,
+    [grpc.status.UNIMPLEMENTED]: 'Для безопасной очистки диалогов обновите Spektr Server.',
+  },
   deleteSessionChecked: {
     [grpc.status.UNIMPLEMENTED]: telegramMessages.updateSessionServer,
     [grpc.status.FAILED_PRECONDITION]: 'Сессия активна или ещё выполняет операцию. Обновите список сессий.',

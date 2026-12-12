@@ -20,16 +20,36 @@ function cleanupProgress(progress) {
 
 /** @param {UnaryTransport} transport @returns {SessionsApi} */
 export function createSessionActions({ unary, activeChannel }) {
+  /** @type {WeakMap<object, WireOutput<'listSessions'>>} */
+  const snapshots = new WeakMap();
   return {
-    listSessions: () => unary('listSessions', {}),
+    async listSessions() {
+      const channel = activeChannel();
+      const previous = snapshots.get(channel);
+      const page = await unary('listSessions', { knownVersion: previous?.version ?? '' }, channel);
+      if (page.version && previous?.version === page.version) return { sessions: previous.sessions };
+      if (page.version) snapshots.set(channel, page);
+      else snapshots.delete(channel);
+      return { sessions: page.sessions };
+    },
     listSessionErrors: input => unary('listSessionErrors', sessionErrorQuery(input)).then(sessionErrorPage),
-    previewSessionCleanup: input => unary('previewSessionCleanup',
-      { accountName: readAccountName(input) }, activeChannel(), REQUEST_TIMEOUT.cleanupPreviewMs),
+    previewSessionCleanup(input) {
+      const accountName = readAccountName(input);
+      const expectedUserId = readExpectedUserId(input);
+      return unary('previewSessionCleanupChecked', { accountName, expectedUserId }, activeChannel(), REQUEST_TIMEOUT.cleanupPreviewMs)
+        .then(plan => {
+          if (plan.accountName !== accountName || plan.userId !== expectedUserId || !plan.previewId) {
+            throw TelegramError.invalidResponse();
+          }
+          return plan;
+        });
+    },
     cleanSession: input => unary('cleanSession', {
       accountName: readAccountName(input), previewId: field(input?.previewId, TELEGRAM_LIMIT.cleanupIdBytes),
     }).then(cleanupProgress),
     getSessionCleanup: input => unary('getSessionCleanup', {
-      accountName: readAccountName(input), jobId: input?.jobId ? field(input.jobId, TELEGRAM_LIMIT.cleanupIdBytes) : '',
+      accountName: readAccountName(input), expectedUserId: readExpectedUserId(input),
+      jobId: input?.jobId ? field(input.jobId, TELEGRAM_LIMIT.cleanupIdBytes) : '',
     }).then(cleanupProgress),
     connectSession: input => unary('connectSession', { accountName: readAccountName(input) }),
     async deleteSession(input) {

@@ -1,15 +1,17 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="Id extends string">
+import { tabId, panelId } from '../resources/navigation.ts';
+
 const props = defineProps<{
-  tabs: readonly { id: string; label: string }[];
+  tabs: readonly { id: Id; label: string }[];
   idPrefix: string;
   label: string;
 }>();
-const active = defineModel<string>({ required: true });
+const active = defineModel<NoInfer<Id>>({ required: true });
 
 function moveFocus(event: KeyboardEvent) {
   const ids = props.tabs.map(tab => tab.id);
   const index = ids.indexOf(active.value);
-  let target: string | undefined;
+  let target: Id | undefined;
   switch (event.key) {
     case 'Home': target = ids[0]; break;
     case 'End': target = ids.at(-1); break;
@@ -20,14 +22,14 @@ function moveFocus(event: KeyboardEvent) {
   if (!target) return;
   event.preventDefault();
   active.value = target;
-  document.getElementById(props.idPrefix + '-tab-' + target)?.focus();
+  document.getElementById(tabId(props.idPrefix, target))?.focus();
 }
 </script>
 
 <template>
   <div class="section-tabs" role="tablist" :aria-label="label" @keydown="moveFocus">
-    <button v-for="tab in tabs" :id="idPrefix + '-tab-' + tab.id" :key="tab.id" type="button"
-      class="ui-button" role="tab" :aria-controls="idPrefix + '-panel-' + tab.id"
+    <button v-for="tab in tabs" :id="tabId(idPrefix, tab.id)" :key="tab.id" type="button"
+      class="ui-button" role="tab" :aria-controls="panelId(idPrefix, tab.id)"
       :aria-selected="active === tab.id" :tabindex="active === tab.id ? 0 : -1"
       @click="active = tab.id">{{ tab.label }}</button>
   </div>

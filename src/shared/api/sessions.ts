@@ -22,9 +22,9 @@ export interface SessionsApi {
   }>;
   setParticipation(input: Account & { enabled: boolean; expectedUserId: string }): Promise<Session>;
   listSessionErrors(input: Account & Cursor): Promise<{ entries: SessionErrorEntry[]; nextBeforeId: string }>;
-  previewSessionCleanup(input: Account): Promise<CleanupPreview>;
+  previewSessionCleanup(input: Account & { expectedUserId: string }): Promise<CleanupPreview>;
   cleanSession(input: Account & { previewId: string }): Promise<CleanupProgress>;
-  getSessionCleanup(input: Account & { jobId?: string }): Promise<CleanupProgress>;
+  getSessionCleanup(input: Account & { expectedUserId: string; jobId?: string }): Promise<CleanupProgress>;
 }
 
 export type LoginStep = { connected: ConnectedSession; challenge?: never }

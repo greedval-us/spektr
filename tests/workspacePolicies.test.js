@@ -73,7 +73,7 @@ test('a lost cleanup reply recovers only the same job and never repeats the star
     async cleanSession() { starts++; throw original; },
     async getSessionCleanup({ accountName, jobId }) { return { accountName, jobId, status: 'running' }; },
   };
-  const request = { accountName: 'reader', previewId: '42' };
+  const request = { accountName: 'reader', expectedUserId: '73', previewId: '42' };
   assert.equal((await startOrRecoverCleanup(api, request, () => true)).jobId, '42');
   api.getSessionCleanup = async () => ({ accountName: 'reader', jobId: 'other', status: 'running' });
   await assert.rejects(startOrRecoverCleanup(api, request, () => true), error => error === original);
@@ -81,11 +81,13 @@ test('a lost cleanup reply recovers only the same job and never repeats the star
 });
 
 test('cleanup previews and progress belong to the selected account and job', () => {
-  const preview = { accountName: 'reader', previewId: '42' };
+  const preview = { accountName: 'reader', previewId: '42', userId: '73' };
   const progress = { accountName: 'reader', jobId: '42', status: 'running' };
-  assert.equal(validatePreview(preview, 'reader'), preview);
-  assert.throws(() => validatePreview(preview, 'other'));
-  assert.throws(() => validatePreview({ accountName: 'reader' }, 'reader'));
+  assert.equal(validatePreview(preview, 'reader', '73'), preview);
+  assert.throws(() => validatePreview(preview, 'reader', '74'));
+  assert.throws(() => validatePreview({ ...preview, userId: '' }, 'reader', '73'));
+  assert.throws(() => validatePreview(preview, 'other', '73'));
+  assert.throws(() => validatePreview({ accountName: 'reader', userId: '73' }, 'reader', '73'));
   assert.match(cleanupReason({ reasonCode: 'rate_limited', reason: 'legacy' }), /Telegram/);
   assert.equal(cleanupReason({ reasonCode: 'future', reason: 'legacy' }), 'legacy');
   assert.throws(() => validateProgress(progress, 'other', '42'));
@@ -101,13 +103,14 @@ test('queued cleanup jobs keep polling the same job until completion without a n
   const requested = [];
   globalThis.window = { spektrTelegram: {
     async getSessionCleanup(input) {
+      assert.equal(input.expectedUserId, '73');
       requested.push(input.jobId);
       return { accountName: 'reader', jobId: '42', status: statuses.shift() };
     },
     previewSessionCleanup: assert.fail,
   } };
   t.after(() => { scope.stop(); delete globalThis.window; });
-  const cleanup = scope.run(() => useSessionCleanup('reader', () => {}));
+  const cleanup = scope.run(() => useSessionCleanup('reader', '73', () => {}));
   await cleanup.inspect(true);
   assert.equal(cleanup.progress.value.status, 'queued');
   for (const status of ['running', 'succeeded', 'succeeded']) {

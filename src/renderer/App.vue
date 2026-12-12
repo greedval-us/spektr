@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import ApplicationLayout from './layout/ApplicationLayout.vue';
-import { pages, settingsTabs } from './resources/navigation.js';
+import { groupTabs, pages, settingsTabs, type GroupTab, type PageId, type SettingsTab } from './resources/navigation.ts';
 import { connectionText } from './resources/settings.js';
 import SettingsView from './settings/SettingsView.vue';
 import { useConnectionStore } from './stores/connection.ts';
@@ -23,24 +23,24 @@ watch([workspaceKey, () => connection.access?.configured], ([, configured], _, o
   if (!configured) return;
   const polling = createPagePolling(matches.readUnreadCount, () => {}, workspacePolling.unreadIntervalMs);
   onCleanup(polling.stop);
-  polling.refresh();
+  void polling.refresh();
 }, { immediate: true, flush: 'sync' });
-const page = ref(pages.sessions.id);
-const settingsTab = ref(settingsTabs.general.id);
-const groupsTab = ref('queue');
-const returnTo = ref<{ page: string; createSession: boolean } | null>(null);
+const page = ref<PageId>(pages.sessions.id);
+const settingsTab = ref<SettingsTab>(settingsTabs.general.id);
+const groupsTab = ref<GroupTab>(groupTabs.queue.id);
+const returnTo = ref<{ page: PageId; createSession: boolean } | null>(null);
 const pendingLogin = ref(false);
 const returnLabel = computed(() => {
   const source = Object.values(pages).find(item => item.id === returnTo.value?.page);
   return source && 'returnLabel' in source ? source.returnLabel : pages.sessions.returnLabel;
 });
 
-function navigate(destination: string) {
+function navigate(destination: PageId) {
   if (page.value === destination) return;
   returnTo.value = null;
   pendingLogin.value = false;
   page.value = destination;
-  connection.refresh();
+  void connection.refresh();
 }
 
 function showServer() {
@@ -72,10 +72,7 @@ watchEffect(() => {
   const { theme, fontFamily, fontSize, palette } = preferences.settings;
   Object.assign(document.documentElement.dataset, { theme, fontFamily, fontSize, palette });
 });
-onMounted(() => {
-  preferences.load();
-  connection.start();
-});
+onMounted(() => Promise.all([preferences.load(), connection.start()]));
 onBeforeUnmount(connection.stop);
 </script>
 
@@ -96,7 +93,7 @@ onBeforeUnmount(connection.stop);
         @open-connection="openConnection()" />
       <MatchesView v-else-if="page === pages.matches.id" :access="connection.access" :restoring="connection.restoring"
         @open-connection="openConnection()" />
-      <SessionsView v-else :access="connection.access" :restoring="connection.restoring" :pending-login="pendingLogin"
+      <SessionsView v-else-if="page === pages.sessions.id" :access="connection.access" :restoring="connection.restoring" :pending-login="pendingLogin"
         @open-connection="openConnection" @login-opened="pendingLogin = false" />
     </div>
   </ApplicationLayout>
