@@ -3,7 +3,7 @@ import { TelegramError } from './errors.js';
 import { membershipFilters } from './capture.js';
 import { importTargets } from './import-targets.js';
 import { readReference } from './target-requests.js';
-import { readAccountName, readChatId, readTargetId, targetPage } from './validation.js';
+import { readAccountName, readChatId, readExpectedUserId, readTargetId, targetPage } from './validation.js';
 
 export { parseTargetLines } from './import-targets.js';
 
@@ -14,7 +14,9 @@ export function createTargetActions(transport) {
     retryTarget: input => unary('retryTarget', { id: readTargetId(input) }),
     deleteTarget(input) {
       if (input?.id !== undefined) {
-        if (input.accountName !== undefined || input.chatId !== undefined) throw new TelegramError(telegramMessages.invalidField);
+        if (input.accountName !== undefined || input.chatId !== undefined || input.expectedUserId !== undefined) {
+          throw TelegramError.invalidInput();
+        }
         const selection = { id: readTargetId(input) };
         if (input.expectedAccountName !== undefined) selection.expectedAccountName = input.expectedAccountName === ''
           ? '' : readAccountName({ accountName: input.expectedAccountName });
@@ -22,8 +24,10 @@ export function createTargetActions(transport) {
           ? '' : readChatId({ chatId: input.expectedChatId });
         return unary('deleteTarget', selection);
       }
-      if (input?.expectedAccountName !== undefined || input?.expectedChatId !== undefined) throw new TelegramError(telegramMessages.invalidField);
-      return unary('deleteTarget', { membership: { accountName: readAccountName(input), chatId: readChatId(input) } });
+      if (input?.expectedAccountName !== undefined || input?.expectedChatId !== undefined) throw TelegramError.invalidInput();
+      return unary('leaveMembershipChecked', {
+        accountName: readAccountName(input), chatId: readChatId(input), expectedUserId: readExpectedUserId(input),
+      });
     },
     listTargets: input => unary('listTargets', targetPage(input)),
     listSessionTargets(input) {

@@ -1,4 +1,6 @@
 import { targetStatus } from '../../shared/contracts/targets.js';
+import { targetImportLimits } from '../../shared/config/targetImport.js';
+import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 
 export const groupTabs = [
   { id: 'queue', label: 'Очередь' },
@@ -80,7 +82,8 @@ export const queueText = {
   approvalHint: 'Заявка отправлена. Сервер проверит, одобрил ли её администратор.',
   invalidResult: 'Не удалось проверить результат. Обновите список.',
   confirmTitle: name => 'Удалить «' + name + '»?',
-  confirmLeave: (name, account) => 'Выйти из «' + name + '» в сессии «' + account + '»?',
+  confirmLeave: (name, account, userId) => `Выйти из «${name}» в сессии «${account}» (ID ${userId})?`,
+  missingIdentity: 'Сервер не передал ID аккаунта. Обновите Spektr Server и заново откройте список групп.',
   cancelTarget: 'Сервер уберёт запись из очереди и отменит новые попытки вступления.',
   cancelAndLeave: account => 'Сервер уберёт запись из очереди. Если сессия «' + account + '» состоит в этом чате, она выйдет из него.',
   leaveEffect: 'Сервер выполнит выход, когда сессия будет подключена. Ход удаления можно посмотреть в очереди.',
@@ -99,6 +102,7 @@ export const importText = {
   submitting: 'Добавляем…',
   submit: 'Добавить в очередь',
   showQueue: 'Перейти в очередь',
+  tooLarge: `Разделите список на части до ${targetImportLimits.maxLines.toLocaleString('ru-RU')} строк и ${targetImportLimits.maxCodeUnits.toLocaleString('ru-RU')} знаков каждая. Список остался в поле ввода.`,
   summary({ accepted, duplicates, remaining }) {
     const parts = ['Принято — ' + accepted + '.'];
     if (duplicates) parts.push('Повторы — ' + duplicates + '.');
@@ -106,5 +110,10 @@ export const importText = {
     return parts.join(' ');
   },
   failures: count => 'Строки с ошибками (' + count + ')',
-  failure: ({ line, reference, message }) => 'Строка ' + line + ' — ' + reference + '. ' + message,
+  failurePages: 'Страницы ошибок импорта',
+  failure({ line, reference, message }) {
+    const max = TELEGRAM_LIMIT.targetReferenceCodeUnits;
+    const preview = reference.length > max ? reference.slice(0, max).toWellFormed() + '…' : reference;
+    return 'Строка ' + line + ' — ' + preview + '. ' + message;
+  },
 };

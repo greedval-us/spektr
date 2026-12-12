@@ -13,17 +13,26 @@ const telegramChannels = Object.freeze(Object.fromEntries([
 if (process.isMainFrame) {
   const { contextBridge, ipcRenderer } = require('electron');
 
-  async function requestState(channel, ...args) {
-    const result = await ipcRenderer.invoke(channel, ...args).catch(() => {
-      throw new Error('Не удалось связаться с главным окном Spektr.');
-    });
+  async function requestResult(channel, ...args) {
+    try {
+      return await ipcRenderer.invoke(channel, ...args);
+    } catch {
+      return { error: 'Не удалось связаться с главным окном Spektr.', code: 'UNKNOWN' };
+    }
+  }
+
+  function unwrap(result) {
     if (result.error) throw new Error(result.error);
     return result.state;
   }
 
+  const requestState = (channel, ...args) => requestResult(channel, ...args).then(unwrap);
   const telegram = {};
+  const results = {};
   for (const [action, channel] of Object.entries(telegramChannels)) {
-    telegram[action] = noInput.has(action) ? () => requestState(channel) : input => requestState(channel, input);
+    const bind = request => noInput.has(action) ? () => request(channel) : input => request(channel, input);
+    telegram[action] = bind(requestState);
+    results[action] = bind(requestResult);
   }
   contextBridge.exposeInMainWorld('spektrSettings', {
     read: () => ipcRenderer.invoke('spektr:settings:read'),
@@ -36,6 +45,8 @@ if (process.isMainFrame) {
   });
   contextBridge.exposeInMainWorld('spektrTelegram', {
     ...telegram,
+    // A plain reply preserves the status even when contextBridge copies only Error.message.
+    results,
     onAccessChanged(listener) {
       const handler = (_event, state) => listener(state);
       ipcRenderer.on('spektr:access-changed', handler);

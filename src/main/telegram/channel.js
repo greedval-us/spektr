@@ -4,12 +4,16 @@ import { createGrpcClient } from '../server/grpcClient.js';
 import { isLegacyOversize, rpcError, TelegramError } from './errors.js';
 import { encodeRequest, TelegramSessions } from './protocol.js';
 import { readMatchStream } from './match-stream.js';
+import { readCatalogStream } from './response-stream.js';
+
+const catalogs = new Map([['listRules', 'streamRules'], ['listCaptureScenarios', 'streamCaptureScenarios']]);
 
 export function createTelegramChannel(target, token) {
   const client = createGrpcClient(TelegramSessions, target);
   const metadata = new grpc.Metadata();
   metadata.set('authorization', 'Bearer ' + token);
   const calls = new Set();
+  const streaming = new Set();
   let supportsPing = true;
 
   async function invoke(name, request, deadline) {
@@ -29,11 +33,19 @@ export function createTelegramChannel(target, token) {
 
   async function unary(name, request, timeoutMs = REQUEST_TIMEOUT.unaryMs) {
     const deadline = Date.now() + timeoutMs;
+    const stream = catalogs.get(name);
+    const readCatalog = () => readCatalogStream(stream, client, request, metadata, deadline, calls);
+    if (stream && streaming.has(name)) return readCatalog();
     while (true) {
       try {
         return await invoke(name, request, deadline);
       } catch (error) {
         if (error instanceof TelegramError) throw error;
+        if (stream && (error.code === grpc.status.OUT_OF_RANGE || isLegacyOversize(error))) {
+          const page = await readCatalog();
+          streaming.add(name);
+          return page;
+        }
         if (name === 'listMatches') {
           if (error.code === grpc.status.OUT_OF_RANGE) {
             return readMatchStream(client, request, metadata, deadline, calls);

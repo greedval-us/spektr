@@ -144,7 +144,7 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   await click('[data-membership-open="-1002"]');
   await settle(() => !!document.querySelector('[data-membership-leave="-1002"]'));
   await click('[data-membership-leave="-1002"]');
-  await settle(() => document.querySelector('dialog[data-target-confirm]')?.innerText.includes('desktop') &&
+  await settle(() => document.querySelector('dialog[data-target-confirm]')?.innerText.includes('«desktop» (ID 42)') &&
     document.activeElement.matches('[data-target-confirm-cancel]'));
   await pressEscape();
   await settle(() => !document.querySelector('dialog[data-target-confirm]') &&

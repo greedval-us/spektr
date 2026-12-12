@@ -14,6 +14,7 @@ export const telegramMessages = Object.freeze({
   missingCategory: 'Выберите категорию групп и каналов.',
   invalidRefresh: 'Проверьте параметры обновления списка.',
   missingTargets: 'Введите список ссылок.',
+  targetImportTooLarge: 'Список слишком большой. Разделите его на части и отправьте по очереди.',
   invalidReference: 'Проверьте ссылку, @имя или хеш приглашения.',
   invalidPostLink: 'Ссылка на сообщение Telegram недействительна.',
   openLinkFailed: 'Не удалось открыть ссылку Telegram в системе.',
@@ -43,12 +44,25 @@ const scenarioChanged = 'Сценарий уже изменён. Загрузи�
 const sessionChanged = 'Сменился аккаунт Telegram. Откройте список заново.';
 const updateCaptureServer = 'Обновите Spektr Server для работы с версиями сценариев.';
 
+const departureErrors = Object.freeze({
+  [grpc.status.FAILED_PRECONDITION]: 'Сервер не смог подтвердить аккаунт для выхода. Проверьте сессию и обновите её список групп.',
+  [grpc.status.NOT_FOUND]: 'Группа уже исчезла из списка сессии. Обновите список.',
+});
+
 const catalogChanges = Object.freeze({
   [grpc.status.ABORTED]: 'Другой пользователь изменил данные. Обновите список и проверьте изменения перед повторной попыткой.',
   [grpc.status.NOT_FOUND]: 'Запись или коллекция больше недоступна. Обновите список.',
 });
 
+const catalogStreamErrors = Object.freeze({
+  [grpc.status.OUT_OF_RANGE]: 'Каталог превышает допустимый размер. Сократите объём справочника.',
+  [grpc.status.DATA_LOSS]: 'Получен неполный каталог. Обновите список.',
+  [grpc.status.UNIMPLEMENTED]: 'Для загрузки большого каталога обновите Spektr Server.',
+});
+
 export const rpcMethodMessages = Object.freeze({
+  streamRules: catalogStreamErrors,
+  streamCaptureScenarios: catalogStreamErrors,
   deleteSessionChecked: {
     [grpc.status.UNIMPLEMENTED]: telegramMessages.updateSessionServer,
     [grpc.status.FAILED_PRECONDITION]: 'Сессия активна или ещё выполняет операцию. Обновите список сессий.',
@@ -98,9 +112,15 @@ export const rpcMethodMessages = Object.freeze({
     [grpc.status.UNIMPLEMENTED]: 'Обновите Spektr Server до версии с журналом ошибок Telegram.',
   },
   deleteTarget: {
-    [grpc.status.FAILED_PRECONDITION]: 'Сервер не смог подтвердить аккаунт для выхода. Проверьте сессию и обновите её список групп.',
-    [grpc.status.NOT_FOUND]: 'Группа уже исчезла из списка сессии. Обновите список.',
+    ...departureErrors,
     [grpc.status.ABORTED]: 'Состояние очереди изменилось или операция ещё выполняется. Обновите список и повторите удаление.',
+  },
+  leaveMembershipChecked: {
+    ...departureErrors,
+    [grpc.status.ABORTED]: 'Данные сессии изменились или она занята. Заново откройте группу и проверьте аккаунт.',
+  },
+  setParticipationChecked: {
+    [grpc.status.ABORTED]: 'Аккаунт Telegram изменился. Обновите список сессий и проверьте аккаунт.',
   },
   retryTarget: {
     [grpc.status.FAILED_PRECONDITION]: 'Статус группы изменился. Повтор доступен для вступлений, завершившихся ошибкой.',

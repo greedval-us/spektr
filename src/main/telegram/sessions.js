@@ -3,7 +3,7 @@ import { REQUEST_TIMEOUT } from '../config/transport.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { sessionErrorPage, sessionErrorQuery } from './session-errors.js';
-import { field, readAccountName } from './validation.js';
+import { field, readAccountName, readExpectedUserId } from './validation.js';
 
 export function createSessionActions({ unary, activeChannel }) {
   return {
@@ -27,8 +27,10 @@ export function createSessionActions({ unary, activeChannel }) {
       return unary('deleteSessionChecked', { accountName, expectedRevision });
     },
     setParticipation(input) {
-      if (typeof input?.enabled !== 'boolean') throw new TelegramError(telegramMessages.missingParticipation);
-      return unary('setParticipation', { accountName: readAccountName(input), enabled: input.enabled });
+      if (typeof input?.enabled !== 'boolean') throw TelegramError.invalidInput(telegramMessages.missingParticipation);
+      return unary('setParticipationChecked', {
+        accountName: readAccountName(input), expectedUserId: readExpectedUserId(input), enabled: input.enabled,
+      });
     },
   };
 }

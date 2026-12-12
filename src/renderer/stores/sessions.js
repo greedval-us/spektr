@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, shallowRef } from 'vue';
 import { workspacePolling } from '../config/workspace.js';
 import { useSessionsApi } from '../api/desktop.ts';
-import { connectedNotice, deleteSessionText } from '../resources/sessions.js';
+import { connectedNotice, deleteSessionText, sessionText } from '../resources/sessions.js';
 import { useTargetQueueStore } from './targetQueue.js';
 import { useSessionRequests } from './useSessionRequests.js';
 
@@ -10,16 +10,18 @@ export const useSessionsStore = defineStore('sessions', () => {
   const api = useSessionsApi();
   const queue = useTargetQueueStore();
   const sessions = shallowRef([]);
-  let participationCheckedAt = -Infinity;
+  const participationCheckedAt = shallowRef(null);
   const ready = shallowRef(false);
-  const { busy, error, request, reset: resetRequests } = useSessionRequests(ready);
+  const { busy, error, request, reset: resetRequests } = useSessionRequests(ready, () => {
+    participationCheckedAt.value = null;
+  });
   const notice = shallowRef('');
-  const acceptsJoins = computed(() => ready.value && !error.value
+  const acceptsJoins = computed(() => participationCheckedAt.value !== null
     ? sessions.value.some(session => session.connected && session.acceptsJoins) : null);
 
   function reset() {
     resetRequests();
-    participationCheckedAt = -Infinity;
+    participationCheckedAt.value = null;
     sessions.value = [];
     ready.value = false;
     notice.value = '';
@@ -35,7 +37,7 @@ export const useSessionsStore = defineStore('sessions', () => {
       const result = await api.listSessions();
       if (!current()) return;
       sessions.value = result.sessions;
-      participationCheckedAt = performance.now();
+      participationCheckedAt.value = performance.now();
       ready.value = true;
     }, accountName ? 'write' : background ? 'poll' : 'read');
   }
@@ -43,16 +45,20 @@ export const useSessionsStore = defineStore('sessions', () => {
   // The queue only needs participation for its pending-target hint. Reuse a
   // recent session list across automatic page refreshes and navigation.
   function refreshParticipation(force = false) {
-    if (!force && ready.value && !error.value &&
-        performance.now() - participationCheckedAt < workspacePolling.participationIntervalMs) return;
+    if (!force && participationCheckedAt.value !== null &&
+        performance.now() - participationCheckedAt.value < workspacePolling.participationIntervalMs) return;
     return refresh(undefined, true);
   }
 
-  function setParticipation(accountName, enabled) {
+  // Capture the clicked identity before waiting for an active session poll.
+  function setParticipation({ accountName, userId: expectedUserId }, enabled) {
     notice.value = '';
     return request(async current => {
-      const updated = await api.setParticipation({ accountName, enabled });
+      const selected = sessions.value.find(row => row.accountName === accountName);
+      if (!expectedUserId || !selected?.connected || selected.userId !== expectedUserId) throw new Error(sessionText.changed);
+      const updated = await api.setParticipation({ accountName, expectedUserId, enabled });
       if (!current()) return;
+      if (updated?.accountName !== accountName || updated.userId !== expectedUserId) throw new Error(sessionText.changed);
       sessions.value = sessions.value.map(session => session.accountName === accountName ? updated : session);
     });
   }

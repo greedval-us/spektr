@@ -1,27 +1,53 @@
+import { setImmediate as yieldToMain } from 'node:timers/promises';
 import grpc from '@grpc/grpc-js';
+import { fitsTargetImport } from '../../shared/config/targetImport.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { rpcError, TelegramError } from './errors.js';
 import { createTargetSender, validReference } from './target-requests.js';
 
-export function parseTargetLines(text) {
+const linesPerTurn = 4096;
+
+// Scan in place instead of retaining a split array alongside the deduplication map.
+function* scanTargetLines(text, chunkSize) {
+  if (typeof text !== 'string') throw TelegramError.invalidInput(telegramMessages.missingTargets);
+  if (!fitsTargetImport(text)) throw TelegramError.invalidInput(telegramMessages.targetImportTooLarge);
   let duplicates = 0;
   const lines = new Map();
-  for (const [index, raw] of text.split(/\r\n|[\r\n]/).entries()) {
-    const reference = raw.trim();
-    if (!reference) continue;
-    if (lines.has(reference)) duplicates++;
-    else lines.set(reference, index + 1);
+  const separator = /\r\n|[\r\n]/g;
+  let start = 0;
+  for (let line = 1; start < text.length; line++) {
+    const end = separator.exec(text);
+    const reference = text.slice(start, end?.index ?? text.length).trim();
+    if (reference) {
+      if (lines.has(reference)) duplicates++;
+      else lines.set(reference, line);
+    }
+    if (!end) break;
+    start = separator.lastIndex;
+    if (line % chunkSize === 0 && start < text.length) yield;
   }
   return { lines, duplicates };
 }
 
+export function parseTargetLines(text) {
+  return scanTargetLines(text, Infinity).next().value;
+}
+
 export async function importTargets(text, { unary, activeChannel, isCurrent }) {
-  if (typeof text !== 'string') throw new TelegramError(telegramMessages.missingTargets);
-  const { lines, duplicates } = parseTargetLines(text);
+  const reader = scanTargetLines(text, linesPerTurn);
+  let step = reader.next();
+  // Pin the destination before yielding. Changing servers must never redirect a paste.
+  let current, connectionError;
+  try { current = activeChannel(); }
+  catch (error) { connectionError = error; }
+  while (!step.done) {
+    await yieldToMain();
+    step = reader.next();
+  }
+  const { lines, duplicates } = step.value;
   const result = { accepted: 0, duplicates, failures: [], remaining: [], interrupted: '' };
   const entries = [...lines.keys()];
   const acceptedIds = new Set();
-  let current;
   let start = 0;
 
   function record(id) {
@@ -40,7 +66,8 @@ export async function importTargets(text, { unary, activeChannel, isCurrent }) {
       continue;
     }
     try {
-      current ??= activeChannel();
+      if (connectionError) throw connectionError;
+      if (!isCurrent(current)) throw rpcError(grpc.status.CANCELLED);
       const reply = await send(entries, start, !acceptedIds.size);
       for (const id of reply.targetIds) record(id);
       if (reply.errorCode) result.interrupted = rpcError(grpc.status[reply.errorCode]).message;

@@ -11,6 +11,11 @@ test('local approval resolves Docker Desktop on the Windows installation drive',
   assert.equal(dockerDesktopExecutable({ ProgramW6432: 'D:\\Program Files' }), expected);
   assert.equal(dockerDesktopExecutable({ SystemRoot: 'D:\\Windows' }), expected);
   assert.equal(dockerDesktopExecutable({}), null);
+  assert.equal(dockerDesktopExecutable({ SPEKTR_DOCKER_DESKTOP_DIR: 'D:\\Apps\\Docker Desktop' }),
+    'D:\\Apps\\Docker Desktop\\resources\\bin\\docker.exe');
+  for (const path of ['relative', 'D:partial', '\\\\host\\share']) {
+    assert.equal(dockerDesktopExecutable({ SPEKTR_DOCKER_DESKTOP_DIR: path }), null);
+  }
 });
 
 function fixture(t, savedToken = null) {
@@ -267,6 +272,29 @@ test('a reload retains the pending device approval when its proof only exists in
   assert.equal(proofs.length, 2);
   assert.equal(proofs[0], proofs[1]);
   assert.equal(manager.state().approvalCode, network.approval);
+});
+
+test('detached connection callbacks stop once, cancel enrollment and ignore a late reply', async t => {
+  const { manager, network, advance, calls, telegram, published } = fixture(t);
+  const enrolling = Promise.withResolvers();
+  network.enroll = () => enrolling.promise;
+  const { sync, stop, wake, invalidate, state } = manager;
+  assert.equal(sync(), true);
+  await advance(0);
+  const reset = t.mock.method(telegram, 'reset');
+  const count = published.length;
+  stop();
+  stop();
+  assert.equal(calls[0][3].aborted, true);
+  assert.equal(sync(), false);
+  invalidate();
+  wake();
+  enrolling.resolve({ token: network.token });
+  await advance(120_000);
+  assert.equal(reset.mock.callCount(), 1);
+  assert.equal(state().configured, false);
+  assert.equal(published.length, count);
+  assert.deepEqual(calls.map(([action]) => action), ['enroll']);
 });
 
 test('an unavailable local Docker approver is retried with the same code at a slower cadence', async t => {

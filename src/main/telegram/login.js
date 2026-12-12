@@ -1,8 +1,7 @@
 import grpc from '@grpc/grpc-js';
 import { telegramMessages } from '../resources/telegram.js';
 import { rpcError, TelegramError } from './errors.js';
-
-const kinds = new Set(['PHONE_CODE', 'PASSWORD', 'EMAIL_ADDRESS', 'EMAIL_CODE']);
+import { challengeKinds } from './protocol.js';
 
 export function createLogin(stream, idleMs, onFinish) {
   let pending;
@@ -47,7 +46,7 @@ export function createLogin(stream, idleMs, onFinish) {
   stream.on('data', event => {
     if (finished) return;
     if (!pending || connected) return cancel(new TelegramError(telegramMessages.invalidLoginOrder));
-    if (event.payload === 'challenge' && kinds.has(event.challenge.kind)) {
+    if (event.payload === 'challenge' && challengeKinds.has(event.challenge.kind)) {
       awaitingAnswer = true;
       pending.resolve({ challenge: { kind: event.challenge.kind } });
       pending = undefined;

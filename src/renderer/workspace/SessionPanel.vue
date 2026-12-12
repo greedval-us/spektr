@@ -73,7 +73,7 @@ const { pollError, refreshCounts, waitForList } = useSessionPolling(store, () =>
         <SessionRow v-for="session in sessions" :key="session.accountName" :session="session" :busy="busy"
           @open="openDialog('groups', session, $event)" @cleanup="openDialog('cleanup', session, $event)"
           @delete="openDialog('delete', session, $event)" @journal="openDialog('journal', session, $event)"
-          @connect="store.refresh(session.accountName)" @participation="store.setParticipation(session.accountName, $event)" />
+          @connect="store.refresh(session.accountName)" @participation="store.setParticipation(session, $event)" />
       </ul>
       <p v-else-if="ready" class="field-hint" role="status">{{ sessionText.empty }}</p>
       <p v-else-if="busy" class="field-hint" role="status">{{ sessionText.loading }}</p>

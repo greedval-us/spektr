@@ -128,3 +128,34 @@ test('pending target hints reuse recent sessions while manual refresh and endpoi
   await store.refreshParticipation();
   assert.equal(calls, 3);
 });
+
+test('a successful poll restores the participation cache without hiding a failed command', async t => {
+  const pinia = createPinia();
+  const row = { accountName: 'reader', userId: '42', connected: true, acceptsJoins: false };
+  const listSessions = t.mock.fn(async () => ({ sessions: [row] }));
+  const sessions = { listSessions, async setParticipation() { throw new Error('write failed'); } };
+  createApp({}).provide(desktopKey, { sessions, targets: {} }).use(pinia);
+  const store = useSessionsStore(pinia);
+  await store.refresh();
+  await store.setParticipation(row, true);
+  assert.equal(store.acceptsJoins, null);
+  await store.refreshParticipation();
+  await store.refreshParticipation();
+  assert.equal(listSessions.mock.callCount(), 2);
+  assert.equal(store.acceptsJoins, false);
+  assert.equal(store.error, 'write failed');
+});
+
+test('a successful poll replaces a stale error from a manual session read', async t => {
+  const pinia = createPinia();
+  const listSessions = t.mock.fn(async () => ({ sessions: [] }));
+  createApp({}).provide(desktopKey, { sessions: { listSessions }, targets: {} }).use(pinia);
+  const store = useSessionsStore(pinia);
+  await store.refresh();
+  listSessions.mock.mockImplementationOnce(async () => { throw new Error('read failed'); });
+  await store.refresh();
+  assert.equal(store.error, 'read failed');
+  await store.refreshParticipation();
+  assert.equal(store.error, '');
+  assert.equal(store.acceptsJoins, false);
+});

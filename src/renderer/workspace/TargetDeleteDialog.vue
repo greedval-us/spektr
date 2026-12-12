@@ -32,7 +32,7 @@ onBeforeUnmount(() => dialog.value?.close());
     aria-describedby="target-delete-effect" @keydown.esc.stop.prevent="!queue.changing && $emit('close')"
     @cancel.stop.prevent="!queue.changing && $emit('close')">
     <h2 id="target-delete-heading" class="appearance-title">
-      {{ request.chatId ? text.confirmLeave(name, accountName) : text.confirmTitle(name) }}
+      {{ request.chatId ? text.confirmLeave(name, accountName, request.expectedUserId) : text.confirmTitle(name) }}
     </h2>
     <p id="target-delete-effect">{{ request.chatId ? text.leaveEffect : accountName ? text.cancelAndLeave(accountName) : text.cancelTarget }}</p>
     <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>

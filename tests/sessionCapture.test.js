@@ -4,6 +4,7 @@ import { setImmediate } from 'node:timers/promises';
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, nextTick, ref } from 'vue';
 import { workspacePolling } from '../src/renderer/config/workspace.js';
+import { DesktopError } from '../src/renderer/api/desktop.ts';
 import { useSessionTargetsStore } from '../src/renderer/stores/sessionTargets.js';
 import { useSessionsStore } from '../src/renderer/stores/sessions.js';
 import { useSessionDialogs } from '../src/renderer/workspace/useSessionDialogs.js';
@@ -316,6 +317,26 @@ test('a write conflict rechecks the server, retains the draft and never retries 
   t.mock.timers.tick(workspacePolling.intervalMs);
   await setImmediate();
   assert.equal(writes, 1);
+});
+
+test('capture rejects invalid writes without extra reads but rechecks conflicts and uncertain outcomes', async t => {
+  const getChatCapture = t.mock.fn(async () => ({ memberships: [first, second] }));
+  const listCaptureScenarios = t.mock.fn(async () => ({ scenarios: [{ id: '3', version: '1' }], collections: [] }));
+  let code = 'INVALID_ARGUMENT';
+  const { form, applied } = await openForm(t, {
+    getChatCapture, listCaptureScenarios, setChatCapture: async () => { throw new DesktopError('failed', code); },
+  });
+  form.scenarioId.value = '3';
+  for (const [status, reads, catalogs] of [
+    ['INVALID_ARGUMENT', 2, 1], ['PERMISSION_DENIED', 3, 1], ['ABORTED', 5, 2], ['DEADLINE_EXCEEDED', 7, 3],
+  ]) {
+    code = status;
+    await form.apply();
+    assert.equal(form.submitError.value, 'failed');
+    assert.equal(getChatCapture.mock.callCount(), reads);
+    assert.equal(listCaptureScenarios.mock.callCount(), catalogs);
+  }
+  assert.deepEqual(applied, []);
 });
 
 test('empty selections stop polling, and failed reads never trigger a capture write', async t => {

@@ -1,12 +1,11 @@
 import { captureFilters, captureLimits, membershipKinds } from '../../shared/config/capture.js';
 import { isRulePriority } from '../../shared/config/ruleCatalog.js';
 import { isPositiveId } from '../../shared/config/telegram.js';
-import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { readAccountName, readChatId, readTargetId } from './validation.js';
 
 function requireValid(condition) {
-  if (!condition) throw new TelegramError(telegramMessages.invalidField);
+  if (!condition) throw TelegramError.invalidInput();
 }
 
 function validText(value, max) {

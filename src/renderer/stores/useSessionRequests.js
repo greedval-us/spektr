@@ -1,14 +1,16 @@
 import { shallowRef } from 'vue';
 
-export function useSessionRequests(ready) {
+export function useSessionRequests(ready, onFailure) {
   const busy = shallowRef(false);
   const error = shallowRef('');
   let generation = 0;
+  let readFailed = false;
   let tail;
 
   function reset() {
     ++generation;
     tail = undefined;
+    readFailed = false;
     busy.value = false;
     error.value = '';
   }
@@ -24,12 +26,21 @@ export function useSessionRequests(ready) {
       if (foreground) {
         busy.value = true;
         error.value = '';
+        readFailed = false;
       }
       try {
-        return await operation(current);
+        const result = await operation(current);
+        // A poll can recover the list, but cannot tell whether a command succeeded.
+        if (current() && readFailed) {
+          readFailed = false;
+          error.value = '';
+        }
+        return result;
       } catch (cause) {
         if (!current()) return;
         if (mode === 'poll') throw cause;
+        onFailure();
+        readFailed = mode === 'read';
         error.value = cause.message;
       } finally {
         if (current() && foreground) busy.value = false;

@@ -2,7 +2,21 @@ import grpc from '@grpc/grpc-js';
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { participationMessages, rpcMessages, rpcMethodMessages, telegramMessages } from '../resources/telegram.js';
 
-export class TelegramError extends Error {}
+export class TelegramError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.code = code;
+  }
+
+  // IPC accepts only known status names, never gRPC details, metadata or stack traces.
+  get publicCode() {
+    return Number.isInteger(this.code) ? grpc.status[this.code] ?? 'UNKNOWN' : 'UNKNOWN';
+  }
+
+  static invalidInput(message = telegramMessages.invalidField) {
+    return new TelegramError(message, grpc.status.INVALID_ARGUMENT);
+  }
+}
 
 // grpc-js reports oversize legacy replies with the same status as rate limits.
 // Only this transport-specific diagnostic allows a smaller page retry.
@@ -19,11 +33,9 @@ export function rpcError(code, method, metadata) {
       message = telegramMessages.loginRetryAfter(seconds);
     }
   }
-  if (method === 'setParticipation' && code === grpc.status.FAILED_PRECONDITION) {
+  if (method === 'setParticipationChecked' && code === grpc.status.FAILED_PRECONDITION) {
     const [reason] = metadata?.get('spektr-participation-reason') ?? [];
     message = Object.hasOwn(participationMessages, reason) ? participationMessages[reason] : telegramMessages.cannotSetParticipation;
   }
-  const error = new TelegramError(message);
-  error.code = code;
-  return error;
+  return new TelegramError(message, code);
 }

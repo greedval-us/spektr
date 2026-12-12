@@ -8,8 +8,9 @@ export function cleanupFixture(sessions) {
   const accountName = 'desktop';
   return {
     handlers: {
-      setParticipation({ request }, done) {
+      setParticipationChecked({ request }, done) {
         assert.equal(request.accountName, accountName);
+        assert.equal(request.expectedUserId, '42');
         if (request.enabled && current?.status === 'running') {
           const metadata = new grpc.Metadata();
           metadata.set('spektr-participation-reason', 'cleanup_running');

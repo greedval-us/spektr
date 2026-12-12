@@ -3,8 +3,13 @@ import type {
   CaptureApi, ConnectionApi, LoginApi, MatchesApi, RulesApi, ServerApi, SessionsApi, SettingsApi, TargetsApi,
 } from './types.ts';
 
+type TelegramApi = SessionsApi & RulesApi & TargetsApi & MatchesApi & ConnectionApi & CaptureApi & LoginApi;
+type TelegramCalls = Omit<TelegramApi, 'onAccessChanged'>;
+type Reply = { state: unknown } | { error: string; code: string };
+type ResultCalls = Record<keyof TelegramCalls, (input?: unknown) => Promise<Reply>>;
+
 interface Bridge {
-  spektrTelegram: SessionsApi & RulesApi & TargetsApi & MatchesApi & ConnectionApi & CaptureApi & LoginApi;
+  spektrTelegram: TelegramApi & { results?: ResultCalls };
   spektrServer: ServerApi;
   spektrSettings: SettingsApi;
 }
@@ -25,9 +30,38 @@ export interface DesktopApi {
   server: ServerApi;
 }
 
+export class DesktopError extends Error {
+  static #rejections = new Set([
+    'INVALID_ARGUMENT', 'UNAUTHENTICATED', 'PERMISSION_DENIED', 'UNIMPLEMENTED', 'FAILED_PRECONDITION',
+  ]);
+  readonly code: string;
+
+  constructor(message: string, code: string) {
+    super(message);
+    this.name = 'DesktopError';
+    this.code = code;
+  }
+
+  // A conflict or missing record still needs a fresh snapshot, as does an uncertain outcome.
+  get needsWriteCheck(): boolean {
+    return !DesktopError.#rejections.has(this.code);
+  }
+}
+
+function telegramApi(bridge: Bridge['spektrTelegram']): TelegramApi {
+  if (!bridge?.results) return bridge;
+  const calls = Object.entries(bridge.results).map(([action, send]) => [action, async (input?: unknown) => {
+    const reply = await send(input);
+    if ('error' in reply) throw new DesktopError(reply.error, reply.code);
+    return reply.state;
+  }] as const);
+  const operations = Object.fromEntries(calls) as TelegramCalls;
+  return { ...operations, onAccessChanged: bridge.onAccessChanged };
+}
+
 // Each consumer sees only its own operations. The preload allowlist remains the IPC boundary.
 export function createDesktopApi(bridge: Bridge): DesktopApi {
-  const telegram = bridge.spektrTelegram;
+  const telegram = telegramApi(bridge.spektrTelegram);
   return {
     sessions: telegram,
     rules: telegram,

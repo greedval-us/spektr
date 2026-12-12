@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import grpc from '@grpc/grpc-js';
 import loader from '@grpc/proto-loader';
+import { targetFailurePageSize } from '../../src/renderer/config/workspace.js';
+import { TELEGRAM_LIMIT } from '../../src/shared/config/telegram.js';
 import { checkSessionTargets } from './sessionTargets.mjs';
 import { checkSessionErrors, journalFixture } from './sessionErrors.mjs';
 import { checkGroupActions } from './groupActions.mjs';
@@ -44,17 +46,19 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
   server.addService(TelegramSessions.service, {
     ...cleanup.handlers,
     listSessionErrors: journal.list,
+    leaveMembershipChecked(call, done) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
+      targetDeletes.push(call.request);
+      assert.deepEqual(call.request, { accountName: 'desktop', chatId: '-1002', expectedUserId: '42' });
+      const index = existingChats.findIndex(chat => chat.chatId === call.request.chatId);
+      assert.notEqual(index, -1);
+      existingChats.splice(index, 1);
+      sessions.find(session => session.accountName === 'desktop').joinedCount = existingChats.length;
+      done(null, { id: '101', status: 'removed' });
+    },
     deleteTarget(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
       targetDeletes.push(call.request);
-      if (call.request.membership) {
-        assert.deepEqual(call.request.membership, { accountName: 'desktop', chatId: '-1002' });
-        const index = existingChats.findIndex(chat => chat.chatId === call.request.membership.chatId);
-        assert.notEqual(index, -1);
-        existingChats.splice(index, 1);
-        sessions.find(session => session.accountName === 'desktop').joinedCount = existingChats.length;
-        return done(null, { id: '101', status: 'removed' });
-      }
       const index = targets.findIndex(row => row.id === call.request.id);
       assert.notEqual(index, -1);
       if (call.request.id === '27') {
@@ -344,6 +348,17 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     assert.match(summary, /Повторы\D*1/);
     await click('.target-import-errors summary');
     assert.match(await evaluate(() => document.querySelector('.target-import-errors li').innerText), /Строка 3\D+invalid reference/);
+    const invalid = Array.from({ length: targetFailurePageSize + 1 },
+      (_, i) => String(i) + 'x'.repeat(TELEGRAM_LIMIT.targetReferenceCodeUnits)).join('\n');
+    await fill('#target-reference', invalid);
+    await click('#add-target');
+    await settle(size => document.querySelectorAll('.target-import-errors li').length === size, targetFailurePageSize);
+    await click('.target-import-errors summary');
+    await click('[data-target-failures-page="next"]');
+    await settle(() => document.querySelectorAll('.target-import-errors li').length === 1);
+    assert.ok(await evaluate(number => document.querySelector('.target-import-errors li').innerText.startsWith('Строка ' + number + ' '),
+      targetFailurePageSize + 1));
+    assert.equal(await evaluate(() => document.querySelector('#target-reference').value), invalid);
     await fill('#target-reference', '@corrected_channel');
     await click('#add-target');
     await settle(() => !document.querySelector('#target-reference').value);

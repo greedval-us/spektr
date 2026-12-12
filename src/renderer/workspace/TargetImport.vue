@@ -1,9 +1,16 @@
 <script setup>
+import { computed, ref, watch } from 'vue';
+import { targetFailurePageSize as pageSize } from '../config/workspace.js';
 import { importText } from '../resources/targets.js';
 import { useTargetImportStore } from '../stores/targetImport.js';
+import GroupPagination from './GroupPagination.vue';
 
 defineEmits(['show-queue']);
 const form = useTargetImportStore();
+const page = ref(1);
+const failures = computed(() => form.result?.failures ?? []);
+const visibleFailures = computed(() => failures.value.slice((page.value - 1) * pageSize, page.value * pageSize));
+watch(failures, () => { page.value = 1; });
 </script>
 
 <template>
@@ -25,10 +32,12 @@ const form = useTargetImportStore();
       {{ importText.summary(form.result) }}
     </p>
     <p v-if="form.error || form.result?.interrupted" role="alert" class="field-hint server-error">{{ form.error || form.result.interrupted }}</p>
-    <details v-if="form.result?.failures.length" class="target-import-errors field-hint">
-      <summary>{{ importText.failures(form.result.failures.length) }}</summary>
+    <details v-if="failures.length" class="target-import-errors field-hint">
+      <summary>{{ importText.failures(failures.length) }}</summary>
+      <GroupPagination scope="target-failures" :label="importText.failurePages" :page="page"
+        :has-next="page * pageSize < failures.length" @navigate="page += $event === 'next' ? 1 : -1" />
       <ul>
-        <li v-for="item in form.result.failures" :key="item.line">{{ importText.failure(item) }}</li>
+        <li v-for="item in visibleFailures" :key="item.line">{{ importText.failure(item) }}</li>
       </ul>
     </details>
   </form>

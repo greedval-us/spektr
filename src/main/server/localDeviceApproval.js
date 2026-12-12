@@ -10,7 +10,12 @@ import { isLoopback } from './endpoint.js';
 const run = promisify(execFile);
 const inspectFormat = '{{.Id}} {{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}} {{json .NetworkSettings.Ports}}';
 
-export function dockerDesktopExecutable({ ProgramFiles, ProgramW6432, SystemRoot }) {
+export function dockerDesktopExecutable({ ProgramFiles, ProgramW6432, SystemRoot, SPEKTR_DOCKER_DESKTOP_DIR }) {
+  // Auto-approval must never search PATH or use a network executable.
+  if (SPEKTR_DOCKER_DESKTOP_DIR) {
+    if (!/^[a-z]:[\\/]/i.test(SPEKTR_DOCKER_DESKTOP_DIR)) return null;
+    return win32.join(SPEKTR_DOCKER_DESKTOP_DIR, 'resources', 'bin', 'docker.exe');
+  }
   const programFiles = ProgramFiles || ProgramW6432 || (SystemRoot && win32.join(win32.dirname(SystemRoot), 'Program Files'));
   if (!programFiles || !win32.isAbsolute(programFiles)) return null;
   return win32.join(programFiles, 'Docker', 'Docker', 'resources', 'bin', 'docker.exe');

@@ -31,8 +31,8 @@ type Target = Account & {
 type TargetPage = { targets: Target[]; nextBeforeId: string };
 type MembershipKey = Account & { chatId: string };
 type DeleteTarget =
-  | { id: string; expectedAccountName?: string; expectedChatId?: string; accountName?: never; chatId?: never }
-  | (MembershipKey & { id?: never; expectedAccountName?: never; expectedChatId?: never });
+  | { id: string; expectedAccountName?: string; expectedChatId?: string; accountName?: never; chatId?: never; expectedUserId?: never }
+  | (MembershipKey & { expectedUserId: string; id?: never; expectedAccountName?: never; expectedChatId?: never });
 type Membership = {
   chatId: string; title: string; username: string; kind: keyof typeof membershipKinds;
   paused?: boolean; scenarioId?: string; scenarioName?: string; scenarioVersion?: string;
@@ -82,7 +82,7 @@ export interface SessionsApi {
   deleteSession(input: Account & { expectedRevision: string }): Promise<Account & {
     queuedCount: number; coveredCount: number; needsInviteCount: number;
   }>;
-  setParticipation(input: Account & { enabled: boolean }): Promise<Session>;
+  setParticipation(input: Account & { enabled: boolean; expectedUserId: string }): Promise<Session>;
   listSessionErrors(input: Account & Cursor): Promise<{ entries: SessionErrorEntry[]; nextBeforeId: string }>;
   previewSessionCleanup(input: Account): Promise<CleanupPreview>;
   cleanSession(input: Account & { previewId: string }): Promise<CleanupProgress>;

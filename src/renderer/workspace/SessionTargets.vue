@@ -35,7 +35,7 @@ const {
     </div>
     <ChatCapture v-if="selection" :selection="selection" :is-current="isCurrent" @refreshed="refreshSelection"
       @back="closeCapture()" @applied="closeCapture" />
-    <MembershipDetails v-else-if="selectedChat" :account-name="accountName" :can-configure="!!snapshotUserId"
+    <MembershipDetails v-else-if="selectedChat" :account-name="accountName"
       @configure="configure(selectedChat)" @back="backToList" @removed="afterRemoval" />
     <div v-show="overviewVisible" class="membership-overview">
       <div class="workspace-heading-row">

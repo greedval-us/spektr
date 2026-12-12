@@ -10,7 +10,9 @@ export function registerTelegramIpc({ ipcMain, rendererUrl, getContents, telegra
       try {
         return { state: await telegram[action](input) };
       } catch (error) {
-        return { error: error instanceof TelegramError ? error.message : telegramMessages.requestFailed };
+        return error instanceof TelegramError
+          ? { error: error.message, code: error.publicCode }
+          : { error: telegramMessages.requestFailed, code: 'UNKNOWN' };
       }
     });
   }

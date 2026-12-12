@@ -1,6 +1,6 @@
 export const MAX_GRPC_REQUEST_BYTES = 8 * 1024;
 export const MAX_GRPC_RESPONSE_BYTES = 4 * 1024 * 1024;
-export const MAX_MATCH_STREAM_BYTES = 64 * 1024 * 1024;
+export const MAX_RESPONSE_STREAM_BYTES = 64 * 1024 * 1024;
 
 export const REQUEST_TIMEOUT = Object.freeze({
   healthMs: 5000,

@@ -1,6 +1,8 @@
 import { useTargetsApi } from '../api/desktop.ts';
 import { defineStore } from 'pinia';
 import { ref, shallowRef } from 'vue';
+import { fitsTargetImport } from '../../shared/config/targetImport.js';
+import { importText } from '../resources/targets.js';
 import { useTargetQueueStore } from './targetQueue.js';
 
 export const useTargetImportStore = defineStore('target-import', () => {
@@ -21,7 +23,13 @@ export const useTargetImportStore = defineStore('target-import', () => {
   }
 
   async function submit() {
-    if (submitting.value || !draft.value.trim()) return;
+    if (submitting.value) return;
+    if (!fitsTargetImport(draft.value)) {
+      result.value = null;
+      error.value = importText.tooLarge;
+      return;
+    }
+    if (!draft.value.trim()) return;
     const version = generation;
     submitting.value = true;
     error.value = '';

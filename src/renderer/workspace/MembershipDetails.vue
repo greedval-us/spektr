@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, shallowRef } from 'vue';
 import { membershipKinds } from '../../shared/config/capture.js';
 import { useSessionTargetsStore } from '../stores/sessionTargets.js';
 import { formatSyncedAt, membershipDetailsText as text, membershipText, publicChatLink } from '../resources/sessions.js';
@@ -7,11 +7,11 @@ import { queueText } from '../resources/targets.js';
 import { captureText } from '../resources/capture.js';
 import TargetDeleteDialog from './TargetDeleteDialog.vue';
 
-const props = defineProps({ accountName: { type: String, required: true }, canConfigure: Boolean });
+const props = defineProps({ accountName: { type: String, required: true } });
 const emit = defineEmits(['back', 'removed', 'configure']);
 const store = useSessionTargetsStore();
 const title = ref(null);
-const confirming = ref(false);
+const departure = shallowRef(null);
 const isOwner = computed(() => store.details?.source === 'live' && store.details?.role === 'owner');
 const chat = computed(() => store.details?.membership ?? store.selectedChat);
 const fields = computed(() => {
@@ -30,8 +30,16 @@ const fields = computed(() => {
 });
 onMounted(() => title.value?.focus());
 
+function confirmDeparture() {
+  if (isOwner.value || !store.snapshotUserId) return;
+  departure.value = {
+    name: chat.value.title,
+    request: { accountName: props.accountName, chatId: chat.value.chatId, expectedUserId: store.snapshotUserId },
+  };
+}
+
 function removed(result) {
-  confirming.value = false;
+  departure.value = null;
   emit('removed', result);
 }
 </script>
@@ -43,13 +51,14 @@ function removed(result) {
         <span class="disclosure-chevron" aria-hidden="true"></span>{{ text.back }}
       </button>
       <button type="button" class="ui-button action-button" :data-membership-leave="chat.chatId"
-        :disabled="isOwner" :title="isOwner ? queueText.owner : undefined" aria-haspopup="dialog"
-        @click="confirming = true">{{ queueText.leave }}</button>
+        :disabled="isOwner || !store.snapshotUserId" :title="isOwner ? queueText.owner : undefined" aria-haspopup="dialog"
+        @click="confirmDeparture">{{ queueText.leave }}</button>
     </div>
     <p v-if="isOwner" class="field-hint">{{ queueText.owner }}</p>
+    <p v-else-if="!store.snapshotUserId" class="field-hint">{{ queueText.missingIdentity }}</p>
     <p class="field-hint">{{ chat.kind === membershipKinds.channel ? membershipText.channel : membershipText.group }}</p>
     <h3 ref="title" tabindex="-1">{{ chat.title }}</h3>
-    <div v-if="canConfigure" class="capture-actions capture-summary">
+    <div v-if="store.snapshotUserId" class="capture-actions capture-summary">
       <span>{{ store.selectedChat.paused ? captureText.paused : store.selectedChat.scenarioName || captureText.allRules }}</span>
       <button type="button" class="ui-button action-button" data-open-capture @click="emit('configure')">
         {{ captureText.configure }}
@@ -78,7 +87,7 @@ function removed(result) {
         · <time :datetime="store.details.updatedAt">{{ formatSyncedAt(store.details.updatedAt) }}</time>
       </template>
     </p>
-    <TargetDeleteDialog v-if="confirming" :name="chat.title" :account-name="accountName"
-      :request="{ accountName, chatId: chat.chatId }" @close="confirming = false" @complete="removed" />
+    <TargetDeleteDialog v-if="departure" :name="departure.name" :account-name="departure.request.accountName"
+      :request="departure.request" @close="departure = null" @complete="removed" />
   </section>
 </template>

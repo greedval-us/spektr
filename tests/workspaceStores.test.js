@@ -133,7 +133,7 @@ test('a late group detail response cannot replace the card opened for another ac
 
 test('changing participation while the queue reads sessions applies the change after the pending read', async t => {
   const reply = Promise.withResolvers();
-  const session = { accountName: 'desk', connected: true, acceptsJoins: false };
+  const session = { accountName: 'desk', userId: '14', connected: true, acceptsJoins: false };
   let reads = 0;
   workspace(t, {
     listSessions() { ++reads; return reply.promise; },
@@ -142,16 +142,34 @@ test('changing participation while the queue reads sessions applies the change a
   const sessions = useSessionsStore();
   const first = sessions.refresh();
   const second = sessions.refresh();
-  const change = sessions.setParticipation(session.accountName, true);
+  const change = sessions.setParticipation(session, true);
   reply.resolve({ sessions: [session] });
   await Promise.all([first, second, change]);
   assert.equal(reads, 1);
   assert.equal(sessions.acceptsJoins, true);
 });
 
+test('a queued participation change cannot move to the replacement session after a poll', async t => {
+  const delayed = Promise.withResolvers();
+  const first = { accountName: 'test', userId: '11', connected: true, acceptsJoins: false };
+  const second = { ...first, userId: '12' };
+  let reads = 0;
+  const write = t.mock.fn();
+  workspace(t, { listSessions: () => ++reads === 1 ? { sessions: [first] } : delayed.promise, setParticipation: write });
+  const sessions = useSessionsStore();
+  await sessions.refresh();
+  const polling = sessions.refresh(undefined, true);
+  const update = sessions.setParticipation(first, true);
+  delayed.resolve({ sessions: [second] });
+  await Promise.all([polling, update]);
+  assert.equal(write.mock.callCount(), 0);
+  assert.deepEqual(sessions.sessions, [second]);
+  assert.match(sessions.error, /аккаунт/i);
+});
+
 test('session poll failures reach the scheduler, retain rows and do not discard a queued mutation', async t => {
   const delayed = Promise.withResolvers();
-  const session = { accountName: 'test', connected: true, acceptsJoins: false };
+  const session = { accountName: 'test', userId: '42', connected: true, acceptsJoins: false };
   let reads = 0;
   workspace(t, {
     listSessions: async () => ++reads === 1 ? { sessions: [session] } : delayed.promise,
@@ -160,7 +178,7 @@ test('session poll failures reach the scheduler, retain rows and do not discard 
   const sessions = useSessionsStore();
   await sessions.refresh();
   const polling = sessions.refresh(undefined, true);
-  const update = sessions.setParticipation('test', true);
+  const update = sessions.setParticipation(session, true);
   delayed.reject(new Error('offline'));
   await assert.rejects(polling, /offline/);
   await update;
@@ -197,15 +215,16 @@ test('a failed initial session poll delays the next read and resumes the normal 
 test('a read requested after a waiting write runs after that write, even when a read is in flight', async t => {
   const reading = Promise.withResolvers();
   const calls = [];
+  const session = { accountName: 'test', userId: '42', connected: true, acceptsJoins: true };
   workspace(t, {
     listSessions() { calls.push('read'); return reading.promise; },
-    setParticipation: async () => { calls.push('write'); return {}; },
+    setParticipation: async request => { calls.push(request); return { ...session, acceptsJoins: false }; },
   });
   const sessions = useSessionsStore();
-  const requests = [sessions.refresh(), sessions.setParticipation('test', false), sessions.refresh(), sessions.refresh()];
-  reading.resolve({ sessions: [] });
+  const requests = [sessions.refresh(), sessions.setParticipation(session, false), sessions.refresh(), sessions.refresh()];
+  reading.resolve({ sessions: [session] });
   await Promise.all(requests);
-  assert.deepEqual(calls, ['read', 'write', 'read']);
+  assert.deepEqual(calls, ['read', { accountName: 'test', expectedUserId: '42', enabled: false }, 'read']);
 });
 
 test('removing an offline session invalidates its queue assignments and keeps the other sessions', async t => {
@@ -342,8 +361,8 @@ test('deletion awaits server confirmation and a stale retry cannot change the ne
   });
   const queue = useTargetQueueStore();
   await queue.readPage();
-  await queue.remove({ accountName: 'offline', chatId: '-123' });
-  assert.deepEqual(calls, [{ accountName: 'offline', chatId: '-123' }]);
+  await queue.remove({ accountName: 'offline', chatId: '-123', expectedUserId: '16' });
+  assert.deepEqual(calls, [{ accountName: 'offline', chatId: '-123', expectedUserId: '16' }]);
   assert.equal(queue.targets[0].status, 'removing');
   const prior = queue.retry('22');
   queue.reset();

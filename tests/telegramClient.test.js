@@ -8,6 +8,8 @@ import loader from '@grpc/proto-loader';
 import { createTelegramClient } from '../src/main/telegram/client.js';
 import { TelegramSessions as ClientSessions } from '../src/main/telegram/protocol.js';
 import { registerTelegramIpc } from '../src/main/telegram/ipc.js';
+import { rpcError } from '../src/main/telegram/errors.js';
+import { createDesktopApi, DesktopError } from '../src/renderer/api/desktop.ts';
 import { openTelegramLink } from '../src/main/telegram/matches.js';
 import { createServerConnection } from '../src/main/server/connection.js';
 
@@ -33,7 +35,7 @@ async function fixture(t, handlers = {}, options) {
   server.addService(TelegramSessions.service, {
     listSessions: unary('listSessions', { sessions: [participating] }),
     connectSession: unary('connectSession', connected),
-    setParticipation: unary('setParticipation', { ...participating, acceptsJoins: false }),
+    setParticipationChecked: unary('setParticipationChecked', { ...participating, acceptsJoins: false }),
     addTarget: unary('addTarget', target),
     listTargets: unary('listTargets', { targets: [target], nextBeforeId: target.id }),
     ...handlers,
@@ -70,13 +72,14 @@ test('authenticates to the selected endpoint and passes sessions and target pagi
   assert.deepEqual(await telegram.listSessions(), { sessions: [participating] });
   assert.deepEqual(await telegram.connectSession({ accountName: 'reader' }), connected);
   assert.throws(() => telegram.setParticipation({ accountName: 'reader', enabled: 'false' }), /принимает/);
-  assert.deepEqual(await telegram.setParticipation({ accountName: 'reader', enabled: false }),
+  assert.throws(() => telegram.setParticipation({ accountName: 'reader', enabled: false }), /данные/);
+  assert.deepEqual(await telegram.setParticipation({ accountName: 'reader', expectedUserId: connected.userId, enabled: false }),
     { ...participating, acceptsJoins: false });
   assert.deepEqual(await telegram.addTarget({ reference: '@example' }), target);
   assert.deepEqual(await telegram.listTargets({ beforeId: '200', limit: 20 }), { targets: [target], nextBeforeId: '100' });
   assert.deepEqual(received.slice(2), [
     ['connectSession', { accountName: 'reader' }],
-    ['setParticipation', { accountName: 'reader', enabled: false, _enabled: 'enabled' }],
+    ['setParticipationChecked', { accountName: 'reader', expectedUserId: connected.userId, enabled: false, _enabled: 'enabled' }],
     ['addTarget', { reference: '@example', refreshMemberships: true }], ['listTargets', { beforeId: '200', limit: 20 }],
   ]);
 });
@@ -111,9 +114,32 @@ test('every Telegram preload method reaches exactly its matching main handler', 
   const handlers = new Map();
   const actions = new Proxy({}, { get: (_, action) => () => action });
   const bridge = preloadTelegram(actions, handlers);
-  const methods = Object.keys(bridge).filter(name => name !== 'onAccessChanged');
+  const methods = Object.keys(bridge).filter(name => name !== 'onAccessChanged' && name !== 'results');
   assert.deepEqual(methods.map(name => 'spektr:telegram:' + name).sort(), [...handlers.keys()].sort());
-  for (const name of methods) assert.equal(await bridge[name](), name);
+  assert.deepEqual(Object.keys(bridge.results).sort(), [...methods].sort());
+  for (const name of methods) {
+    assert.equal(await bridge[name](), name);
+    assert.deepEqual(await bridge.results[name](), { state: name });
+  }
+});
+
+test('structured IPC carries a safe status across contexts while legacy requests still reject with a message', async () => {
+  const conflict = rpcError(grpc.status.ABORTED, 'setChatCapture');
+  conflict.metadata = { secret: 'private' };
+  const bridge = preloadTelegram({
+    setChatCapture: () => { throw conflict; },
+    listSessions: () => { throw Object.assign(new Error('private'), { code: grpc.status.PERMISSION_DENIED }); },
+  });
+  const api = createDesktopApi({ spektrTelegram: bridge });
+  assert.deepEqual(await bridge.results.setChatCapture({}), { error: conflict.message, code: 'ABORTED' });
+  await assert.rejects(bridge.setChatCapture({}), { message: conflict.message });
+  await assert.rejects(api.capture.setChatCapture({}), error =>
+    error instanceof DesktopError && error.code === 'ABORTED' && error.message === conflict.message);
+  await assert.rejects(api.sessions.listSessions(), error =>
+    error instanceof DesktopError && error.code === 'UNKNOWN' && !error.message.includes('private'));
+  const offline = createDesktopApi({ spektrTelegram: preloadTelegram(createTelegramClient({})) });
+  await assert.rejects(offline.capture.setChatCapture({ accountName: 'reader', userId: '42', chatIds: [] }),
+    error => error instanceof DesktopError && error.code === 'INVALID_ARGUMENT' && !error.needsWriteCheck);
 });
 
 test('the sandboxed bridge exposes only public operations and drops extra arguments', async () => {
@@ -125,9 +151,11 @@ test('the sandboxed bridge exposes only public operations and drops extra argume
   }, handlers);
   for (const internal of ['configure', 'reset', 'probe', 'refreshEndpoint', 'invoke']) {
     assert.equal(Object.hasOwn(bridge, internal), false);
+    assert.equal(Object.hasOwn(bridge.results, internal), false);
     assert.equal(handlers.has('spektr:telegram:' + internal), false);
   }
   assert.equal(await bridge.listSessions('ignored'), undefined);
+  assert.deepEqual(await bridge.results.listSessions('ignored'), { state: undefined });
   assert.deepEqual(await bridge.listRules({ limit: 6 }, 'ignored'), { limit: 6 });
   runInNewContext(readFileSync(new URL('../src/main/preload.cjs', import.meta.url), 'utf8'), {
     process: { isMainFrame: false }, require: () => assert.fail('A subframe cannot install the bridge'),
@@ -422,9 +450,9 @@ test('shows a specific participation reason when available and hides unknown ser
     if (reason) metadata.set('spektr-participation-reason', reason);
     reply({ code: grpc.status.FAILED_PRECONDITION, details: 'private detail', metadata });
   }
-  const { telegram, port } = await fixture(t, { setParticipation: deny, connectSession: deny });
+  const { telegram, port } = await fixture(t, { setParticipationChecked: deny, connectSession: deny });
   await telegram.configure({ port, token });
-  const enable = () => telegram.setParticipation({ accountName: 'reader', enabled: true });
+  const enable = () => telegram.setParticipation({ accountName: 'reader', expectedUserId: connected.userId, enabled: true });
   for (const [value, expected] of [
     ['cleanup_running', /очистка диалогов/], ['session_offline', /Сессия отключена/],
     ['identity_conflict', /аккаунт Telegram уже заняты/], ['session_busy', /другую операцию/],
@@ -468,9 +496,15 @@ test('deletes the requested offline session and reports when it became active', 
 
 test('an unchecked legacy deletion RPC is never used as a fallback', async t => {
   const unchecked = t.mock.fn((_call, reply) => reply(null, {}));
-  const { telegram, port } = await fixture(t, { deleteSession: unchecked });
+  const { telegram, port } = await fixture(t, {
+    deleteSession: unchecked, deleteTarget: unchecked, setParticipation: unchecked,
+    setParticipationChecked: (_, reply) => reply({ code: grpc.status.UNIMPLEMENTED }),
+  });
   await telegram.configure({ port, token });
   await assert.rejects(telegram.deleteSession({ accountName: 'retired', expectedRevision: 'v1' }), /Обновите Spektr Server/);
+  const identity = { accountName: 'reader', expectedUserId: connected.userId };
+  await assert.rejects(telegram.deleteTarget({ ...identity, chatId: '-99' }), /Обновите Spektr Server/);
+  await assert.rejects(telegram.setParticipation({ ...identity, enabled: false }), /Обновите Spektr Server/);
   assert.equal(unchecked.mock.callCount(), 0);
 });
 
@@ -483,7 +517,12 @@ test('target actions preserve the selected session, bigint IDs and retry informa
     deleteTarget(call, reply) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
       calls.push(call.request);
-      reply(null, { id, status: call.request.membership ? 'removing' : 'removed' });
+      reply(null, { id, status: 'removed' });
+    },
+    leaveMembershipChecked(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      calls.push(call.request);
+      reply(null, { id, status: 'removing' });
     },
     retryTarget(call, reply) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
@@ -493,20 +532,25 @@ test('target actions preserve the selected session, bigint IDs and retry informa
   });
   await telegram.configure({ port, token });
   assert.deepEqual(await telegram.deleteTarget({ id, expectedAccountName: '', expectedChatId: chatId }), { id, status: 'removed' });
-  assert.deepEqual(await telegram.deleteTarget({ accountName: 'reader', chatId }), { id, status: 'removing' });
+  const departure = { accountName: 'reader', chatId, expectedUserId: connected.userId };
+  assert.deepEqual(await telegram.deleteTarget(departure), { id, status: 'removing' });
   const resumed = await telegram.retryTarget({ id });
   assert.equal(resumed.attemptCount, scheduled.attemptCount);
   assert.equal(resumed.nextAttemptAt, scheduled.nextAttemptAt);
   assert.equal(resumed.failureReason, scheduled.failureReason);
   for (const invalid of ['', '0', '-2', '9223372036854775808', 23]) {
     assert.throws(() => telegram.retryTarget({ id: invalid }), /данные/);
+    assert.throws(() => telegram.deleteTarget({ ...departure, expectedUserId: invalid }), /данные/);
+    assert.throws(() => telegram.setParticipation({ accountName: 'reader', expectedUserId: invalid, enabled: false }), /данные/);
   }
+  assert.throws(() => telegram.deleteTarget({ accountName: 'reader', chatId }), /данные/);
+  assert.throws(() => telegram.deleteTarget({ id, expectedUserId: connected.userId }), /данные/);
   assert.throws(() => telegram.deleteTarget({ id, accountName: 'another', chatId }), /данные/);
   assert.throws(() => telegram.deleteTarget({ accountName: 'reader', chatId: '12' }), /группу/);
   assert.deepEqual(calls, [
     { id, selection: 'id', expectedAccountName: '', _expectedAccountName: 'expectedAccountName',
       expectedChatId: chatId, _expectedChatId: 'expectedChatId' },
-    { membership: { accountName: 'reader', chatId }, selection: 'membership' }, { id },
+    departure, { id },
   ]);
 });
 
@@ -514,10 +558,15 @@ test('explains why a stale action cannot be applied to a group', async t => {
   const { telegram, port } = await fixture(t, {
     retryTarget: (_, reply) => reply({ code: grpc.status.FAILED_PRECONDITION }),
     deleteTarget: (_, reply) => reply({ code: grpc.status.ABORTED }),
+    leaveMembershipChecked: (_, reply) => reply({ code: grpc.status.ABORTED }),
+    setParticipationChecked: (_, reply) => reply({ code: grpc.status.ABORTED }),
   });
   await telegram.configure({ port, token });
   await assert.rejects(telegram.retryTarget({ id: '71' }), /Статус группы изменился/);
   await assert.rejects(telegram.deleteTarget({ id: '71' }), /повторите удаление/i);
+  const identity = { accountName: 'reader', expectedUserId: connected.userId };
+  await assert.rejects(telegram.deleteTarget({ ...identity, chatId: '-72' }), /проверьте аккаунт/i);
+  await assert.rejects(telegram.setParticipation({ ...identity, enabled: false }), /проверьте аккаунт/i);
 });
 
 test('loads a page of joined or waiting targets for the selected session over authenticated gRPC', async t => {

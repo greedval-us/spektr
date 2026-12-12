@@ -9,29 +9,12 @@ function sameTarget(previous, next) {
     previous.port === next.port && previous.tls === next.tls;
 }
 
-export function createAutoConnection({ store, telegram, publish, enroll, approve }) {
-  const enrollment = createDeviceEnrollment({ store, enroll, approve });
-  const schedule = createReconnectSchedule(tick);
-  let target;
-  let controller;
-  let message = '';
+// Retain only the digest of a successfully published, non-secret view.
+function publishChanges(describe, publish) {
   let lastPublished;
-  let stopped = false;
-  let probeTimedOut = false;
-  let profileUnavailable = false;
-
-  function state(snapshot) {
-    // A failed profile read must not trigger another one while reporting it.
-    const current = profileUnavailable ? { configured: false, remembered: false, ip: target?.ip ?? '' } : telegram.state(snapshot);
-    return { ...current, healthPort: target?.healthPort ?? null,
-      port: target?.port ?? current.port, tls: target?.tls ?? current.tls,
-      approvalCode: profileUnavailable ? '' : enrollment.approvalCode,
-      restoreError: profileUnavailable ? connectionMessages.endpointSaveFailed : message || (current.configured ? current.restoreError : '') };
-  }
-
-  function notify(snapshot) {
+  return snapshot => {
     try {
-      const current = state(snapshot);
+      const current = describe(snapshot);
       const digest = JSON.stringify(current);
       if (digest !== lastPublished) {
         publish(current);
@@ -43,76 +26,123 @@ export function createAutoConnection({ store, telegram, publish, enroll, approve
       lastPublished = undefined;
       return false;
     }
+  };
+}
+
+class AutoConnection {
+  #services;
+  #schedule;
+  #notify;
+  #target;
+  #controller;
+  #message = '';
+  #stopped = false;
+  #probeTimedOut = false;
+  #profileUnavailable = false;
+
+  constructor(services, publish) {
+    this.#services = services;
+    this.#schedule = createReconnectSchedule(() => this.#tick());
+    this.#notify = publishChanges(snapshot => this.#describe(snapshot), publish);
   }
 
-  function cancel() {
-    schedule.cancel();
-    controller?.abort();
-    controller = undefined;
-    probeTimedOut = false;
-    message = '';
-    try { telegram.reset(); }
-    catch { message = connectionMessages.reconnecting; }
+  // Electron and the IPC handlers receive these methods as detached callbacks.
+  state = () => this.#describe();
+  sync = () => Boolean(this.#syncProfile());
+
+  wake = () => {
+    if (this.#syncProfile() && this.#target && !this.#controller) this.#schedule.wake();
+    return this.state();
+  };
+
+  invalidate = () => {
+    if (this.#stopped) return;
+    this.#cancel();
+    this.#notify();
+    if ((this.#target || this.#profileUnavailable) && !this.#stopped) this.#schedule.wake();
+  };
+
+  stop = () => {
+    if (this.#stopped) return;
+    this.#stopped = true;
+    this.#cancel();
+    this.#services.enrollment.clear();
+  };
+
+  #describe(snapshot) {
+    const { telegram, enrollment } = this.#services;
+    const target = this.#target;
+    // A failed profile read must not trigger another one while reporting it.
+    const current = this.#profileUnavailable
+      ? { configured: false, remembered: false, ip: target?.ip ?? '' }
+      : telegram.state(snapshot);
+    return { ...current, healthPort: target?.healthPort ?? null,
+      port: target?.port ?? current.port, tls: target?.tls ?? current.tls,
+      approvalCode: this.#profileUnavailable ? '' : enrollment.approvalCode,
+      restoreError: this.#profileUnavailable ? connectionMessages.endpointSaveFailed
+        : this.#message || (current.configured ? current.restoreError : '') };
   }
 
-  function sync() {
-    if (stopped) return false;
+  #cancel() {
+    this.#schedule.cancel();
+    this.#controller?.abort();
+    this.#controller = undefined;
+    this.#probeTimedOut = false;
+    this.#message = '';
+    try { this.#services.telegram.reset(); }
+    catch { this.#message = connectionMessages.reconnecting; }
+  }
+
+  #syncProfile() {
+    if (this.#stopped) return;
+    const { store, enrollment } = this.#services;
     let snapshot, next;
     try {
       snapshot = store.readConnectionSnapshot?.();
       next = snapshot ? snapshot.target : store.readServerTarget();
     } catch {
-      if (!profileUnavailable) cancel();
-      profileUnavailable = true;
-      notify();
-      if (!stopped) schedule.afterAttempt(true);
-      return false;
+      if (!this.#profileUnavailable) this.#cancel();
+      this.#profileUnavailable = true;
+      this.#notify();
+      if (!this.#stopped) this.#schedule.afterAttempt(true);
+      return;
     }
-    const recovered = profileUnavailable;
-    profileUnavailable = false;
-    if (!sameTarget(target, next)) {
+    const recovered = this.#profileUnavailable;
+    this.#profileUnavailable = false;
+    if (!sameTarget(this.#target, next)) {
       enrollment.clear();
-      target = next;
-      invalidate();
-    } else if (recovered && !target) notify();
+      this.#target = next;
+      this.invalidate();
+    } else if (recovered && !this.#target) this.#notify();
     return { snapshot };
   }
 
-  function invalidate() {
-    if (stopped) return;
-    cancel();
-    notify();
-    if ((target || profileUnavailable) && !stopped) schedule.wake();
-  }
-
-  async function tick() {
-    if (controller) return;
-    const profile = sync();
-    if (!profile || !target || stopped) return;
+  async #tick() {
+    if (this.#controller) return;
+    const profile = this.#syncProfile();
+    if (!profile || !this.#target || this.#stopped) return;
     const current = new AbortController();
-    controller = current;
-    let success = false;
-    let snapshot;
+    this.#controller = current;
+    let result;
     try {
-      const result = await attemptConnection({ telegram, enrollment, store, snapshot: profile.snapshot }, target, current.signal, probeTimedOut);
-      if (controller !== current) return;
-      ({ success, probeTimedOut, message, snapshot } = result);
+      result = await attemptConnection({ ...this.#services, ...profile }, this.#target, current.signal, this.#probeTimedOut);
     } catch {
       // Failure handling itself can encounter a locked profile.
-      if (controller === current) message = connectionMessages.endpointSaveFailed;
-    } finally {
-      // A cancelled attempt may finish after a replacement has started.
-      if (controller === current) {
-        controller = undefined;
-        const published = notify(snapshot);
-        if (target && !stopped) schedule.afterAttempt(!success || !published, enrollment.approvalCode);
-      }
+      result = { success: false, probeTimedOut: this.#probeTimedOut, message: connectionMessages.endpointSaveFailed };
+    }
+    // A cancelled attempt may finish after a replacement has started.
+    if (this.#controller !== current) return;
+    this.#controller = undefined;
+    this.#probeTimedOut = result.probeTimedOut;
+    this.#message = result.message;
+    const published = this.#notify(result.snapshot);
+    if (this.#target && !this.#stopped) {
+      this.#schedule.afterAttempt(!result.success || !published, this.#services.enrollment.approvalCode);
     }
   }
+}
 
-  return {
-    state: () => state(), sync: () => Boolean(sync()), invalidate,
-    wake() { if (sync() && target && !controller) schedule.wake(); return state(); },
-    stop() { stopped = true; cancel(); enrollment.clear(); },
-  };
+export function createAutoConnection({ store, telegram, publish, enroll, approve }) {
+  const enrollment = createDeviceEnrollment({ store, enroll, approve });
+  return new AutoConnection({ store, telegram, enrollment }, publish);
 }

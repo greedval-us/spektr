@@ -1,4 +1,4 @@
-import { useCaptureApi } from '../api/desktop.ts';
+import { DesktopError, useCaptureApi } from '../api/desktop.ts';
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
 import { captureText as text } from '../resources/capture.js';
 import { captureChanges, captureDefaults, captureRequest, captureSnapshot } from './captureSettings.js';
@@ -69,7 +69,8 @@ export function useCaptureForm(selection, { isCurrent, onUpdate, onApplied }) {
         } catch (cause) {
           if (!active()) return;
           submitError.value = cause.message || text.failure;
-          // IPC exposes translated messages only. Recheck on any failed write without replaying it.
+          // Preserve the conservative read for older bridges. Never replay a write.
+          if (cause instanceof DesktopError && !cause.needsWriteCheck) return;
           await Promise.all([read(), version && scenarios.reload()]);
           if (active() && version && scenarios.selected.value?.version !== version && !review.value) {
             review.value = text.scenarioChanged;
