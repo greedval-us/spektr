@@ -72,8 +72,23 @@ async function submit(backup = false) {
         <p v-for="item in page.audit" :key="item.id">{{ healthTime(item.time) }} · {{ item.actor }} ·
           {{ actions[item.event] || item.event }} {{ item.subject }}</p>
       </details>
+      <p v-if="page.backupOverdue" role="alert" class="settings-error">Последняя копия старше 25 часов.</p>
+      <p v-if="page.backupState === 'failed'" role="alert" class="settings-error">
+        Ошибка копирования. Проверьте свободное место и права записи.
+        <span v-if="page.backupOnline && page.backupRetryAt">Повтор {{ healthTime(page.backupRetryAt) }}</span>
+      </p>
+      <p v-if="page.databaseFreePercent && Number(page.databaseFreePercent) <= 10" role="alert" class="settings-error">
+        На диске PostgreSQL осталось {{ page.databaseFreePercent }}% места.
+      </p>
+      <p v-if="page.backupFreePercent && Number(page.backupFreePercent) <= 10" role="alert" class="settings-error">
+        На диске резервных копий осталось {{ page.backupFreePercent }}% места.
+      </p>
       <details>
         <summary>Резервная копия PostgreSQL</summary>
+        <p v-if="page.databaseSize">Размер базы · {{ page.databaseSize }}
+          <span v-if="page.databaseFreePercent"> · Свободно на диске базы {{ page.databaseFreePercent }}%</span>
+          <span v-if="page.backupFreePercent"> · На диске копий {{ page.backupFreePercent }}%</span>
+        </p>
         <p>{{ page.backupOnline ? states[page.backupState] : 'Служба копирования не подключена' }}
           <span v-if="page.backupAt"> · Последняя копия {{ healthTime(page.backupAt) }}</span></p>
         <button class="ui-button action-button" :disabled="busy || !page.backupOnline || ['requested','running'].includes(page.backupState)"

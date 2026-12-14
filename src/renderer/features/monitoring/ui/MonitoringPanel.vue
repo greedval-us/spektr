@@ -24,6 +24,10 @@ const modes = { all: 'Сообщения и комментарии', messages: '
     </dl>
     <p class="field-hint">Проверки всех сессий с момента подключения, включая повторы. Запросы за последний успешный обход.
       Статистика источников учитывает поиск и включает группы и каналы из списков участия.</p>
+    <p v-if="report?.incomplete" role="status" class="settings-error">
+      Проверка не завершена для {{ report.incomplete }} из {{ report.total }} источников.
+      Проверьте состояние сессий, истории и комментариев.
+    </p>
     <p v-if="report?.rulesStale" role="alert" class="settings-error">
       Правила не синхронизированы. На сервере активна версия {{ report.activeRevision || '—' }}, в базе {{ report.rulesRevision || '—' }}.
     </p>
@@ -46,6 +50,7 @@ const modes = { all: 'Сообщения и комментарии', messages: '
       <div class="monitor-source">
         <strong>{{ readingLabel(row.state) || 'Нет данных' }}</strong>
         <span v-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
+        <span v-if="row.historyCursor">Позиция основной истории · ID {{ row.historyCursor }}</span>
         <span v-if="row.checkedAt">Успешно · {{ healthTime(row.checkedAt) }}</span>
         <span v-if="row.pending || row.exhausted">В очереди {{ row.pending }} · Исчерпаны попытки {{ row.exhausted }}</span>
       </div>

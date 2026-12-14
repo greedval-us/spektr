@@ -11,6 +11,8 @@ import { checkRules } from './rules.mjs';
 import { checkMatches } from './matches.mjs';
 import { checkJoinToFeed, prepareFlowProfile } from './joinToFeedWindow.mjs';
 
+// Keep fixture sizes in CSS pixels regardless of the Windows display scale.
+app.commandLine.appendSwitch('force-device-scale-factor', '1');
 const profile = app.commandLine.getSwitchValue('user-data-dir');
 assert.ok(profile, 'Запустите проверку с временным профилем.');
 app.setPath('userData', profile);
@@ -146,6 +148,10 @@ async function checkWindow(window) {
 
   async function resizeTo(width, height) {
     window.setContentSize(width, height);
+    const [actualWidth, actualHeight] = window.getContentSize();
+    if (Math.abs(actualWidth - width) > 2 || Math.abs(actualHeight - height) > 2) {
+      throw Error(`Requested ${width}×${height}, received ${actualWidth}×${actualHeight}`);
+    }
     await settle(([w, h]) => Math.abs(window.innerWidth - w) <= 2 && Math.abs(window.innerHeight - h) <= 2, [width, height]);
   }
 

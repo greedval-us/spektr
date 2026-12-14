@@ -47,11 +47,12 @@ function start() {
   app.once('before-quit', () => { tray?.destroy(); tray = undefined; });
   const alerts = new MatchAlerts({
     read: telegram.readMatchAlerts,
+    checkpoint: store.alertCheckpoint,
     beep: () => shell.beep(),
-    show(count, highest) {
+    show(count, highest, missed) {
       if (!Notification.isSupported()) return;
       const notification = new Notification({
-        title: DESKTOP_APP.name + ' · Новые совпадения',
+        title: DESKTOP_APP.name + (missed ? ' · Пока вы были отключены' : ' · Новые совпадения'),
         body: 'Сработок: ' + count + ' · Максимальный приоритет: ' + highest,
         silent: true,
       });

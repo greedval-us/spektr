@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
 import { MatchAlerts, alertSummary } from '../src/main/matchAlerts.js';
+import { alertCheckpoint } from '../src/main/settings/alertCheckpoint.js';
 import { withinAlertHours } from '../src/shared/alertHours.js';
 
 test('independent channels combine only eligible captures and respect overnight hours', () => {
@@ -50,4 +51,45 @@ test('alerts skip history, retain a bigint cursor on failure and discard replies
   t.mock.timers.tick(60000);
   assert.equal(calls.length, 5);
   assert.deepEqual(events, ['sound', [2, 8]]);
+});
+
+test('one silent summary spans multiple pages after restart and the next alert is live', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const events = [];
+  const saved = [];
+  const pages = { '': ['9', []], 3: ['5', [2, 8]], 5: ['9', [8, 3]], 9: ['10', [8]] };
+  const alerts = new MatchAlerts({
+    checkpoint: () => ({ cursor: '3', save: id => saved.push(id) }),
+    async read(cursor) {
+      const [lastId, priorities] = pages[cursor];
+      return { lastId, priorities, startHour: 0, endHour: 0 };
+    },
+    beep: () => events.push('sound'),
+    show: (...args) => events.push(args),
+  });
+  alerts.configure({ 8: 'both', 2: 'system' });
+  alerts.connect(true);
+  await setImmediate();
+  assert.deepEqual(events, [[3, 8, true]]);
+  t.mock.timers.tick(5000);
+  await setImmediate();
+  alerts.connect(false);
+  assert.deepEqual(events, [[3, 8, true], 'sound', [1, 8]]);
+  assert.deepEqual(saved, ['9', '10']);
+});
+
+test('alert positions are scoped to the saved endpoint and credentials without storing the token', () => {
+  let data = { theme: 'light' };
+  const profile = { read: () => data, write: next => { data = next; } };
+  const access = { ip: '127.0.0.1', port: 50051, tls: false, token: 'test-only-secret' };
+  const checkpoint = alertCheckpoint(profile, access);
+  assert.equal(checkpoint.cursor, '');
+  data.theme = 'dark';
+  checkpoint.save('9007199254740998');
+  assert.equal(data.theme, 'dark');
+  assert.equal(JSON.stringify(data).includes(access.token), false);
+  assert.equal(alertCheckpoint(profile, access).cursor, '9007199254740998');
+  for (const changed of [{ ip: '127.0.0.2' }, { token: 'different' }, { tls: true }, { port: 50052 }]) {
+    assert.equal(alertCheckpoint(profile, { ...access, ...changed }).cursor, '');
+  }
 });
