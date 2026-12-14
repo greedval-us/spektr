@@ -63,7 +63,7 @@ async function submit(backup = false) {
           <button class="ui-button action-button" :disabled="busy">Сохранить</button>
           <button class="ui-button action-button" type="button" @click="draft = undefined">Отмена</button>
         </form>
-        <p v-if="!page.alerts.length">Нет уведомлений по выбранным условиям.</p>
+        <p v-if="!page.alerts.length">Нет уведомлений.</p>
         <p v-for="item in page.alerts" :key="item.id">{{ healthTime(item.time) }} ·
           {{ item.event === 'match' ? 'Совпадение №' + item.captureId : item.event }} · {{ item.subject }}</p>
       </details>
@@ -84,7 +84,7 @@ async function submit(backup = false) {
         На диске резервных копий осталось {{ page.backupFreePercent }}% места.
       </p>
       <details>
-        <summary>Резервная копия PostgreSQL</summary>
+        <summary>Резервная копия</summary>
         <p v-if="page.databaseSize">Размер базы · {{ page.databaseSize }}
           <span v-if="page.databaseFreePercent"> · Свободно на диске базы {{ page.databaseFreePercent }}%</span>
           <span v-if="page.backupFreePercent"> · На диске копий {{ page.backupFreePercent }}%</span>
@@ -99,10 +99,10 @@ async function submit(backup = false) {
 </template>
 
 <style scoped>
-.activity { display: flex; flex-wrap: wrap; gap: 12px; }
+.activity { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 details[open], p { flex: 1 1 100%; overflow-wrap: anywhere; }
 details[open] { max-height: 28rem; overflow: auto; }
-summary { cursor: pointer; color: var(--accent); margin-bottom: 8px; }
+summary { cursor: pointer; color: var(--accent); padding-block: 4px; }
 form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.server-input { width: 10rem; }
+.server-input { width: min(100%, 10rem); }
 </style>

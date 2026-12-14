@@ -31,7 +31,7 @@
   font-size: var(--type-control);
 }
 .action-button {
-  padding: 7px 14px;
+  padding: 5px 11px;
   gap: 7px;
   font-weight: 550;
   overflow-wrap: anywhere;
@@ -68,7 +68,7 @@
   overflow: clip;
   width: 100%;
   min-height: 34px;
-  padding: 8px 0;
+  padding: 6px 0;
   color: var(--muted);
   font-size: var(--type-control);
   font-weight: 550;

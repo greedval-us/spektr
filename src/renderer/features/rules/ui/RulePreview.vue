@@ -52,6 +52,8 @@ async function preview() {
 </template>
 
 <style scoped>
+details { font-size: var(--type-control); }
+details[open] { flex-basis: 100%; }
 summary { cursor: pointer; color: var(--accent); }
 form { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
 textarea { width: 100%; min-height: 5em; resize: vertical; }

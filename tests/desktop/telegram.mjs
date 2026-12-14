@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import grpc from '@grpc/grpc-js';
 import loader from '@grpc/proto-loader';
-import { sessionListPageSize, targetFailurePageSize } from '../../src/renderer/config/workspace.js';
+import { monitoringPageSize, sessionListPageSize, targetFailurePageSize } from '../../src/renderer/config/workspace.js';
 import { TELEGRAM_LIMIT } from '../../src/shared/config/telegram.js';
 import { checkSessionTargets } from './sessionTargets.mjs';
 import { checkSessionErrors, journalFixture } from './sessionErrors.mjs';
@@ -111,8 +111,11 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     },
     listMonitoring(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
-      done(null, { total: 1, pending: 1, sources: [{ accountName: 'desktop', userId: '42', chatId: '-1001',
-        title: 'Проверка мониторинга', mode: sourceMode, state: 'lagging', revision: '0', pending: 1 }] });
+      const sources = Array.from({ length: monitoringPageSize + 1 }, (_, index) => ({
+        accountName: 'desktop', userId: '42', chatId: String(-1001 - index),
+        title: 'Проверка мониторинга ' + index, mode: sourceMode, state: 'lagging', revision: '0', pending: 1,
+      }));
+      done(null, { total: sources.length, pending: sources.length, sources: sources.slice(call.request.offset) });
     },
     controlSource(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
@@ -408,6 +411,18 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     assert.deepEqual(submissions.slice(previousSubmissions), fullPage);
     await navigate('Мониторинг');
     await settle(() => document.querySelector('.monitor-row')?.innerText.includes('Есть отставание'));
+    assert.equal(await evaluate(() => document.querySelectorAll('.monitor-row').length), monitoringPageSize);
+    await click('.monitor-toggle');
+    await settle(() => document.querySelector('#monitor-details').checkVisibility());
+    assert.equal(await evaluate(() => {
+      const main = document.querySelector('main');
+      return main.scrollWidth <= main.clientWidth;
+    }), true);
+    await click('.monitor-toggle');
+    await click('[data-monitor-page="next"]');
+    await settle(() => document.querySelectorAll('.monitor-row').length === 1);
+    await click('[data-monitor-page="previous"]');
+    await settle(size => document.querySelectorAll('.monitor-row').length === size, monitoringPageSize);
     await click('.monitor-row button');
     await settle(() => document.querySelector('.monitor')?.innerText.includes('Проверка запрошена'));
     await settle(() => !document.querySelector('.monitor-row select').disabled);

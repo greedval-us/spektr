@@ -28,8 +28,10 @@ async function openImport() {
 
 <template>
   <section class="page workspace-page" aria-labelledby="groups-heading">
-    <h1 id="groups-heading" class="page-title">{{ pages.groups.label }}</h1>
-    <SectionTabs v-model="active" :tabs="tabs" :id-prefix="pages.groups.id" :label="pages.groups.label" />
+    <div class="page-header">
+      <h1 id="groups-heading" class="page-title">{{ pages.groups.label }}</h1>
+      <SectionTabs v-model="active" :tabs="tabs" :id-prefix="pages.groups.id" :label="pages.groups.label" />
+    </div>
     <div v-for="tab in tabs" :id="panelId(pages.groups.id, tab.id)" :key="tab.id"
       :hidden="active !== tab.id" role="tabpanel" :aria-labelledby="tabId(pages.groups.id, tab.id)">
       <div v-if="active === tab.id" class="surface-panel workspace-panel groups-panel">

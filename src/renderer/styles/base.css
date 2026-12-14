@@ -64,8 +64,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 }
 .page { width: min(100%, 1080px); margin-inline: auto; }
 .page-title {
-  margin: 0 0 16px;
-  font-size: calc(clamp(1.5rem, 2.6vw, 1.75rem) * var(--text-scale));
+  margin: 0 0 10px;
+  font-size: calc(clamp(1.25rem, 2.2vw, 1.5rem) * var(--text-scale));
   overflow-wrap: anywhere;
   font-weight: 670;
   line-height: 1.12;

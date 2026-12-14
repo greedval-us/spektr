@@ -15,8 +15,10 @@ const tab = ref<RuleTab>(ruleTabs.entries.id);
 
 <template>
   <section class="page workspace-page" aria-labelledby="rules-heading">
-    <h1 id="rules-heading" class="page-title">{{ pages.rules.label }}</h1>
-    <SectionTabs v-model="tab" :tabs="tabs" :id-prefix="pages.rules.id" :label="pages.rules.label" />
+    <div class="page-header">
+      <h1 id="rules-heading" class="page-title">{{ pages.rules.label }}</h1>
+      <SectionTabs v-model="tab" :tabs="tabs" :id-prefix="pages.rules.id" :label="pages.rules.label" />
+    </div>
     <div v-for="item in tabs" :key="item.id" :id="panelId(pages.rules.id, item.id)" role="tabpanel"
       :aria-labelledby="tabId(pages.rules.id, item.id)" :hidden="tab !== item.id">
       <div v-if="tab === item.id" class="surface-panel workspace-panel groups-panel">
