@@ -6,6 +6,8 @@ import { cleanupText } from '../../../resources/sessionCleanup.js';
 import { deleteSessionText, sessionText } from '../../../resources/sessions.js';
 import { accountLabel } from '../../../resources/workspace.js';
 import { journalText } from '../../../resources/sessionErrors.js';
+import { connectionLabel } from '../../../resources/sessionHealth.ts';
+import SessionHealth from './SessionHealth.vue';
 
 const props = defineProps<{ session: Session; busy: boolean }>();
 const emit = defineEmits<{
@@ -34,7 +36,7 @@ function changeParticipation(event: Event) {
       <span class="session-monogram" aria-hidden="true">{{ session.accountName.slice(0, 1).toUpperCase() }}</span>
       <strong :title="session.accountName">{{ session.accountName }}</strong>
       <span class="session-state" :data-session-state="session.connected ? 'active' : 'inactive'">
-        {{ session.connected ? sessionText.connected : sessionText.disconnected }}
+        {{ connectionLabel(session) }}
       </span>
     </div>
     <button type="button" class="ui-button session-memberships-button" :data-session-targets-toggle="session.accountName"
@@ -61,5 +63,6 @@ function changeParticipation(event: Event) {
         :data-session-delete="session.accountName" :aria-label="accountLabel(deleteSessionText.action, session.accountName)"
         aria-haspopup="dialog" @click="showDialog('delete', $event)">{{ deleteSessionText.action }}</button>
     </div>
+    <SessionHealth v-if="session.collectionState || session.reconnectAt || session.restricted" :session="session" />
   </li>
 </template>

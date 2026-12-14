@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readingLabel } from '../../../resources/sessionHealth.ts';
 import { targetStatus } from '../../../../shared/contracts/targets.js';
 import { formatSyncedAt, membershipText } from '../../../resources/sessions.js';
 import { queueText, targetStatusLabel } from '../../../resources/targets.js';
@@ -8,6 +9,7 @@ interface WaitingTarget {
   reference: string;
   status: string;
   nextCheckAt?: string;
+  readingState?: string;
 }
 defineProps<{ targets: WaitingTarget[]; label: string }>();
 </script>
@@ -17,6 +19,7 @@ defineProps<{ targets: WaitingTarget[]; label: string }>();
     <li v-for="target in targets" :key="target.id" :data-session-target-id="target.id">
       <strong>{{ target.reference }}</strong>
       <span class="field-hint">{{ targetStatusLabel(target.status) }}</span>
+      <span v-if="readingLabel(target.readingState)" class="field-hint">{{ readingLabel(target.readingState) }}</span>
       <span v-if="target.status === targetStatus.awaitingApproval && target.nextCheckAt" class="field-hint">
         {{ queueText.nextCheck }} · <time :datetime="target.nextCheckAt">{{ formatSyncedAt(target.nextCheckAt) }}</time>
       </span>

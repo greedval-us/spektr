@@ -26,7 +26,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     { accountName: 'retired', connected: false, acceptsJoins: false, joinedCount: 2, revision: 'retired-v1' },
   ];
   const existingChats = Array.from({ length: 26 }, (_, i) => ({
-    chatId: String(-1001 - i), title: 'Группа до подключения ' + i, username: '', kind: 'group',
+    chatId: String(-1001 - i), title: 'Группа до подключения ' + i, username: '', kind: 'group', readingState: 'current',
   }));
   const archivedChannel = { chatId: '-202', title: 'Канал в архиве', username: 'archive_news', kind: 'channel' };
   const detailRequests = [];
@@ -125,7 +125,8 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
         } else {
           assert.equal(message.answer.value, 'fixture-only');
           const connected = { accountName: 'desktop', userId: '42' };
-          sessions.unshift({ ...connected, connected: true, acceptsJoins: true, joinedCount: existingChats.length });
+          sessions.unshift({ ...connected, connected: true, acceptsJoins: true, joinedCount: existingChats.length,
+            connectionState: 'online', collectionState: 'current', checkedMessages: '137', matchedMessages: '2' });
           call.write({ connected });
           call.end();
         }

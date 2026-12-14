@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readingLabel } from '../../../resources/sessionHealth.ts';
 import { computed, useTemplateRef } from 'vue';
 import type { Target } from '../../../api/types.ts';
 import { formatSyncedAt, membershipDetailsText } from '../../../resources/sessions.js';
@@ -25,6 +26,7 @@ function selectForRemoval(event: MouseEvent) {
         {{ row.status }}<template v-if="target.accountName"> · {{ target.accountName }}</template>
       </span>
       <span v-if="row.needsInvite && target.chatId && row.name !== target.chatId" class="field-hint">{{ text.chatId(target.chatId) }}</span>
+      <span v-if="readingLabel(target.readingState)" class="field-hint">{{ readingLabel(target.readingState) }}</span>
       <span v-if="row.reason || target.attemptCount" class="field-hint target-attempt-info">
         {{ row.reason }}<template v-if="row.reason && target.attemptCount"> · </template>{{ target.attemptCount ? row.failureCount : '' }}
       </span>

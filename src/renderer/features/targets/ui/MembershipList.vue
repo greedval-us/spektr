@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readingLabel } from '../../../resources/sessionHealth.ts';
 import { computed } from 'vue';
 import { membershipKinds } from '../../../../shared/config/capture.js';
 import { captureText } from '../../../resources/capture.js';
@@ -28,6 +29,7 @@ const syncedTime = computed(() => formatSyncedAt(props.page.syncedAt));
         <span v-if="selecting" class="chat-check" aria-hidden="true">{{ chosen.has(chat.chatId) ? '✓' : '' }}</span>
         <span class="membership-name">
           <strong>{{ chat.title }}</strong>
+          <span v-if="!chat.paused && readingLabel(chat.readingState)" class="field-hint">{{ readingLabel(chat.readingState) }}</span>
           <span class="field-hint">{{ chat.kind === membershipKinds.channel ? membershipText.channel : membershipText.group }}<template v-if="chat.username"> · @{{ chat.username }}</template></span>
         </span>
         <span v-if="chat.paused || chat.scenarioName" class="capture-badge" :class="{ paused: chat.paused }">
