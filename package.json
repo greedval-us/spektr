@@ -61,6 +61,7 @@
     },
     "files": [
       "src/main/**/*.js",
+      "src/main/grpc/workspace.ts",
       "src/main/preload.cjs",
       "src/shared/**/*.js",
       "proto/spektr/v1/*.proto",

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { computed, shallowRef, useId } from 'vue';
 import type { Reason } from '../../../api/types.ts';
 import { matchPreview } from '../../../config/workspace.js';
@@ -6,6 +7,7 @@ import { matchesText as text } from '../../../resources/matches.js';
 import { rulesText } from '../../../resources/rules.js';
 
 const props = defineProps<{ reasons: Reason[] }>();
+const preferences = usePreferencesStore();
 const listId = useId();
 const size = matchPreview.reasonPageSize;
 const limit = shallowRef<number>(size);
@@ -20,6 +22,8 @@ function toggle() {
 <template>
   <ul :id="listId" class="match-reasons">
     <li v-for="(reason, index) in visible" :key="index" class="match-reason">
+      <span v-if="preferences.settings?.priorityColors?.[reason.priority]" class="priority-marker" aria-hidden="true"
+        :style="{ backgroundColor: preferences.settings.priorityColors[reason.priority] }"></span>
       <span>{{ rulesText[reason.kind] }} · <strong><bdi>{{ reason.value }}</bdi></strong></span>
       <span class="match-rule-meta"> · {{ rulesText.priorityLabel(reason.priority) }} · <bdi>{{ reason.collection || rulesText.none }}</bdi></span>
       <span v-if="reason.matchedText && reason.matchedText !== reason.value" class="match-rule-note">

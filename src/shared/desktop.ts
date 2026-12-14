@@ -1,4 +1,5 @@
 import type { Access, Endpoint } from './connection.ts';
+import type { matchSortFields } from './contracts/matches.js';
 import type { choices } from './config/preferences.js';
 import type { SessionsApi, LoginApi } from './api/sessions.ts';
 import type { TargetsApi } from './api/targets.ts';
@@ -22,8 +23,14 @@ export interface ConnectionApi {
 
 export type Settings = {
   [Key in keyof typeof choices]: (typeof choices)[Key][number]['value'];
-} & { hidden: boolean };
+} & {
+  hidden: boolean;
+  priorityColors: Record<string, string>;
+  priorityAlerts: Record<string, 'sound' | 'system' | 'both'>;
+  matchOrder: { sortBy: typeof matchSortFields[number]; ascending: boolean };
+};
 export interface SettingsApi {
+  startup(enabled?: boolean): Promise<{ supported: boolean; enabled: boolean }>;
   read(): Promise<Settings>;
   set<Key extends keyof Settings>(key: Key, value: Settings[Key]): Promise<Settings>;
 }

@@ -9,6 +9,7 @@ import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { createLogin } from './login.js';
 import { createSessionActions } from './sessions.js';
+import { workspaceActions } from './workspace.ts';
 import { createMatchReader, matchViewRequest } from './matches.js';
 import { createTargetActions } from './targets.js';
 import { createCatalogActions } from './rule-catalog.js';
@@ -25,7 +26,9 @@ import { field, readAccountName } from './validation.js';
  * }} ClientTransport */
 // The IPC adapter supplies the connection state and external link handler.
 // Cancellation runs synchronously when the channel is reset.
-/** @typedef {ClientConnection & Omit<TelegramCalls, 'state' | 'restore' | 'openTelegramLink' | 'cancelLogin'>
+/** @typedef {ClientConnection & {
+ *   readMatchAlerts(afterId: string): Promise<import('./wire.ts').WireOutput<'readMatchAlerts'>>
+ * } & Omit<TelegramCalls, 'state' | 'restore' | 'openTelegramLink' | 'cancelLogin'>
  *   & {cancelLogin(): void}} TelegramClient */
 
 /** @param {ClientStore} store @param {{loginIdleMs?: number}} [options] @returns {TelegramClient} */
@@ -50,6 +53,8 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
     ...createTargetActions(transport),
     ...createCatalogActions(transport),
     ...createCaptureActions(transport),
+    readMatchAlerts: afterId => unary('readMatchAlerts', { afterId }),
+    ...workspaceActions(transport),
     listMatches: createMatchReader(transport),
     getMatchUnreadCount: () => unary('getMatchUnreadCount', {}),
     markMatchesViewed: input => unary('markMatchesViewed', matchViewRequest(input)),

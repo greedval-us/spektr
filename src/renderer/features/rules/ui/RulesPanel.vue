@@ -7,6 +7,7 @@ import { ruleTabs, type RuleTab } from '../../../resources/navigation.ts';
 import { useRulesStore } from '../stores/rules.ts';
 import type { RuleQuery } from '../stores/rulePages.ts';
 import type { RuleDialogState } from '../ruleDialog.ts';
+import RulePreview from './RulePreview.vue';
 import CollectionList from './CollectionList.vue';
 import RuleEntryList from './RuleEntryList.vue';
 import RuleDialog from './RuleDialog.vue';
@@ -53,6 +54,7 @@ watch(pageSize, refresh, { immediate: true });
 </script>
 
 <template>
+  <RulePreview v-if="entries" />
   <div class="queue-toolbar">
     <button v-if="entries" id="rules-new" ref="addButton" type="button" class="ui-button action-button action-primary"
       :disabled="busy" @click="open({ mode: 'rule', item: null })">{{ text.add }}</button>

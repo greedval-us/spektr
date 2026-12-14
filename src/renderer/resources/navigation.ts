@@ -4,6 +4,7 @@ type NavigationId<T extends Record<string, { id: string }>> = T[keyof T]['id'];
 
 export const pages = {
   sessions: { id: 'workspace', label: 'Сессии Telegram', returnLabel: 'К сессиям' },
+  monitoring: { id: 'monitoring', label: 'Мониторинг', returnLabel: 'К мониторингу' },
   groups: { id: 'groups', label: 'Группы и каналы', returnLabel: 'К группам и каналам' },
   rules: { id: 'rules', label: 'Слова и ID', returnLabel: 'К словам и ID' },
   matches: { id: 'matches', label: 'Совпадения', returnLabel: 'К совпадениям' },
@@ -14,6 +15,7 @@ export type PageId = NavigationId<typeof pages>;
 export const settingsTabs = {
   general: { id: 'general', label: 'Общие' },
   server: { id: 'server', label: 'Сервер' },
+  startup: { id: 'startup', label: 'Запуск' },
 } as const;
 export type SettingsTab = NavigationId<typeof settingsTabs>;
 

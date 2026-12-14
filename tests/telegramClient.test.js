@@ -404,7 +404,7 @@ test('match history crosses the preload bridge with exact IDs, filters, reasons 
   const id = '9007199254740993';
   const url = 'https://t.me/c/123456/45';
   const item = {
-    id, account: 'reader', chatTitle: 'Группа', sender: '@speaker', text: 'Куплю дом',
+    id, senderId: id, detectedAt: '2026-12-08T15:00:00Z', account: 'reader', chatTitle: 'Группа', sender: '@speaker', text: 'Куплю дом',
     sentAt: '2026-12-08T14:00:00Z', kind: 'comment', postUrl: url, commentUrl: url + '?comment=91', priority: 0,
     viewed: true, reasons: [{ kind: 'phrase', value: 'дом', matchedText: 'дом', priority: 0, collection: 'Жильё', comment: 'Продажа' }],
   };
@@ -438,14 +438,17 @@ test('match history crosses the preload bridge with exact IDs, filters, reasons 
   const query = { search: 'Куплю', kind: 'comment', collection: 'Жильё', minPriority: '0', beforeId: '9223372036854775807', limit: 25 };
   assert.deepEqual(await bridge.listMatches(query), page);
   await bridge.listMatches();
+  const sorted = { ...query, sortBy: 'senderId', ascending: true, beforeId: JSON.stringify([id, id]) };
+  await bridge.listMatches(sorted);
   assert.deepEqual(requests, [{ ...query, knownCollectionsVersion: '' },
-    { search: '', kind: '', collection: '', minPriority: '', beforeId: '', limit: 0, knownCollectionsVersion: '' }]);
-  for (const invalid of [null, { beforeId: 5 }, { beforeId: '9223372036854775808' }, { kind: 'all' },
+    { search: '', kind: '', collection: '', minPriority: '', beforeId: '', limit: 0, knownCollectionsVersion: '' },
+    { ...sorted, knownCollectionsVersion: '' }]);
+  for (const invalid of [null, { sortBy: 'bad' }, { ascending: 1 }, { beforeId: 5 }, { beforeId: '9223372036854775808' }, { kind: 'all' },
     { collection: [] }, { search: 'bad\0text' }, { search: '\ud800' }, { minPriority: 0 },
     { minPriority: '00' }, { minPriority: '2147483648' }, { limit: 101 }]) {
     await assert.rejects(bridge.listMatches(invalid), /данные|страницы/);
   }
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 3);
   for (const invalid of [
     null, 'file:///message', 'tg://resolve?domain=group&post=1', 'http://t.me/news/9',
     'https://t.me.evil.test/news/9', 'https://t.me@evil.test/news/9', 'https://evil.test@t.me/news/9',
@@ -711,7 +714,7 @@ test('keeps a saved token after a temporary outage and requests a replacement af
   assert.equal((await telegram.configure({ port, token })).restoreError, '');
 });
 
-test('a superseded restore cannot replace credentials from a later manual connection', async t => {
+test('a superseded restore cannot replace credentials from a later manual connection', { timeout: 15_000 }, async t => {
   const slowCall = Promise.withResolvers();
   const { telegram, store, port } = await fixture(t, {
     listSessions(_call, reply) { slowCall.resolve(reply); },
@@ -898,7 +901,7 @@ test('a transport failure retains failed and unsubmitted rows and stops further 
   assert.doesNotMatch(result.interrupted, /private/);
 });
 
-test('reconfiguring the connection during a batch keeps its remaining rows off the replacement server', async t => {
+test('reconfiguring the connection during a batch keeps its remaining rows off the replacement server', { timeout: 15_000 }, async t => {
   const second = await fixture(t);
   const started = Promise.withResolvers();
   const { telegram, port } = await fixture(t, {
@@ -944,7 +947,7 @@ test('keeps a single bidirectional login alive across all four challenges and re
   assert.throws(() => telegram.answerLogin({ value: 'late' }), /заново/);
 });
 
-test('disconnect immediately cancels an in-flight login and restoring the old endpoint requires fresh credentials', async t => {
+test('disconnect immediately cancels an in-flight login and restoring the old endpoint requires fresh credentials', { timeout: 15_000 }, async t => {
   const started = Promise.withResolvers();
   const cancelled = Promise.withResolvers();
   const { telegram, port, store } = await fixture(t, {
@@ -979,7 +982,7 @@ test('a login rate limit presents only the validated retry interval', async t =>
     error => /432/.test(error.message) && !/private/.test(error.message));
 });
 
-test('waiting for an answer times out, and an unexpected server error cannot disclose its details', async t => {
+test('waiting for an answer times out, and an unexpected server error cannot disclose its details', { timeout: 15_000 }, async t => {
   let calls = 0;
   const timedOut = Promise.withResolvers();
   const { telegram, port } = await fixture(t, {

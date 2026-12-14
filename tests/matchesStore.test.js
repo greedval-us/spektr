@@ -231,3 +231,23 @@ test('a burst of filters runs only the last queued query after the previous requ
   assert.equal(store.items[0].id, 'foo');
   assert.equal(store.loading, false);
 });
+
+test('sorting restarts the feed and polls retain the order and compound cursor', async t => {
+  const calls = [];
+  const cursor = JSON.stringify(['9007199254740993', '8']);
+  const store = setup(t, async query => {
+    calls.push(query);
+    return page('9', cursor);
+  });
+  store.setFilters({ sortBy: 'priority', ascending: true });
+  await store.readPage();
+  await store.readPage('next');
+  await store.readPage();
+  assert.deepEqual(calls.map(q => [q.sortBy, q.ascending, q.beforeId]), [
+    ['priority', true, ''], ['priority', true, cursor], ['priority', true, cursor],
+  ]);
+  store.setFilters({ ascending: false });
+  await store.readPage();
+  assert.equal(calls.at(-1).beforeId, '');
+  assert.equal(calls.at(-1).ascending, false);
+});

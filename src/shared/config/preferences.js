@@ -1,3 +1,6 @@
+import { matchSortFields } from '../contracts/matches.js';
+import { isRulePriority } from '../contracts/validation.js';
+
 export const THEMES = /** @type {const} */ ([
   { value: 'system', label: 'Системная' },
   { value: 'light', label: 'Светлая' },
@@ -26,6 +29,8 @@ export const PALETTES = /** @type {const} */ ([
 ]);
 
 export const DEFAULT_SETTINGS = Object.freeze({
+  priorityColors: Object.freeze({}), priorityAlerts: Object.freeze({}),
+  matchOrder: Object.freeze({ sortBy: '', ascending: false }),
   theme: 'system', hidden: false, fontFamily: 'system', fontSize: 'standard', palette: 'blue',
 });
 
@@ -33,6 +38,17 @@ export const choices = { theme: THEMES, fontFamily: FONT_FAMILIES, fontSize: FON
 
 /** @param {unknown} key @param {unknown} value */
 export function isValidSetting(key, value) {
+  if (key === 'matchOrder') {
+    return !!value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype &&
+      Object.keys(value).length === 2 && 'sortBy' in value && 'ascending' in value &&
+      matchSortFields.some(field => field === value.sortBy) && typeof value.ascending === 'boolean';
+  }
+  if (key === 'priorityColors' || key === 'priorityAlerts') {
+    return !!value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype &&
+      Object.entries(value).every(([id, option]) => String(Number(id)) === id && isRulePriority(Number(id)) &&
+        typeof option === 'string' && (key === 'priorityColors'
+          ? /^#[0-9a-f]{6}$/i.test(option) : ['sound', 'system', 'both'].includes(option)));
+  }
   if (key === 'hidden') return typeof value === 'boolean';
   return typeof key === 'string' && Object.hasOwn(choices, key)
     && choices[/** @type {keyof typeof choices} */ (key)].some(option => option.value === value);

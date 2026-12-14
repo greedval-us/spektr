@@ -42,6 +42,9 @@ const badge = computed(() => props.collapsed && unread.value.length > 2 ? '99+' 
               <circle cx="9" cy="8" r="3" />
               <path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4.6V20" />
             </g>
+            <g v-else-if="item.id === pages.monitoring.id">
+              <path d="M2 12h5l3-8 4 16 3-8h5" />
+            </g>
             <g v-else-if="item.id === pages.groups.id">
               <path d="M8 4h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3l-4 3v-3H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
               <path d="M3 9v7a3 3 0 0 0 3 3h1v2l3-2m0-11h7m-7 3h5" />

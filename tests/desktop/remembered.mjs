@@ -92,6 +92,10 @@ export async function checkRememberedConnection({ click, evaluate, settle }, pha
   }
   assert.equal(await evaluate(() => !!document.querySelector('#grpc-token')), false);
   if (phase === 'remember-restore') {
+    await click('#app-sidebar [aria-label="Совпадения"]');
+    await settle(() => document.querySelector('#matches-order')?.value === 'priority' &&
+      document.querySelector('[data-match-id]')?.dataset.matchId === '41');
+    assert.deepEqual(await evaluate(async () => (await window.spektrSettings.read()).priorityAlerts), { 8: 'both' });
     await openSettings();
     await settle(() => document.querySelector('#server-connected')?.checkVisibility());
     await click('[data-server-action="disconnect"]');

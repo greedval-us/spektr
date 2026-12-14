@@ -56,6 +56,10 @@ function ruleRequest({ id, version, kind, value, priority, comment = '', collect
 export function createCatalogActions({ unary, activeChannel }) {
   const readRules = createDirectoryReader('listRules', { activeChannel, unary });
   return {
+    listPriorities({ offset }) {
+      requireValid(Number.isInteger(offset) && offset >= 0 && offset <= 0xffffffff);
+      return unary('listPriorities', { offset });
+    },
     async listRules({ offset = 0, limit, collectionId, cursor, knownCollectionsVersion } = {}) {
       requireValid(Number.isInteger(offset) && offset >= 0 && offset <= ruleLimits.maxOffset);
       requireValid(limit === undefined || (Number.isInteger(limit) && limit > 0 && limit <= ruleLimits.maxPageSize));

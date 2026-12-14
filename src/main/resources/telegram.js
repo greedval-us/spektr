@@ -117,6 +117,15 @@ export const rpcMethodMessages = Object.freeze({
     ...catalogChanges,
     [grpc.status.FAILED_PRECONDITION]: 'Коллекция используется в сценарии сбора. Сначала измените или удалите сценарий.',
   },
+  saveReview: { [grpc.status.ABORTED]: 'Запись уже изменена. Обновите ленту и откройте её снова.' },
+  setPreferences: { [grpc.status.ABORTED]: 'Настройки изменились. Снова откройте раздел.' },
+  requestBackup: { [grpc.status.FAILED_PRECONDITION]: 'Служба копирования отключена или уже занята.' },
+  listMonitoring: { [grpc.status.UNIMPLEMENTED]: updateCaptureServer },
+  controlSource: {
+    [grpc.status.ABORTED]: 'Источник изменился. Обновите мониторинг.',
+    [grpc.status.UNIMPLEMENTED]: updateCaptureServer,
+    [grpc.status.FAILED_PRECONDITION]: 'Проверьте подключение сессии, активные правила и паузу сбора для этого чата.',
+  },
   getChatCapture: {
     [grpc.status.ABORTED]: sessionChanged,
     [grpc.status.UNIMPLEMENTED]: updateCaptureServer,

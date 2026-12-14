@@ -31,6 +31,11 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
 
   await click('#app-sidebar [aria-label="Слова и ID"]');
   await waitForPage('Слова и ID');
+  await click('.rule-preview summary');
+  await fill('.rule-preview textarea', 'Встреча');
+  await click('.rule-preview button');
+  await shows('.rule-preview', 'Совпадений 1');
+  await click('.rule-preview summary');
   await shows('#rules-new');
   await click('#rules-tab-collections');
   await click('#collection-new');
