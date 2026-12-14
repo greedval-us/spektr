@@ -13,7 +13,7 @@
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
-  gap: 6px 16px;
+  gap: 3px 12px;
   padding-block: 8px;
   border-block-start: 1px solid var(--line);
   font-size: var(--type-control);
@@ -291,7 +291,6 @@
   .session-row:has([data-session-state="inactive"]) .session-monogram {
     background: var(--canvas); color: var(--muted);
   }
-  .session-row { padding-block: 12px; }
 }
 
 .session-health { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: var(--type-control); }

@@ -1,10 +1,9 @@
-.workspace-panel, .workspace-form { display: grid; gap: 12px; }
-.groups-panel { margin-block-start: 10px; }
+.workspace-panel, .workspace-form { display: grid; gap: 8px; }
 .connection-prompt { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .queue-refresh { margin-inline-start: auto; }
 .workspace-panel {
   min-inline-size: 0;
-  padding: clamp(12px, 2vw, 20px);
+  padding: clamp(8px, 1.4vw, 14px);
   overflow-wrap: anywhere;
   container: telegram-panel / inline-size;
 }
@@ -84,11 +83,11 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 20px;
+  gap: 14px;
   text-align: center;
-  padding: clamp(12px, 5vh, 50px) 4px;
+  padding: clamp(8px, 3vh, 28px) 4px;
 }
-.connection-art { width: min(245px, 78%); color: var(--accent); }
+.connection-art { width: min(200px, 74%); color: var(--accent); }
 .connection-copy { display: grid; gap: 8px; max-width: 47ch; }
 .connection-copy h2 { font-size: calc(1.25rem * var(--text-scale)); margin: 0; line-height: 1.24; letter-spacing: -.02em; }
 .connection-copy .field-hint { text-wrap: pretty; }

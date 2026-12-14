@@ -93,10 +93,10 @@ function priorityInput(event: Event) {
       <template v-else>{{ store.filters.ascending ? 'По возрастанию' : 'По убыванию' }}</template>
     </button>
   </div>
-  <ReviewFilters :key="JSON.stringify(store.filters.review)" @apply="store.setFilters($event); refresh()" />
   <button v-if="store.filters.review?.thread" class="ui-button action-button"
     @click="filter('review', { ...store.filters.review, thread: '' })">Снять фильтр ветки</button>
   <div class="queue-toolbar">
+    <ReviewFilters :key="JSON.stringify(store.filters.review)" @apply="store.setFilters($event); refresh()" />
     <GroupPagination scope="matches" :label="text.navigation" :page="store.pageNumber" :has-next="!!store.nextBeforeId"
       :busy="store.loading" @navigate="refresh" />
     <button type="button" class="ui-button action-button queue-refresh" :disabled="store.loading"

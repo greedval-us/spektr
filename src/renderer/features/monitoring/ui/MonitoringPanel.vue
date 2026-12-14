@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue';
+import { monitoringPageSize as size } from '../../../config/workspace.js';
+import GroupPagination from '../../../shared/GroupPagination.vue';
 import ActivityPanel from './ActivityPanel.vue';
 import { useMonitoring } from '../useMonitoring.ts';
 import { readingLabel, healthTime } from '../../../resources/sessionHealth.ts';
@@ -11,19 +14,30 @@ function changeMode(event: Event, row: Parameters<typeof command>[0]) {
   command(row, action);
 }
 
+const expanded = ref(false);
 const modes = { all: 'Сообщения и комментарии', messages: 'Только сообщения', comments: 'Только комментарии', off: 'Не собирать' };
 </script>
 
 <template>
   <div class="monitor">
     <ActivityPanel />
-    <dl v-if="report" class="monitor-stats">
-      <div v-for="[name, value] in metrics" :key="name">
-        <dt>{{ name }}</dt><dd>{{ value }}</dd>
+    <div v-if="report" class="monitor-stats">
+      <dl>
+        <div v-for="[name, value] in metrics.summary" :key="name">
+          <dt>{{ name }}</dt><dd>{{ value }}</dd>
+        </div>
+      </dl>
+      <button class="ui-button monitor-toggle" type="button" aria-controls="monitor-details"
+        :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? 'Свернуть' : 'Подробнее' }}</button>
+      <div v-show="expanded" id="monitor-details">
+        <dl>
+          <div v-for="[name, value] in metrics.details" :key="name">
+            <dt>{{ name }}</dt><dd>{{ value }}</dd>
+          </div>
+        </dl>
+        <p class="field-hint">Проверки с момента подключения включают повторы. Запросы — за последний успешный обход. Поиск влияет только на статистику источников.</p>
       </div>
-    </dl>
-    <p class="field-hint">Проверки всех сессий с момента подключения, включая повторы. Запросы за последний успешный обход.
-      Статистика источников учитывает поиск и включает группы и каналы из списков участия.</p>
+    </div>
     <p v-if="report?.incomplete" role="status" class="settings-error">
       Проверка не завершена для {{ report.incomplete }} из {{ report.total }} источников.
       Проверьте состояние сессий, истории и комментариев.
@@ -35,6 +49,9 @@ const modes = { all: 'Сообщения и комментарии', messages: '
       <input v-model="search" class="server-input" type="search" maxlength="120" aria-label="Поиск источника"
         placeholder="Сессия, название, имя или ID чата" />
       <button class="ui-button action-button" :disabled="busy">Обновить</button>
+      <GroupPagination v-if="report" scope="monitor" label="Страницы источников" :page="offset / size + 1"
+        :has-next="offset + report.sources.length < report.total" :busy="busy"
+        @navigate="refresh(offset + ($event === 'next' ? size : -size))" />
     </form>
     <p v-if="error" class="settings-error" role="alert">{{ error }}</p>
     <p v-else-if="notice" role="status">{{ notice }}</p>
@@ -50,7 +67,7 @@ const modes = { all: 'Сообщения и комментарии', messages: '
       <div class="monitor-source">
         <strong>{{ readingLabel(row.state) || 'Нет данных' }}</strong>
         <span v-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
-        <span v-if="row.historyCursor">Позиция основной истории · ID {{ row.historyCursor }}</span>
+        <span v-if="row.historyCursor">История · ID {{ row.historyCursor }}</span>
         <span v-if="row.checkedAt">Успешно · {{ healthTime(row.checkedAt) }}</span>
         <span v-if="row.pending || row.exhausted">В очереди {{ row.pending }} · Исчерпаны попытки {{ row.exhausted }}</span>
       </div>
@@ -64,32 +81,40 @@ const modes = { all: 'Сообщения и комментарии', messages: '
         <span v-if="row.paused">Действует пауза в настройках чата</span>
         <div v-else-if="row.mode !== 'off'" class="monitor-tools">
           <button class="ui-button action-button" type="button" :disabled="busy || ['offline', 'no_rules'].includes(row.state)"
-            @click="command(row, 'check')">Проверить сейчас</button>
+            @click="command(row, 'check')">Проверить</button>
           <button v-if="row.pending || row.exhausted" type="button" class="ui-button action-button"
             :disabled="busy || ['offline', 'no_rules'].includes(row.state)" @click="command(row, 'retry')">Повторить пропуски</button>
         </div>
       </div>
     </article>
-    <div v-if="report && report.total > 50" class="monitor-tools">
-      <button type="button" class="ui-button action-button" :disabled="busy || !offset" @click="refresh(offset - 50)">Назад</button>
-      <span>{{ offset + 1 }}–{{ offset + report.sources.length }} из {{ report.total }}</span>
-      <button type="button" class="ui-button action-button" :disabled="busy || offset + 50 >= report.total"
-        @click="refresh(offset + 50)">Далее</button>
-    </div>
   </div>
 </template>
 
 <style scoped>
-.monitor { display: grid; gap: 14px; min-width: 0; font-size: var(--type-control); }
+.monitor { display: grid; gap: 8px; min-width: 0; font-size: var(--type-control); }
 .monitor p, .monitor dl, .monitor dd { margin: 0; }
-.monitor-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 16px;
-  background: var(--canvas); padding: 16px; border-radius: 10px; }
+.monitor-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  background: var(--canvas); padding: 6px 10px; border-radius: var(--radius-control); }
+.monitor-toggle { min-height: 28px; color: var(--accent); }
+.monitor-stats dl { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 4px 20px; }
+.monitor-stats dl > div { display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
 .monitor-stats dt, .monitor-source span { color: var(--muted); }
-.monitor-stats dd { font-size: 1.35em; font-weight: 620; font-variant-numeric: tabular-nums; }
+.monitor-stats dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+#monitor-details { flex-basis: 100%; display: grid; gap: 6px; padding-block: 6px; border-top: 1px solid var(--line); }
 .monitor-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .monitor-tools input { flex: 1 1 16rem; min-width: 0; }
-.monitor-row { border-top: 1px solid var(--line); padding-top: 14px; display: grid; align-items: center;
+.monitor-row { border-top: 1px solid var(--line); padding-top: 8px; display: grid; align-items: center;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
-.monitor-source { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.monitor-source { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; user-select: text; }
 .monitor-source select { min-width: 0; width: 100%; }
+@container telegram-panel (min-width: 31rem) {
+  .monitor-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monitor-source:last-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .monitor-source select { width: auto; }
+}
+@container telegram-panel (min-width: 50rem) {
+  .monitor-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(17rem, 1.15fr); }
+  .monitor-source:last-child { grid-column: auto; }
+  .monitor-source select { width: 100%; }
+}
 </style>

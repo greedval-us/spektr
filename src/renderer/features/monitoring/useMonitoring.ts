@@ -1,3 +1,4 @@
+import { monitoringPageSize } from '../../config/workspace.js';
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
 import type { CaptureApi, Session } from '../../api/types.ts';
 import { useCaptureApi, useSessionsApi } from '../../api/desktop.ts';
@@ -19,15 +20,20 @@ export function useMonitoring() {
   let active = true;
   let query = '';
 
-  async function load() {
+  async function load(next = offset.value, term = query) {
     const [page, list] = await Promise.all([
-      api.listMonitoring({ search: query, offset: offset.value }), directory.listSessions(),
+      api.listMonitoring({ search: term, offset: next }), directory.listSessions(),
     ]);
     if (!active) return;
-    if (!page.sources.length && offset.value) {
-      offset.value = 0;
-      report.value = await api.listMonitoring({ search: query, offset: 0 });
-    } else report.value = page;
+    let result = page;
+    if (!page.sources.length && next) {
+      next = 0;
+      result = await api.listMonitoring({ search: term, offset: next });
+      if (!active) return;
+    }
+    query = term;
+    offset.value = next;
+    report.value = { ...result, sources: result.sources.slice(0, monitoringPageSize) };
     sessions.value = list.sessions;
     error.value = '';
   }
@@ -42,9 +48,7 @@ export function useMonitoring() {
   function refresh(next = 0) {
     run(async () => {
       if (!active) return;
-      query = search.value.trim();
-      offset.value = next;
-      await load();
+      await load(next, search.value.trim());
     });
   }
   function command(row: Source, action: string) {
@@ -64,12 +68,17 @@ export function useMonitoring() {
     const online = sessions.value.filter(session => session.connected);
     const sum = (key: 'checkedMessages' | 'matchedMessages' | 'sweepRequests') =>
       online.reduce((total, session) => total + BigInt(session[key] || 0), 0n).toLocaleString('ru-RU');
-    return [
-      ['Активные сессии', online.length + ' из ' + sessions.value.length],
-      ['Проверки сообщений', sum('checkedMessages')], ['С совпадением', sum('matchedMessages')],
-      ['Запросы за обход', sum('sweepRequests')], ['Источники', page?.total], ['Отстают', page?.delayed],
-      ['С ошибками', page?.errors], ['Ожидают повтора', page?.pending], ['Попытки исчерпаны', page?.exhausted],
-    ];
+    return {
+      summary: [
+        ['Сессии онлайн', online.length + ' из ' + sessions.value.length],
+        ['Источники', page?.total], ['Отстают', page?.delayed], ['С ошибками', page?.errors],
+      ],
+      details: [
+        ['Проверки сообщений', sum('checkedMessages')], ['С совпадением', sum('matchedMessages')],
+        ['Запросы за обход', sum('sweepRequests')], ['Ожидают повтора', page?.pending],
+        ['Попытки исчерпаны', page?.exhausted],
+      ],
+    };
   });
   onScopeDispose(() => { active = false; poll.stop(); });
   refresh();

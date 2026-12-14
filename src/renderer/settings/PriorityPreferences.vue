@@ -67,9 +67,8 @@ function setColor(priority: number, value?: string) {
 <template>
   <details class="surface-panel priority-preferences" @toggle="expanded = ($event.target as HTMLDetailsElement).open">
     <summary class="appearance-title">Цвета приоритетов и уведомления</summary>
-    <p class="field-hint">Цвет строки задаёт наибольший приоритет. У каждого правила свой маркер. Цвета сохраняются на этом компьютере.</p>
-    <p class="field-hint">Оповещения работают и при свёрнутом окне. Учитываются максимальный приоритет сработки,
-      фильтры и часы уведомлений из раздела «Мониторинг».</p>
+    <p class="field-hint">Цвет строки и оповещения зависят от высшего приоритета. Цвета хранятся на этом ПК.</p>
+    <p class="field-hint">Оповещения работают в фоне. Фильтры и часы показа — в «Мониторинге».</p>
     <p v-if="!connection.access?.configured" class="field-hint">Подключитесь к серверу, чтобы загрузить приоритеты слов и ID.</p>
     <template v-else>
       <button class="ui-button action-button" type="button" :disabled="loading" @click="load">

@@ -52,8 +52,8 @@ function reset() {
       <input ref="searchBox" v-model="search" type="search" class="server-input" data-session-search
         :placeholder="sessionText.search" :aria-label="sessionText.search" autocomplete="off" />
     </label>
+    <GroupPagination scope="sessions" :label="sessionText.pages" :page="page" :has-next="hasNext" @navigate="changePage" />
   </div>
-  <GroupPagination scope="sessions" :label="sessionText.pages" :page="page" :has-next="hasNext" @navigate="changePage" />
   <ul v-if="visible.length" ref="list" tabindex="-1" class="session-list" :aria-label="sessionText.list">
     <SessionRow v-for="session in visible" :key="session.accountName" :session="session" :busy="busy"
       @dialog="(kind, trigger) => emit('dialog', kind, session, trigger)"

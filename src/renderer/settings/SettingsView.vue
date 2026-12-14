@@ -17,7 +17,7 @@ const activeTab = defineModel<SettingsTab>('tab', { default: settingsTabs.genera
 
 <template>
   <section class="page appearance-page" aria-labelledby="settings-title">
-    <div class="settings-header">
+    <div class="page-header">
       <h1 id="settings-title" class="page-title">{{ pages.settings.label }}</h1>
       <SectionTabs v-model="activeTab" :tabs="tabs" :id-prefix="pages.settings.id" label="Раздел настроек" />
     </div>

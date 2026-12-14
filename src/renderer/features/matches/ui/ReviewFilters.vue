@@ -66,7 +66,7 @@ async function download(format: 'xlsx' | 'csv') {
 
 <template>
   <details class="advanced">
-    <summary>Обработка, фильтры и экспорт</summary>
+    <summary>Фильтры и экспорт</summary>
     <form @submit.prevent="apply">
       <label>Сессия<input v-model="draft.account" class="server-input" maxlength="120" /></label>
       <label>Название или ID чата<input v-model="draft.source" class="server-input" maxlength="120" /></label>
@@ -98,6 +98,8 @@ async function download(format: 'xlsx' | 'csv') {
 </template>
 
 <style scoped>
+details { font-size: var(--type-control); min-width: 0; }
+details[open] { flex-basis: 100%; }
 summary { cursor: pointer; color: var(--accent); }
 form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 10px; align-items: end; }
 form, .tools { margin-top: 12px; }

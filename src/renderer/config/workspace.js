@@ -15,7 +15,7 @@ export const groupPages = Object.freeze({
 });
 
 export const matchFeed = Object.freeze({
-  pageSize: 25,
+  pageSize: 8,
   searchDelayMs: workspacePolling.searchDelayMs,
 });
 
@@ -27,7 +27,8 @@ export const matchPreview = Object.freeze({
   contextCharacters: 48,
 });
 
-export const sessionListPageSize = 25;
+export const monitoringPageSize = 8;
+export const sessionListPageSize = 8;
 export const sessionJournalPageSize = 25;
 export const sessionJournalWindowPages = 4;
 export const sessionJournalCachedPages = sessionJournalWindowPages * 2;

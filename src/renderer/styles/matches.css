@@ -49,14 +49,14 @@
 .match-source time { font-size: .91em; }
 .match-links { margin-block-start: 5px; }
 @container telegram-panel (min-width: 38.01rem) {
-  .match-table td { padding: 13px 10px; line-height: 1.55; }
+  .match-table td { padding: 8px 10px; line-height: 1.4; }
   .match-table th { padding-inline: 10px; }
 }
 @container telegram-panel (max-width: 38rem) {
   .match-table .match-unread { padding-inline-start: 10px; }
 }
 
-.match-order { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+.match-order { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .match-order .ui-select { width: auto; max-width: 100%; }
 .match-summary { display: block; margin-block-end: 5px; font-weight: 600; }
 .match-table .match-colored { background-color: color-mix(in srgb, var(--priority-color) 12%, transparent); }

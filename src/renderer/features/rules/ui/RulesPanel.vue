@@ -54,7 +54,6 @@ watch(pageSize, refresh, { immediate: true });
 </script>
 
 <template>
-  <RulePreview v-if="entries" />
   <div class="queue-toolbar">
     <button v-if="entries" id="rules-new" ref="addButton" type="button" class="ui-button action-button action-primary"
       :disabled="busy" @click="open({ mode: 'rule', item: null })">{{ text.add }}</button>
@@ -62,6 +61,7 @@ watch(pageSize, refresh, { immediate: true });
       :disabled="busy" @click="open({ mode: 'collection', item: null })">{{ text.createCollection }}</button>
     <button v-if="entries" id="rules-import" type="button" class="ui-button action-button"
       :disabled="busy" @click="open({ mode: 'import' })">{{ importText.open }}</button>
+    <RulePreview v-if="entries" />
     <button type="button" class="ui-button action-button queue-refresh" :disabled="busy" @click="refresh">{{ actions.refresh }}</button>
   </div>
   <RuleEntryList v-if="entries" :busy="busy" @read="read"
