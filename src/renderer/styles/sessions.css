@@ -293,3 +293,11 @@
   }
   .session-row { padding-block: 12px; }
 }
+
+.session-health { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: var(--type-control); }
+.session-health details { min-width: 0; flex: 1 1 auto; }
+.session-health summary { cursor: pointer; width: fit-content; }
+.session-health summary:hover { color: var(--accent); }
+.session-health .health-warning { color: var(--danger, var(--accent)); font-weight: 600; }
+.session-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 12px; padding: 12px; background: var(--canvas); border-radius: 8px; }
+.session-health dd { margin: 3px 0 0; color: var(--text); font-variant-numeric: tabular-nums; }

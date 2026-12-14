@@ -74,6 +74,9 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   assert.match(await count('empty'), /\b0\b/);
   assert.match(await count('unsynced'), /нет данных/i);
   assert.equal(await state('desktop'), 'Активна');
+  await click('[data-session-row="desktop"] .session-health summary');
+  assert.match(await evaluate(() => document.querySelector('.session-metrics').innerText), /137/);
+  await click('[data-session-row="desktop"] .session-health summary');
   assert.equal(await state('archive'), 'Неактивна');
   await click('[data-session-filter="inactive"]');
   await settle(() => !document.querySelector('[data-session-row="desktop"]') &&
@@ -102,6 +105,7 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   assert.deepEqual(detailRequests, []);
   assert.equal((await readIds()).length, 6);
   assert.match(await evaluate(() => document.querySelector('[data-session-target-id="-1001"]').innerText), /Группа до подключения 0/);
+  assert.match(await evaluate(() => document.querySelector('[data-session-target-id="-1001"]').innerText), /История проверена/);
   await click('[data-session-page="next"]');
   await waitForId('-1007');
   assert.deepEqual(await readIds(), ['-1007', '-1008', '-1009', '-1010', '-1011', '-1012']);

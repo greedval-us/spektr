@@ -37,7 +37,7 @@ export function useSessionDirectory() {
 
   function updateParticipation(accountName: string, userId: string, updated: Session) {
     if (updated?.accountName !== accountName || updated.userId !== userId) throw new Error(sessionText.changed);
-    sessions.value = sessions.value.map(row => row.accountName === accountName ? updated : row);
+    sessions.value = sessions.value.map(row => row.accountName === accountName ? { ...row, ...updated } : row);
   }
 
   function deletionRequest(accountName: string, expectedRevision?: string) {
