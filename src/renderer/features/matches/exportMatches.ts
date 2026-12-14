@@ -20,10 +20,16 @@ function xml(value: string) {
     .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 }
 
-export function exportFile(items: Observation[], format: 'xlsx' | 'csv') {
-  const rows = [header, ...items.map(cells)];
-  if (format === 'csv') return new Blob(['\ufeff' + rows.map(row => row.map(quote).join(';')).join('\r\n')],
+export function csvPart(items: Observation[], first: boolean) {
+  const rows = items.map(cells);
+  if (first) rows.unshift(header);
+  return new Blob([(first ? '\ufeff' : '') + rows.map(row => row.map(quote).join(';')).join('\r\n') + '\r\n'],
     { type: 'text/csv;charset=utf-8' });
+}
+
+export function exportFile(items: Observation[], format: 'xlsx' | 'csv') {
+  if (format === 'csv') return csvPart(items, true);
+  const rows = [header, ...items.map(cells)];
   const sheet = rows.map(row => '<row>' + row.map(value =>
     '<c t="inlineStr"><is><t xml:space="preserve">' + xml(value) + '</t></is></c>').join('') + '</row>').join('');
   const ns = 'http://schemas.openxmlformats.org';

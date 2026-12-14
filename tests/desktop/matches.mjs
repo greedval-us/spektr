@@ -89,6 +89,23 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await click('.match-order button');
   await settle(() => document.querySelector('[data-match-id]')?.dataset.matchId === '55');
   await fill('#matches-order', '');
+  await click('.advanced summary');
+  for (const format of ['xlsx', 'csv']) {
+    await evaluate(extension => {
+      const original = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        HTMLAnchorElement.prototype.click = original;
+        document.body.dataset.exportResult = this.download.endsWith(extension) && this.href.startsWith('blob:') ? extension : 'invalid';
+      };
+      const buttons = document.querySelectorAll('.advanced .tools:last-of-type button');
+      buttons[extension === 'xlsx' ? 0 : 1].click();
+    }, format);
+    await settle(extension => document.body.dataset.exportResult === extension ||
+      document.querySelector('.advanced .settings-error'), format);
+    assert.equal(await evaluate(() => document.querySelector('.advanced .settings-error')?.textContent ||
+      document.body.dataset.exportResult), format);
+  }
+  await click('.advanced summary');
   await fill('#matches-kind', 'comment');
   await settle(() => !!document.querySelector('[data-match-id="55"]') && !document.querySelector('[data-match-id="41"]'));
   await fill('#matches-collection', 'Контакты');

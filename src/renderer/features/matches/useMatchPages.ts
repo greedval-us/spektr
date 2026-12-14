@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted, shallowRef } from 'vue';
 import { matchesText as text } from '../../resources/matches.js';
 import type { PageDirection } from '../../shared/cursorPagination.ts';
 import type { MatchFilters, useMatchesStore } from './stores/matches.ts';
+import { workspacePolling } from '../../config/workspace.js';
 import { createPagePolling } from '../../shared/pagePolling.ts';
 
 export function useMatchPages(store: ReturnType<typeof useMatchesStore>) {
@@ -18,15 +19,22 @@ export function useMatchPages(store: ReturnType<typeof useMatchesStore>) {
   function startPolling(delay = 0) {
     clearTimeout(debounce);
     polling?.stop();
-    polling = createPagePolling(() => read(), cause => { error.value = cause.message || text.loadFailed; });
+    const { sortBy, ascending, review, search } = store.filters;
+    const heavy = sortBy || ascending || review?.grouping || search;
+    polling = createPagePolling(() => read(), cause => { error.value = cause.message || text.loadFailed; },
+      heavy ? workspacePolling.unreadIntervalMs : workspacePolling.intervalMs);
     if (delay) debounce = setTimeout(() => polling.refresh(), delay);
     else void polling.refresh();
   }
 
-  function filter<Key extends keyof MatchFilters>(key: Key, value: MatchFilters[Key], delay = 0) {
-    store.setFilters({ [key]: value });
+  function apply(changes: Parameters<typeof store.setFilters>[0], delay = 0) {
+    store.setFilters(changes);
     error.value = '';
     startPolling(delay);
+  }
+
+  function filter<Key extends keyof MatchFilters>(key: Key, value: MatchFilters[Key], delay = 0) {
+    apply({ [key]: value }, delay);
   }
 
   function refresh(direction: PageDirection = 'current') {
@@ -40,5 +48,5 @@ export function useMatchPages(store: ReturnType<typeof useMatchesStore>) {
     polling?.stop();
   });
 
-  return { error, filter, refresh };
+  return { error, filter, refresh, apply };
 }
