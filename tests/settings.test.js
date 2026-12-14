@@ -5,11 +5,13 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { createSettingsStore } from '../src/main/settings/store.js';
 import { createServerProfile } from '../src/main/settings/serverProfile.js';
+import { WindowsLoginItem } from '../src/main/settings/loginItem.js';
 import { registerSettingsIpc } from '../src/main/settings/ipc.js';
 import { DEFAULT_GRPC_PORT } from '../src/shared/config/network.js';
 
 const defaults = {
-  theme: 'system', hidden: false, fontFamily: 'system', fontSize: 'standard', palette: 'blue',
+  priorityAlerts: {}, matchOrder: { sortBy: '', ascending: false },
+  theme: 'system', hidden: false, priorityColors: {}, fontFamily: 'system', fontSize: 'standard', palette: 'blue',
 };
 
 function profile(t) {
@@ -318,6 +320,9 @@ test('only the current window and its own top-level app document can access sett
   });
   const read = handlers.get('spektr:settings:read');
   const set = handlers.get('spektr:settings:set');
+  const startup = handlers.get('spektr:settings:startup');
+  assert.throws(() => startup(event, { path: 'external' }), TypeError);
+  assert.deepEqual(startup(event), { supported: false, enabled: false });
   assert.deepEqual(read(event), defaults);
   assert.deepEqual(set(event, 'theme', 'dark'), { ...defaults, theme: 'dark' });
   assert.equal(nativeTheme.themeSource, 'dark');
@@ -325,6 +330,7 @@ test('only the current window and its own top-level app document can access sett
     { ...event, sender: {} }, { ...event, senderFrame: { url: rendererUrl } },
     { ...event, senderFrame: null },
   ]) {
+    assert.throws(() => startup(other, true));
     assert.throws(() => read(other));
     assert.throws(() => set(other, 'theme', 'light'));
   }
@@ -333,4 +339,43 @@ test('only the current window and its own top-level app document can access sett
   assert.throws(() => set(event, 'theme', 'light'));
   assert.equal(nativeTheme.themeSource, 'dark');
   assert.equal(store.read().theme, 'dark');
+});
+
+test('priority colors survive restart and accept only canonical rule priorities and hex colors', t => {
+  const { dir } = profile(t);
+  const store = createSettingsStore(dir);
+  const colors = { 0: '#000000', 2147483647: '#AB12ef' };
+  store.set('priorityColors', colors);
+  assert.deepEqual(createSettingsStore(dir).read().priorityColors, colors);
+  for (const invalid of [[], null, { '01': '#123456' }, { 2147483648: '#123456' }, { 1: 'var(--accent)' }]) {
+    assert.throws(() => store.set('priorityColors', invalid), TypeError);
+  }
+  assert.deepEqual(store.set('priorityColors', {}).priorityColors, {});
+});
+
+test('Windows startup uses a stable executable, fixed arguments and the actual OS state', () => {
+  for (const [isPackaged, portable, path, args] of [
+    [true, '', process.execPath, ['--start-in-tray']],
+    [true, 'D:/Apps/Spektr.exe', 'D:/Apps/Spektr.exe', ['--start-in-tray']],
+    [false, '', process.execPath, ['"D:/Source Code/Spektr"', '--start-in-tray']],
+  ]) {
+    let saved;
+    let allowed = true;
+    const item = new WindowsLoginItem({
+      isPackaged, getAppPath: () => 'D:/Source Code/Spektr',
+      setLoginItemSettings(options) { saved = options; },
+      getLoginItemSettings(options) {
+        assert.deepEqual(options, { path, args });
+        return { openAtLogin: !!saved?.openAtLogin, executableWillLaunchAtLogin: allowed };
+      },
+    }, portable);
+    assert.equal(item.read(), false);
+    assert.equal(saved, undefined);
+    assert.equal(item.set(true), true);
+    assert.deepEqual(saved, { path, args, name: 'com.greedval.spektr', enabled: true, openAtLogin: true });
+    allowed = false;
+    assert.equal(item.read(), false);
+    assert.equal(item.set(false), false);
+    assert.equal(saved.openAtLogin, false);
+  }
 });

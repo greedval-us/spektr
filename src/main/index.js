@@ -1,8 +1,11 @@
-import { app, dialog, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
+import { app, dialog, ipcMain, nativeTheme, Notification, safeStorage, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DESKTOP_APP } from './config/desktop.js';
 import { desktopMessages } from './resources/desktop.js';
+import { MatchAlerts } from './matchAlerts.js';
+import { WindowsLoginItem, traySwitch } from './settings/loginItem.js';
+import { createTray } from './tray.js';
 import { createMainWindow } from './window.js';
 import { DEV_SERVER_URL } from '../shared/runtime.js';
 import { createServerConnection } from './connection/connection.js';
@@ -30,19 +33,47 @@ function start() {
     : pathToFileURL(join(app.getAppPath(), 'build', 'renderer', 'index.html')).href;
   const store = createSettingsStore(app.getPath('userData'), safeStorage);
   const telegram = createTelegramClient(store);
-  const mainWindow = createMainWindow(rendererUrl, () => connection.invalidate());
+  /** @type {Electron.Tray | undefined} */
+  let tray;
+  const canHide = () => !!tray && !tray.isDestroyed();
+  const mainWindow = createMainWindow(rendererUrl, () => connection.invalidate(), canHide);
   const { getContents } = mainWindow;
+  const showWindow = () => mainWindow.open().catch(reportStartupError);
+  try {
+    tray = createTray(showWindow, () => app.quit());
+  } catch (error) {
+    console.error(desktopMessages.trayFailed, error);
+  }
+  app.once('before-quit', () => { tray?.destroy(); tray = undefined; });
+  const alerts = new MatchAlerts({
+    read: telegram.readMatchAlerts,
+    beep: () => shell.beep(),
+    show(count, highest) {
+      if (!Notification.isSupported()) return;
+      const notification = new Notification({
+        title: DESKTOP_APP.name + ' · Новые совпадения',
+        body: 'Сработок: ' + count + ' · Максимальный приоритет: ' + highest,
+        silent: true,
+      });
+      notification.once('click', showWindow);
+      notification.show();
+    },
+  });
   const connection = createAutoConnection({ store, telegram, publish(state) {
+    alerts.connect(state.configured);
     const contents = getContents();
     if (contents && !contents.isDestroyed() && contents.getURL() === rendererUrl) contents.send('spektr:access-changed', state);
   } });
   try {
-    nativeTheme.themeSource = store.read().theme;
+    const settings = store.read();
+    alerts.configure(settings.priorityAlerts);
+    nativeTheme.themeSource = settings.theme;
   } catch (error) {
     console.error(desktopMessages.themeReadFailed, error);
   }
   registerSettingsIpc({
-    ipcMain, getContents, rendererUrl, store, nativeTheme,
+    ipcMain, getContents, rendererUrl, store, nativeTheme, alerts,
+    loginItem: process.platform === 'win32' ? new WindowsLoginItem(app) : null,
   });
   registerServerIpc({
     ipcMain, rendererUrl, getContents,
@@ -50,15 +81,17 @@ function start() {
   });
   registerTelegramIpc({ ipcMain, rendererUrl, getContents,
     telegram: telegramHandlers(telegram, connection, url => shell.openExternal(url)) });
+  app.once('before-quit', () => alerts.connect(false));
   app.once('before-quit', connection.stop);
   connection.sync();
-  const showWindow = () => mainWindow.open().catch(reportStartupError);
-  app.on('second-instance', showWindow);
+  app.on('second-instance', (_event, args) => {
+    if (!args.includes('--' + traySwitch)) void showWindow();
+  });
   app.on('activate', showWindow);
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
-  return mainWindow.open();
+  return mainWindow.open(canHide() && app.commandLine.hasSwitch(traySwitch));
 }
 
 if (app.requestSingleInstanceLock()) {

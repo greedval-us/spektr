@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { MatchesApi, MatchPageQuery } from '../../shared/desktop.ts' */
 /** @import { UnaryTransport, WireInput } from './wire.ts' */
+import { readReviewFilter } from './workspace.ts';
 import { isPublicUsername } from '../../shared/contracts/telegram.js';
 import { createDirectoryReader } from './directory-reader.js';
 import { parseMatchPage } from '../../shared/contracts/matches.js';
@@ -29,7 +30,7 @@ export function matchPage(input) {
   if (!value.beforeId && (value.search || value.collection)) {
     encodeRequest('listMatches', { ...value, beforeId: String(MAX_TARGET_ID) });
   }
-  return value;
+  return input?.review ? { ...value, review: readReviewFilter(input.review) } : value;
 }
 
 /** @param {Pick<UnaryTransport, 'activeChannel' | 'unary'>} transport @returns {MatchesApi['listMatches']} */

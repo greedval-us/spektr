@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { app } from 'electron';
+import { mock } from 'node:test';
 import { checkAppearance, savedAppearance } from './appearance.mjs';
 import { checkSettingsLayout, visibleChoice } from './settingsLayout.mjs';
 import { checkServer } from './server.mjs';
@@ -15,7 +16,14 @@ assert.ok(profile, 'Запустите проверку с временным п
 app.setPath('userData', profile);
 app.setAppPath(fileURLToPath(new URL('../../', import.meta.url)));
 const launch = app.commandLine.getSwitchValue('test-launch');
-const navigationPages = ['Сессии Telegram', 'Группы и каналы', 'Слова и ID', 'Совпадения', 'Настройки'];
+const navigationPages = ['Сессии Telegram', 'Мониторинг', 'Группы и каналы', 'Слова и ID', 'Совпадения', 'Настройки'];
+
+let startup = false;
+mock.method(app, 'getLoginItemSettings', () => ({ openAtLogin: startup, executableWillLaunchAtLogin: startup }));
+mock.method(app, 'setLoginItemSettings', options => {
+  assert.equal(options.args.at(-1), '--start-in-tray');
+  startup = options.openAtLogin;
+});
 
 async function checkWindow(window) {
   const { webContents } = window;
@@ -155,7 +163,7 @@ async function checkWindow(window) {
   };
   const ui = { evaluate, click, settle, waitForPage, resizeTo, pressEscape };
   if (launch === 'telegram') return checkTelegram(ui);
-  if (launch === 'matches') return checkMatches(ui);
+  if (launch === 'matches') return checkMatches(ui, window);
   if (launch === 'join-to-feed') return checkJoinToFeed(ui);
   if (launch.startsWith('remember-')) {
     await checkRememberedConnection(ui, launch);
@@ -174,6 +182,17 @@ async function checkWindow(window) {
     return;
   }
 
+  if (process.platform === 'win32') {
+    await click('#settings-tab-startup');
+    await settle(() => document.querySelector('#windows-startup')?.disabled === false);
+    for (const enabled of [true, false]) {
+      await click('#windows-startup');
+      await settle(value => document.querySelector('#windows-startup')?.checked === value &&
+        !document.querySelector('#windows-startup').disabled, enabled);
+      assert.equal(startup, enabled);
+    }
+    await click('#settings-tab-general');
+  }
   await checkTheme('system');
   const desktopSize = window.getContentSize();
   await checkSettingsLayout(ui, desktopSize);
@@ -253,6 +272,8 @@ async function checkWindow(window) {
   await checkSidebar(false);
   await evaluate(() => document.querySelector('#app-sidebar [aria-current="page"]').focus());
   await press('Tab', 9);
+  assert.equal(await evaluate(() => document.activeElement.getAttribute('aria-label')), 'Мониторинг');
+  await press('Tab', 9);
   assert.equal(await evaluate(() => document.activeElement.getAttribute('aria-label')), 'Группы и каналы');
   await press('Enter', 13);
   await waitForPage('Группы и каналы');
@@ -308,6 +329,13 @@ app.once('browser-window-created', (_event, window) => {
   window.webContents.once('did-finish-load', async () => {
     let passed = false;
     try {
+      if (launch === 'restart') {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        assert.equal(window.isVisible(), false);
+        app.emit('second-instance', {}, ['Spektr.exe']);
+        for (let i = 0; i < 50 && !window.isVisible(); i++) await new Promise(resolve => setTimeout(resolve, 40));
+        assert.equal(window.isVisible(), true);
+      }
       await checkWindow(window);
       passed = true;
       console.log('SPEKTR_WINDOW_READY');

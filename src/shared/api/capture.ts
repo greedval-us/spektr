@@ -1,6 +1,7 @@
 import type { ChatCaptureSelection__Output as Selection } from '../../../.cache/grpc/spektr/v1/ChatCaptureSelection.js';
 import type { ChatCaptureState__Output as CaptureState } from '../../../.cache/grpc/spektr/v1/ChatCaptureState.js';
 import type { CaptureScenario__Output as Scenario } from '../../../.cache/grpc/spektr/v1/CaptureScenario.js';
+import type { MonitorPage__Output } from '../../../.cache/grpc/spektr/v1/MonitorPage.js';
 import type { Collection } from './rules.ts';
 import type { Membership } from './targets.ts';
 import type { EmptyReply, Identity, SaveIdentity } from './common.ts';
@@ -14,6 +15,8 @@ export type CaptureChange = Selection & { expected?: CaptureState[] } & (
 );
 
 export interface CaptureApi {
+  listMonitoring(input: { search: string; offset: number }): Promise<MonitorPage__Output>;
+  controlSource(input: { accountName: string; userId: string; chatId: string; action: string; revision: string }): Promise<EmptyReply>;
   getChatCapture(input: Selection): Promise<{ memberships: Membership[] }>;
   setChatCapture(input: CaptureChange): Promise<EmptyReply>;
   listCaptureScenarios(): Promise<{ collections: Collection[]; scenarios: Scenario[] }>;

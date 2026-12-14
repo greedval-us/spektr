@@ -76,6 +76,9 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   assert.equal(await state('desktop'), 'Активна');
   await click('[data-session-row="desktop"] .session-health summary');
   assert.match(await evaluate(() => document.querySelector('.session-metrics').innerText), /137/);
+  assert.match(await evaluate(() => document.querySelector('.session-metrics').innerText), /17 из 33/);
+  assert.match(await evaluate(() => document.querySelector('[data-session-row="desktop"] summary').innerText),
+    /Проверка комментариев отложена/);
   await click('[data-session-row="desktop"] .session-health summary');
   assert.equal(await state('archive'), 'Неактивна');
   await click('[data-session-filter="inactive"]');

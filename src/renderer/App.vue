@@ -7,6 +7,8 @@ import SettingsView from './settings/SettingsView.vue';
 import { useConnectionStore } from './stores/connection.ts';
 import { useMatchesStore } from './features/matches/stores/matches.ts';
 import { usePreferencesStore } from './stores/preferences.ts';
+import ActivityNotice from './features/monitoring/ui/ActivityNotice.vue';
+import MonitoringView from './features/monitoring/ui/MonitoringView.vue';
 import GroupsView from './features/targets/ui/GroupsView.vue';
 import MatchesView from './features/matches/ui/MatchesView.vue';
 import RulesView from './features/rules/ui/RulesView.vue';
@@ -84,9 +86,12 @@ onBeforeUnmount(connection.stop);
       <button class="ui-button action-button" type="button" @click="connection.restore()">{{ connectionText.retry }}</button>
     </div>
     <p v-if="connection.access?.configured && connection.access.restoreError" class="settings-error" role="status">{{ connection.access.restoreError }}</p>
+    <ActivityNotice v-if="connection.access?.configured" :key="workspaceKey" @open="navigate(pages.monitoring.id)" />
     <div :key="page === pages.settings.id ? page : page + workspaceKey" class="page-scene">
       <SettingsView v-if="page === pages.settings.id" v-model:tab="settingsTab"
         :return-label="returnLabel" @return="returnFromSettings" />
+      <MonitoringView v-else-if="page === pages.monitoring.id" :access="connection.access" :restoring="connection.restoring"
+        @open-connection="openConnection()" />
       <GroupsView v-else-if="page === pages.groups.id" v-model:tab="groupsTab" :access="connection.access" :restoring="connection.restoring"
         @open-connection="openConnection()" @open-sessions="navigate(pages.sessions.id)" />
       <RulesView v-else-if="page === pages.rules.id" :access="connection.access" :restoring="connection.restoring"

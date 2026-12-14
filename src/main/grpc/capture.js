@@ -73,6 +73,18 @@ export function createCaptureActions({ unary }) {
   return {
     listCaptureScenarios: () => unary('listCaptureScenarios', { supportsPaging: true }),
     deleteCaptureScenario: input => unary('deleteCaptureScenario', scenarioKey(input)),
+    listMonitoring(input) {
+      requireValid(validText(input?.search, 120) && Number.isSafeInteger(input.offset) && input.offset >= 0 && input.offset <= 0xffffffff);
+      return unary('listMonitoring', { search: input.search, offset: input.offset });
+    },
+    controlSource(input) {
+      const accountName = readAccountName(input);
+      const chatId = readChatId(input);
+      const { userId, revision, action } = input;
+      requireValid(isPositiveId(userId) && (revision === '0' || isPositiveId(revision)) &&
+        ['all', 'off', 'messages', 'comments', 'edits_on', 'edits_off', 'check', 'retry'].includes(action));
+      return unary('controlSource', { accountName, chatId, userId, revision, action });
+    },
     getChatCapture: input => unary('getChatCapture', readSelection(input)).then(captureMemberships),
     saveCaptureScenario(input) {
       requireValid(input);

@@ -23,6 +23,7 @@ const times = computed(() => [
         {{ text.details }} · {{ collectionLabel(session.collectionState) ?? text.empty }}
         <template v-if="session.waitUntil"> · {{ text.wait }} {{ healthTime(session.waitUntil) }}</template>
         <template v-if="session.failedChats"> · {{ text.failed }} {{ session.failedChats }}</template>
+        <template v-if="session.collectionState === 'current' && session.deferredDiscussions"> · {{ text.deferred }}</template>
       </summary>
       <dl class="session-metrics">
         <div v-for="[title, time] in times" :key="title">
@@ -31,8 +32,11 @@ const times = computed(() => [
         <div><dt>{{ text.checked }}</dt><dd>{{ session.checkedMessages ?? text.empty }}</dd></div>
         <div><dt>{{ text.matched }}</dt><dd>{{ session.matchedMessages ?? text.empty }}</dd></div>
         <div><dt>{{ text.failed }}</dt><dd>{{ session.failedChats ?? text.empty }}</dd></div>
+        <div v-if="session.discussionChannels && session.deferredDiscussions != null">
+          <dt>{{ text.discussions }}</dt><dd>{{ session.deferredDiscussions }} из {{ session.discussionChannels }}</dd>
+        </div>
       </dl>
-      <span>{{ text.scope }}</span>
+      <span>{{ session.discussionChannels ? text.discussionScope + ' ' : '' }}{{ text.scope }}</span>
     </details>
   </div>
 </template>

@@ -13,11 +13,36 @@ export function matchFeedHandlers(token) {
   const older = { ...post, id: '22', text: 'Встреча в мае',
     reasons: Array.from({ length: 7 }, (_, index) => ({ ...post.reasons[0], comment: String(index) })) };
   let published = false;
+  let favorite = false;
   const viewed = new Set();
   const unread = () => ({ count: String((published ? [comment, post, older] : [post, older])
     .filter(row => !viewed.has(row.id)).length) });
   const authorize = call => assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
   return {
+    previewRules(call, done) {
+      authorize(call);
+      assert.equal(call.request.text, 'Встреча');
+      done(null, { total: 1, reasons: post.reasons });
+    },
+    saveReview(call, done) {
+      authorize(call);
+      assert.equal(call.request.id, '55');
+      favorite = call.request.favorite;
+      done(null, {});
+    },
+    listPriorities(call, done) {
+      authorize(call);
+      done(null, { priorities: [8, 2, 0] });
+    },
+    readMatchAlerts(call, done) {
+      authorize(call);
+      if (!call.request.afterId) return done(null, { lastId: '77' });
+      done(null, { lastId: '78', priorities: [8, 2, 8] });
+    },
+    getActivity(call, done) {
+      authorize(call);
+      done(null, { settings: { alerts: true, errors: true, revision: '0' }, backupState: 'idle' });
+    },
     getMatchUnreadCount(call, done) {
       authorize(call);
       done(null, unread());
@@ -37,6 +62,10 @@ export function matchFeedHandlers(token) {
         reason.priority >= Number(request.minPriority || 0));
       const candidates = request.beforeId ? [older] : published ? [comment, post] : [post];
       const items = candidates.filter(matches).map(row => ({ ...row, viewed: viewed.has(row.id) }));
+      if (request.sortBy === 'priority' && request.ascending) items.sort((a, b) => a.priority - b.priority);
+      if (request.review) for (const row of items) row.review = {
+        entry: { id: row.id, status: 'new', favorite: row.id === '55' && favorite, revision: '0' },
+      };
       const nextBeforeId = !request.beforeId && matches(older) ? '41' : '';
       published = true;
       done(null, { collections: ['Афиша', 'Контакты'], items, nextBeforeId });

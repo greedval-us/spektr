@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { usePreferencesStore } from '../../../stores/preferences.ts';
+import { computed, ref } from 'vue';
 import type { Observation } from '../../../api/types.ts';
 import { useMatchesApi } from '../../../api/desktop.ts';
 import { formatMatchTime, matchesText as text } from '../../../resources/matches.js';
+import ReviewEditor from './ReviewEditor.vue';
 import MatchReasons from './MatchReasons.vue';
 import { useMatchBody } from '../useMatchBody.ts';
 
+const emit = defineEmits<{ saved: []; thread: [key: string] }>();
 const api = useMatchesApi();
 const props = defineProps<{ item: Observation }>();
+const preferences = usePreferencesStore();
+const color = computed(() => preferences.settings?.priorityColors?.[props.item.priority]);
 const expanded = ref(false);
 const openError = ref('');
 const body = useMatchBody(() => props.item, expanded);
@@ -23,11 +28,13 @@ async function openLink(url: string) {
 </script>
 
 <template>
-  <tr :data-match-id="item.id" :class="{ 'match-unread': item.viewed === false }">
+  <tr :data-match-id="item.id" :style="color ? { '--priority-color': color } : undefined" :class="{ 'match-unread': item.viewed === false, 'match-colored': !!color }">
     <td class="match-source">
       <time :datetime="item.sentAt">{{ formatMatchTime(item.sentAt) }}</time>
+      <span v-if="item.detectedAt">Обнаружено · <time :datetime="item.detectedAt">{{ formatMatchTime(item.detectedAt) }}</time></span>
       <strong v-if="item.chatTitle" dir="auto">{{ item.chatTitle }}</strong>
       <span v-if="item.sender">{{ text.sender }} · <bdi>{{ item.sender }}</bdi></span>
+      <span v-if="item.senderId && item.sender !== item.senderId">ID · {{ item.senderId }}</span>
       <span v-if="item.account">{{ text.session }} · <bdi>{{ item.account }}</bdi></span>
     </td>
     <td>
@@ -50,7 +57,9 @@ async function openLink(url: string) {
     </td>
     <td>
       <span class="match-mobile-heading">{{ text.reasons }}</span>
+      <span class="match-summary">Приоритет {{ item.priority }} · Правил {{ item.reasons.length }}</span>
       <MatchReasons :reasons="item.reasons" />
+      <ReviewEditor :item="item" @saved="emit('saved')" @thread="emit('thread', $event)" />
     </td>
   </tr>
 </template>

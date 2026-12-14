@@ -25,6 +25,7 @@ function checkKinds(page) {
     return;
   }
   for (const item of page.items) {
+    if (item.review === null) Reflect.deleteProperty(item, 'review');
     if (item.kind === '') item.kind = item.commentUrl ? matchKinds.comment : matchKinds.message;
     if (!Object.hasOwn(matchKinds, item.kind)) throw rpcError(grpc.status.DATA_LOSS, 'listMatches');
     for (const reason of item.reasons) checkRuleKind(reason, 'listMatches');

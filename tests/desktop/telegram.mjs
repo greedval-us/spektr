@@ -42,6 +42,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
   const deletions = [];
   const targetDeletes = [];
   const targetRetries = [];
+  let sourceMode = 'all';
   const journal = journalFixture();
   server.addService(TelegramSessions.service, {
     ...cleanup.handlers,
@@ -108,6 +109,18 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       archive.connected = true;
       done(null, { accountName: archive.accountName, userId: archive.userId });
     },
+    listMonitoring(call, done) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
+      done(null, { total: 1, pending: 1, sources: [{ accountName: 'desktop', userId: '42', chatId: '-1001',
+        title: 'Проверка мониторинга', mode: sourceMode, state: 'lagging', revision: '0', pending: 1 }] });
+    },
+    controlSource(call, done) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
+      assert.equal(call.request.chatId, '-1001');
+      assert.ok(['check', 'comments'].includes(call.request.action));
+      if (call.request.action === 'comments') sourceMode = 'comments';
+      done(null, {});
+    },
     createSession(call) {
       let step = 0;
       let accountName;
@@ -126,7 +139,8 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
           assert.equal(message.answer.value, 'fixture-only');
           const connected = { accountName: 'desktop', userId: '42' };
           sessions.unshift({ ...connected, connected: true, acceptsJoins: true, joinedCount: existingChats.length,
-            connectionState: 'online', collectionState: 'current', checkedMessages: '137', matchedMessages: '2' });
+            connectionState: 'online', collectionState: 'current', checkedMessages: '137', matchedMessages: '2',
+            discussionChannels: 33, deferredDiscussions: 17 });
           call.write({ connected });
           call.end();
         }
@@ -392,6 +406,18 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await click('[data-queue-page="next"]');
     await settle(() => document.querySelector('[data-target-id="56"]')?.innerText.includes('@bulk_channel_26'));
     assert.deepEqual(submissions.slice(previousSubmissions), fullPage);
+    await navigate('Мониторинг');
+    await settle(() => document.querySelector('.monitor-row')?.innerText.includes('Есть отставание'));
+    await click('.monitor-row button');
+    await settle(() => document.querySelector('.monitor')?.innerText.includes('Проверка запрошена'));
+    await settle(() => !document.querySelector('.monitor-row select').disabled);
+    await evaluate(() => {
+      const select = document.querySelector('.monitor-row select');
+      select.value = 'comments';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle(() => document.querySelector('.monitor-row select')?.value === 'comments');
+    assert.equal(sourceMode, 'comments');
     await navigate('Сессии Telegram');
     await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === false);
     await click('[data-session-participation="desktop"]');

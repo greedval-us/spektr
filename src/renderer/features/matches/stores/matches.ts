@@ -8,7 +8,8 @@ import { reconcileRows, sameFields } from '../../../shared/reconcileRows.ts';
 import { pageCursors, type PageDirection } from '../../../shared/cursorPagination.ts';
 import { useMatchViews } from './matchViews.ts';
 
-export type MatchFilters = Required<Omit<MatchPageQuery, 'beforeId' | 'limit' | 'knownCollectionsVersion'>>;
+export type MatchFilters = Pick<MatchPageQuery, 'review' | 'sortBy' | 'ascending'> &
+  Required<Omit<MatchPageQuery, 'review' | 'sortBy' | 'ascending' | 'beforeId' | 'limit' | 'knownCollectionsVersion'>>;
 const initialFilters: MatchFilters = Object.freeze({ search: '', kind: '', collection: '', minPriority: '' });
 
 function applyViews(rows: Observation[], acknowledged: ReadonlySet<string>) {

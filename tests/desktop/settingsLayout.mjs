@@ -54,8 +54,11 @@ function measureSettings(tab) {
   const targets = new Map([
     ['Общие', document.getElementById('settings-tab-general')],
     ['Сервер', document.getElementById('settings-tab-server')],
+    ['Запуск', document.getElementById('settings-tab-startup')],
   ]);
-  if (tab === 'server') {
+  if (tab === 'startup') {
+    targets.set('Автозапуск', document.getElementById('windows-startup'));
+  } else if (tab === 'server') {
     for (const [name, selector] of [
       ['IP-адрес сервера', '#server-ip'],
       ['Порт', '#server-port'],
@@ -119,8 +122,9 @@ export async function checkSettingsLayout({ evaluate, click, settle, resizeTo },
       for (const expanded of [true, false]) {
         if (!expanded) await click(toggle);
         await settle(value => document.querySelector('button[aria-controls="app-sidebar"]').ariaExpanded === String(value), expanded);
-        for (const tab of ['server', 'general']) {
+        for (const tab of ['server', 'startup', 'general']) {
           await click(`#settings-tab-${tab}`);
+          if (tab === 'startup') await settle(() => document.querySelector('#windows-startup')?.disabled === false);
           const issues = await evaluate(measureSettings, tab);
           if (issues.length) {
             failures.push(`${width}×${height}, ${family} ${fontSize}, вкладка ${tab}, меню ${expanded ? 'развёрнуто' : 'свёрнуто'}\n${issues.join('\n')}`);

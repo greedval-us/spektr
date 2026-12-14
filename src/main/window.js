@@ -2,15 +2,23 @@ import { BrowserWindow, nativeTheme } from 'electron';
 import { join } from 'node:path';
 import { DESKTOP_APP, WINDOW_BACKGROUND, WINDOW_SIZE } from './config/desktop.js';
 
-/** @param {string} rendererUrl @param {() => void} invalidateConnection */
-export function createMainWindow(rendererUrl, invalidateConnection) {
+/** @param {Electron.BrowserWindow} window */
+function revealWindow(window) {
+  if (window.isMinimized()) window.restore();
+  if (!window.isVisible()) window.show();
+  // Windows can consume the first ShowWindow request with the launcher's SW_HIDE.
+  if (process.platform === 'win32' && !window.isVisible()) window.show();
+  window.focus();
+}
+
+/** @param {string} rendererUrl @param {() => void} invalidateConnection @param {() => boolean} canHide */
+export function createMainWindow(rendererUrl, invalidateConnection, canHide) {
   /** @type {BrowserWindow | undefined} */
   let mainWindow;
 
-  async function open() {
+  async function open(hidden = false) {
     if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
+      revealWindow(mainWindow);
       return;
     }
 
@@ -41,7 +49,14 @@ export function createMainWindow(rendererUrl, invalidateConnection) {
     webContents.session.setPermissionCheckHandler(() => false);
     webContents.session.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
 
-    window.once('ready-to-show', () => window.show());
+    let reveal = !hidden;
+    window.on('close', event => {
+      if (!canHide() || webContents.isCrashed()) return;
+      event.preventDefault();
+      reveal = false;
+      window.hide();
+    });
+    window.once('ready-to-show', () => { if (reveal) revealWindow(window); });
     window.once('closed', () => { mainWindow = undefined; });
     try {
       await window.loadURL(rendererUrl);

@@ -10,9 +10,11 @@ const actions = {
   listTargets: 'input', listSessionTargets: 'input', listSessionMemberships: 'input',
   getSessionMembership: 'input', addTarget: 'input', addTargets: 'input',
   deleteTarget: 'input', retryTarget: 'input', saveCaptureScenario: 'input',
+  listMonitoring: 'input', controlSource: 'input',
   deleteCaptureScenario: 'input', getChatCapture: 'input', setChatCapture: 'input',
-  listRules: 'input', saveRule: 'input', importRules: 'input',
+  listPriorities: 'input', listRules: 'input', saveRule: 'input', importRules: 'input',
   deleteRule: 'input', saveCollection: 'input', deleteCollection: 'input',
+  saveReview: 'input', previewRules: 'input', getActivity: 'none', setPreferences: 'input', requestBackup: 'none',
   listMatches: 'input', openTelegramLink: 'input', markMatchesViewed: 'input',
   previewSessionCleanup: 'input', cleanSession: 'input', getSessionCleanup: 'input',
 };
@@ -72,6 +74,8 @@ if (process.isMainFrame) {
   }
   contextBridge.exposeInMainWorld('spektrSettings', {
     read: () => requestSettings('spektr:settings:read'),
+    /** @param {boolean} [enabled] */
+    startup: enabled => requestSettings('spektr:settings:startup', enabled),
     /** @param {string} key @param {unknown} value */
     set: (key, value) => requestSettings('spektr:settings:set', key, value),
   });

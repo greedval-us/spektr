@@ -9,6 +9,7 @@ export type Rule = Required<RuleInput> & Identity & { enabled: boolean };
 export type RulePage = { rules: Rule[]; total: number; nextCursor?: string } & Directory<Collection>;
 
 export interface RulesApi {
+  listPriorities(input: { offset: number }): Promise<{ priorities: number[]; more: boolean }>;
   listRules(query?: { cursor?: string; offset?: number; limit?: number; collectionId?: string;
     knownCollectionsVersion?: string }): Promise<RulePage>;
   saveRule(input: RuleInput & SaveIdentity): Promise<EmptyReply>;
