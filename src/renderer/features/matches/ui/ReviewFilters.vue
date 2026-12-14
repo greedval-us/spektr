@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onScopeDispose, ref } from 'vue';
+import { shallowRef, ref } from 'vue';
 import { useMatchesApi } from '../../../api/desktop.ts';
 import { useMatchesStore, type MatchFilters } from '../stores/matches.ts';
 import { defaults, statuses } from '../review.ts';
 import { useConnectionStore } from '../../../stores/connection.ts';
 import { serverAddress } from '../../../../shared/serverAddress.js';
-import type { Observation } from '../../../api/types.ts';
+import { readPresets } from '../presets.ts';
+import { useMatchExport } from '../useMatchExport.ts';
 
 const emit = defineEmits<{ apply: [filters: Partial<MatchFilters>] }>();
 const store = useMatchesStore();
@@ -13,13 +14,9 @@ const api = useMatchesApi();
 const access = useConnectionStore().access;
 const key = 'spektr.filters.' + JSON.stringify(access && serverAddress(access));
 const name = ref('');
-const busy = ref(false);
-const error = ref('');
+const { busy, count, error, download, cancel } = useMatchExport(api, () => store.filters);
 const draft = ref({ ...defaults, ...store.filters.review });
-const presets = ref<{ name: string; filters: MatchFilters }[]>([]);
-let active = true;
-onScopeDispose(() => { active = false; });
-try { presets.value = JSON.parse(localStorage.getItem(key) || '[]'); } catch { presets.value = []; }
+const presets = shallowRef(readPresets(localStorage, key));
 
 function apply() { emit('apply', { review: { ...draft.value } }); }
 function save(remove = false) {
@@ -34,34 +31,6 @@ function save(remove = false) {
   } catch { error.value = 'Не удалось сохранить фильтр на этом компьютере.'; }
 }
 
-async function download(format: 'xlsx' | 'csv') {
-  busy.value = true;
-  error.value = '';
-  const filters = { ...store.filters, review: { ...defaults, ...store.filters.review } };
-  try {
-    const items: Observation[] = [];
-    let beforeId = '';
-    let bytes = 0;
-    do {
-      const page = await api.listMatches({ ...filters, beforeId, limit: 100 });
-      if (!active) return;
-      if (page.nextBeforeId && page.nextBeforeId === beforeId) throw Error('Сервер повторил страницу.');
-      beforeId = page.nextBeforeId;
-      bytes += JSON.stringify(page.items).length;
-      items.push(...page.items);
-      if (items.length > 5000 || bytes > 16_000_000) throw Error('Сузьте фильтр. Лимит выгрузки — 5000 строк и 16 млн символов.');
-    } while (beforeId);
-    if (!items[0]?.review) throw Error('Для экспорта обновите сервер и проверьте фильтры.');
-    const { exportFile } = await import('../exportMatches.ts');
-    if (!active) return;
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(exportFile(items, format));
-    link.download = 'Spektr-' + new Date().toISOString().slice(0, 10) + '.' + format;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
-  } catch (cause) { error.value = (cause as Error).message; }
-  finally { busy.value = false; }
-}
 </script>
 
 <template>
@@ -92,6 +61,8 @@ async function download(format: 'xlsx' | 'csv') {
     <div class="tools">Выгрузить применённую выборку
       <button class="ui-button action-button" :disabled="busy" @click="download('xlsx')">Excel</button>
       <button class="ui-button action-button" :disabled="busy" @click="download('csv')">CSV</button>
+      <span v-if="busy" role="status">Выгружено строк — {{ count }}</span>
+      <button v-if="busy" type="button" class="ui-button action-button" @click="cancel">Отменить</button>
     </div>
     <p v-if="error" class="settings-error" role="alert">{{ error }}</p>
   </details>

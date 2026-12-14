@@ -29,7 +29,7 @@ const body = ref<HTMLTableSectionElement | null>(null);
 watch([body, () => store.items], ([element, items], _, onCleanup) => {
   onCleanup(observeVisibleMatches(element, items, store.markVisible));
 }, { flush: 'post' });
-const { error, filter, refresh } = useMatchPages(store);
+const { error, filter, refresh, apply } = useMatchPages(store);
 const invalidPriority = ref(false);
 const collections = computed(() => store.collections.map(name => ({ id: name, name })));
 const sortLabels = {
@@ -96,7 +96,7 @@ function priorityInput(event: Event) {
   <button v-if="store.filters.review?.thread" class="ui-button action-button"
     @click="filter('review', { ...store.filters.review, thread: '' })">Снять фильтр ветки</button>
   <div class="queue-toolbar">
-    <ReviewFilters :key="JSON.stringify(store.filters.review)" @apply="store.setFilters($event); refresh()" />
+    <ReviewFilters :key="JSON.stringify(store.filters.review)" @apply="apply($event)" />
     <GroupPagination scope="matches" :label="text.navigation" :page="store.pageNumber" :has-next="!!store.nextBeforeId"
       :busy="store.loading" @navigate="refresh" />
     <button type="button" class="ui-button action-button queue-refresh" :disabled="store.loading"
