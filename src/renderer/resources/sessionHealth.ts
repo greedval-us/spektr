@@ -19,6 +19,15 @@ const reading: Record<string, string> = {
 };
 
 export const healthText = {
+  requests: 'Запросы за текущую минуту / 60 минут / 24 часа', queued: 'В очереди Telegram',
+  accountGap: 'Интервал запросов аккаунта, мс', recovering: 'Восстановление после FloodWait',
+  idle: 'Без повторной проверки за обход (форумы / обсуждения)',
+  queueTime: 'Среднее ожидание в очереди, мс', shared: 'Объединённые обращения',
+  usage: 'Запросы по приоритету с момента подключения',
+  interactive: 'Ручные проверки', live: 'Входящие события', background: 'Фоновые операции',
+  retryRequests: 'Отложенные повторы', probes: 'Проверки связи',
+  latency: 'Среднее время ответа, мс', waits: 'Паузы Flood Wait', methods: 'Методы Telegram',
+  methodCounts: 'Запросы / Flood Wait с момента подключения',
   details: 'Диагностика', retry: 'Следующая попытка', wait: 'Ожидание до', lastRequest: 'Ответ Telegram',
   lastMessage: 'Последнее событие с сообщением', lastSweep: 'Последний успешный обход', lastSync: 'Синхронизация групп',
   deferred: 'Проверка комментариев отложена', discussions: 'Каналов с отложенной проверкой комментариев',

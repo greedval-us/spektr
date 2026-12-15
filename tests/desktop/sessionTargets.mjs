@@ -77,6 +77,15 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   await click('[data-session-row="desktop"] .session-health summary');
   assert.match(await evaluate(() => document.querySelector('.session-metrics').innerText), /137/);
   assert.match(await evaluate(() => document.querySelector('.session-metrics').innerText), /17 из 33/);
+  const metrics = await evaluate(() => document.querySelector('.session-metrics').innerText);
+  assert.match(metrics, /4 \/ 9/);
+  assert.match(metrics, /Среднее ожидание в очереди, мс\s+645/);
+  assert.match(metrics, /Интервал запросов аккаунта, мс\s+2000 · Восстановление после FloodWait/);
+  assert.match(metrics, /Среднее время ответа, мс\s+87/);
+  assert.match(metrics, /Объединённые обращения\s+18/);
+  await click('[data-session-row="desktop"] .session-usage summary');
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.session-usage dd')].map(node => node.innerText)),
+    ['12', '5', '31', '4', '2']);
   assert.match(await evaluate(() => document.querySelector('[data-session-row="desktop"] summary').innerText),
     /Проверка комментариев отложена/);
   await click('[data-session-row="desktop"] .session-health summary');

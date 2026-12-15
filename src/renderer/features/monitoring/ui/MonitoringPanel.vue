@@ -36,8 +36,20 @@ const modes = { all: 'Сообщения и комментарии', messages: '
           </div>
         </dl>
         <p class="field-hint">Проверки с момента подключения включают повторы. Запросы — за последний успешный обход. Поиск влияет только на статистику источников.</p>
+        <template v-for="queue in metrics.queues" :key="queue.title">
+          <strong>{{ queue.title }}{{ queue.paused ? ' · перегрузка' : '' }}</strong>
+          <dl :aria-label="queue.title">
+            <div v-for="[name, value] in queue.details" :key="name">
+              <dt>{{ name }}</dt><dd>{{ value }}</dd>
+            </div>
+          </dl>
+        </template>
+        <p v-if="metrics.queues.length" class="field-hint">В работе учтены ожидающие и выполняемые записи. Счётчики накоплены с запуска сервера.</p>
       </div>
     </div>
+    <p v-if="metrics.queues.some(queue => queue.paused)" role="status" class="settings-error">
+      Запись в базу отстаёт. Сервер автоматически продолжит чтение истории, когда очередь сократится.
+    </p>
     <p v-if="report?.incomplete" role="status" class="settings-error">
       Проверка не завершена для {{ report.incomplete }} из {{ report.total }} источников.
       Проверьте состояние сессий, истории и комментариев.

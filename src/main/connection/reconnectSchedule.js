@@ -2,7 +2,10 @@ import { RECONNECT } from '../config/transport.js';
 
 /** @param {number} failures @param {string} [approvalCode] */
 function nextDelay(failures, approvalCode) {
-  if (failures) return Math.min(RECONNECT.initialDelayMs * 2 ** (failures - 1), RECONNECT.maxDelayMs);
+  if (failures) {
+    const cap = Math.min(RECONNECT.initialDelayMs * 2 ** (failures - 1), RECONNECT.maxDelayMs);
+    return Math.round(cap * (0.8 + Math.random() * 0.2));
+  }
   return approvalCode ? RECONNECT.approvalPollMs : RECONNECT.probeIntervalMs;
 }
 
