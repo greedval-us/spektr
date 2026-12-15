@@ -115,7 +115,11 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
         accountName: 'desktop', userId: '42', chatId: String(-1001 - index),
         title: 'Проверка мониторинга ' + index, mode: sourceMode, state: 'lagging', revision: '0', pending: 1,
       }));
-      done(null, { total: sources.length, pending: sources.length, sources: sources.slice(call.request.offset) });
+      const writes = call.request.offset ? undefined : {
+        captures: { paused: true, pendingRows: 96, pendingBytes: '1572864', committedRows: '235', batches: '8', lastBatchMs: 57 },
+        replies: { pendingRows: 9, committedRows: '129' },
+      };
+      done(null, { total: sources.length, pending: sources.length, sources: sources.slice(call.request.offset), writes });
     },
     controlSource(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
@@ -143,7 +147,10 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
           const connected = { accountName: 'desktop', userId: '42' };
           sessions.unshift({ ...connected, connected: true, acceptsJoins: true, joinedCount: existingChats.length,
             connectionState: 'online', collectionState: 'current', checkedMessages: '137', matchedMessages: '2',
-            discussionChannels: 33, deferredDiscussions: 17 });
+            discussionChannels: 33, deferredDiscussions: 17, idleForums: 4, idleDiscussions: 9,
+            rpcActivity: { minute: 3, hour: 31, day: 54, averageMs: 87, queued: 1, floodWaits: 0,
+              accountGapMs: 2000, recovering: true,
+              usage: { interactive: 12, live: 5, background: 31, retry: 4, probes: 2, averageQueueMs: 645, sharedReads: 18 } } });
           call.write({ connected });
           call.end();
         }
@@ -414,6 +421,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     assert.equal(await evaluate(() => document.querySelectorAll('.monitor-row').length), monitoringPageSize);
     await click('.monitor-toggle');
     await settle(() => document.querySelector('#monitor-details').checkVisibility());
+    await settle(() => document.querySelector('.monitor')?.innerText.includes('Запись в базу отстаёт'));
+    assert.match(await evaluate(() => document.querySelector('dl[aria-label="Запись сообщений"]').innerText), /1,5 МиБ[\s\S]*57 мс/);
+    assert.match(await evaluate(() => document.querySelector('dl[aria-label="Запись повторов"]').innerText), /129/);
     assert.equal(await evaluate(() => {
       const main = document.querySelector('main');
       return main.scrollWidth <= main.clientWidth;
@@ -421,6 +431,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await click('.monitor-toggle');
     await click('[data-monitor-page="next"]');
     await settle(() => document.querySelectorAll('.monitor-row').length === 1);
+    assert.equal(await evaluate(() => document.querySelector('.monitor').innerText.includes('Запись в базу отстаёт')), false);
     await click('[data-monitor-page="previous"]');
     await settle(size => document.querySelectorAll('.monitor-row').length === size, monitoringPageSize);
     await click('.monitor-row button');

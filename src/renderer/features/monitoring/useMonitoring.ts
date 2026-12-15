@@ -6,6 +6,21 @@ import { createPagePolling } from '../../shared/pagePolling.ts';
 
 type Report = Awaited<ReturnType<CaptureApi['listMonitoring']>>;
 type Source = Report['sources'][number];
+type Writes = NonNullable<Report['writes']>;
+
+function queueMetrics(title: string, stats: Writes['captures'] | undefined, showBytes = false) {
+  if (!stats) return [];
+  const count = (value: string) => BigInt(value || 0).toLocaleString('ru-RU');
+  const mib = (Number(stats.pendingBytes) / 1048576).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+  const details = [
+    ['В работе', stats.pendingRows.toLocaleString('ru-RU')],
+    ...(showBytes ? [['Объём', mib + ' МиБ']] : []),
+    ['Записано', count(stats.committedRows)], ['Ошибки записи', count(stats.failedRows)],
+    ['Пакетов', count(stats.batches)], ['Последний пакет', Number(stats.batches) ? stats.lastBatchMs + ' мс' : '—'],
+    ['Пауз', count(stats.pauses)],
+  ];
+  return [{ title, details, paused: stats.paused }];
+}
 
 export function useMonitoring() {
   const api = useCaptureApi();
@@ -69,6 +84,10 @@ export function useMonitoring() {
     const sum = (key: 'checkedMessages' | 'matchedMessages' | 'sweepRequests') =>
       online.reduce((total, session) => total + BigInt(session[key] || 0), 0n).toLocaleString('ru-RU');
     return {
+      queues: [
+        ...queueMetrics('Запись сообщений', page?.writes?.captures, true),
+        ...queueMetrics('Запись повторов', page?.writes?.replies),
+      ],
       summary: [
         ['Сессии онлайн', online.length + ' из ' + sessions.value.length],
         ['Источники', page?.total], ['Отстают', page?.delayed], ['С ошибками', page?.errors],
