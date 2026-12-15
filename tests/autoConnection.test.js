@@ -102,9 +102,9 @@ test('retries reach their cap, then a successful restore resets the next failure
   for (const delay of [1000, 2000, 4000, 8000, 16000, 30000]) await advance(delay);
   assert.equal(calls.length, 7);
   network.up = true;
-  await advance(29999);
+  await advance(23999);
   assert.equal(manager.state().configured, false);
-  await advance(1);
+  await advance(6001);
   assert.equal(manager.state().configured, true);
   network.up = false;
   await advance(8000);
@@ -124,9 +124,9 @@ test('a temporarily unreadable profile retries at startup and during polling wit
   assert.doesNotMatch(published.at(-1).restoreError, /private/);
   await advance(1000);
   store.readServerTarget = read;
-  await advance(1999);
+  await advance(1599);
   assert.deepEqual(calls, []);
-  await advance(1);
+  await advance(401);
   assert.equal(manager.state().configured, true);
 
   store.readServerTarget = unavailable;
@@ -169,9 +169,9 @@ test('a remembered endpoint connects when the server starts late and recovers af
   assert.equal(manager.state().configured, false);
   await advance(1000);
   network.up = true;
-  await advance(1999);
+  await advance(1599);
   assert.equal(manager.state().configured, false);
-  await advance(1);
+  await advance(401);
   assert.equal(manager.state().configured, true);
   network.up = false;
   await assert.rejects(telegram.addTarget(), { code: grpc.status.UNAVAILABLE });

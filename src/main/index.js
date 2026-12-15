@@ -1,4 +1,4 @@
-import { app, dialog, ipcMain, nativeTheme, Notification, safeStorage, shell } from 'electron';
+import { app, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DESKTOP_APP } from './config/desktop.js';
@@ -83,6 +83,8 @@ function start() {
   registerTelegramIpc({ ipcMain, rendererUrl, getContents,
     telegram: telegramHandlers(telegram, connection, url => shell.openExternal(url)) });
   app.once('before-quit', () => alerts.connect(false));
+  powerMonitor.on('resume', connection.wake);
+  app.once('before-quit', () => powerMonitor.off('resume', connection.wake));
   app.once('before-quit', connection.stop);
   connection.sync();
   app.on('second-instance', (_event, args) => {
