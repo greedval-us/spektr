@@ -23,6 +23,13 @@ async function checkFiles(relative, source, extension) {
 }
 await checkFiles('proto/spektr/v1', 'proto/spektr/v1', '.proto');
 await checkFiles('src/shared/contracts', 'src/contracts', '.js');
+await checkFiles('src/shared/contracts', 'src/contracts', '.ts');
+for (const archive of ['russian.zip', 'wiktionary.gz']) {
+  const remoteDictionary = await readFile(resolve(server, 'src/contracts', archive));
+  const localDictionary = new URL('../src/shared/contracts/' + archive, import.meta.url);
+  if (process.argv.includes('--sync')) await writeFile(localDictionary, remoteDictionary);
+  assert.ok((await readFile(localDictionary)).equals(remoteDictionary), 'Версии словаря различаются в ' + archive);
+}
 
 // Load the client only after an optional sync, with the new values.
 const { APPROVAL_CODE_BYTES, APPROVAL_CODE_PATTERN, ENROLLMENT_PROOF_BYTES, ENROLLMENT_PROOF_PATTERN,
@@ -74,7 +81,8 @@ const { grpcLimits } = await config('network.js');
 assert.equal(MAX_GRPC_RESPONSE_BYTES, grpcLimits.maxFeedPageBytes, 'Лимиты ответа ленты различаются');
 const { ruleCatalogLimits, captureLimits: serverCaptureLimits, telegramPages, telegramConfig,
   matchKinds: serverMatchKinds, maxMatchViewIds, maxReferenceCodeUnits, maxTargetBatchEntries } = await config('telegram.js');
-const { isValidAccountName } = await config('index.js');
+// This CI job checks out both repositories before installing dependencies.
+const { isValidAccountName } = await import(pathToFileURL(resolve(server, 'src/contracts/telegram.js')));
 const clientName = new RegExp(`^(?:${ACCOUNT_NAME_PATTERN})$`, 'v');
 for (const name of ['work', 'a-b_c', '9', 'a'.repeat(64), 'a'.repeat(65), '', '-a', 'A', 'con', 'prn', 'aux',
   'nul', 'com1', 'com9', 'lpt5', 'com10', 'aux1', 'work.session', 'юзер']) {

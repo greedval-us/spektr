@@ -31,6 +31,24 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
 
   await click('#app-sidebar [aria-label="Слова и ID"]');
   await waitForPage('Слова и ID');
+  await click('#rules-dictionary');
+  await shows('.vocabulary', '417260');
+  await fill('#dictionary-lemma', 'чатбот');
+  await fill('#dictionary-forms', 'чатботом, чатботами');
+  await click('#dictionary-save');
+  await shows('.vocabulary .words', 'чатботами');
+  await click('#dictionary-close');
+  await click('#rules-dictionary');
+  await click('.vocabulary .words button');
+  assert.equal(await value('#dictionary-forms'), 'чатботом, чатботами');
+  await fill('#dictionary-forms', 'чатботами, чатботов');
+  await click('#dictionary-save');
+  await shows('.vocabulary .words', 'чатботов');
+  await click('.vocabulary .words button');
+  await click('.vocabulary .action-danger');
+  await click('#dictionary-delete');
+  await shows('.vocabulary', 'Здесь появятся добавленные слова');
+  await click('#dictionary-close');
   await click('.rule-preview summary');
   await fill('.rule-preview textarea', 'Встреча');
   await click('.rule-preview button');

@@ -32,8 +32,9 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
       links: [...tr.querySelectorAll('[data-match-link]')].map(el => el.dataset.matchLink).sort() };
   });
   assert.match(row.text, /Запишите меня на встречу/);
+  await settle(() => document.querySelectorAll('[data-match-id="55"] .match-body mark').length === 2);
   assert.deepEqual(await evaluate(() => [...document.querySelectorAll('[data-match-id="55"] .match-body mark')]
-    .map(mark => mark.textContent)), ['встречу']);
+    .map(mark => mark.textContent)), ['встречу', 'встречи']);
   await badge('1');
   assert.ok(row.reasons.some(text => text.includes('встреча') && text.includes('Афиша') && text.includes('2')));
   assert.ok(row.reasons.some(text => text.includes('90555') && text.includes('Контакты') && text.includes('8')));

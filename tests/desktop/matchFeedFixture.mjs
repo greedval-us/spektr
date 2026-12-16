@@ -5,7 +5,7 @@ export function matchFeedHandlers(token) {
     text: 'Встреча в библиотеке', sentAt: '2026-12-08T16:00:00Z', kind: 'message', priority: 2,
     postUrl: 'https://t.me/c/721/41', reasons: [{ kind: 'phrase', value: 'встреча', matchedText: 'Встреча',
       priority: 2, collection: 'Афиша' }] };
-  const comment = { ...post, id: '55', kind: 'comment', sender: 'Ольга', text: 'Запишите меня на встречу',
+  const comment = { ...post, id: '55', kind: 'comment', sender: 'Ольга', text: 'Запишите меня на встречу. До встречи!',
     priority: 8, commentUrl: post.postUrl + '?comment=55', reasons: [
       { kind: 'phrase', value: 'встреча', matchedText: 'встречу', priority: 2, collection: 'Афиша' },
       { kind: 'sender', value: '90555', matchedText: '90555', priority: 8, collection: 'Контакты' },

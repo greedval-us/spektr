@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { matchBody } from '../src/renderer/features/matches/matchHighlights.ts';
+import { matchBody as render } from '../src/renderer/features/matches/matchHighlights.ts';
+import { RussianLemmatizer } from '../src/shared/contracts/russian-lemmatizer.ts';
+import { readFile } from 'node:fs/promises';
+
+const dictionary = new RussianLemmatizer(await readFile(new URL('../src/shared/contracts/russian.zip', import.meta.url)));
+const matchBody = (text, reasons) => render(text, reasons, dictionary);
 
 const phrase = (value, matchedText) => ({ kind: 'phrase', value, matchedText });
 const marked = parts => parts.filter(part => part.marked).map(part => part.text);
@@ -76,16 +81,25 @@ test('an overlap crossing the edge expands the context without omitting later hi
   assert.equal(content(body.full), message);
 });
 
-test('Russian stem evidence belongs to whole words, not a substring inside another word', () => {
+test('Russian lemma evidence belongs to whole words, not a substring inside another word', () => {
   const message = 'Настройки обновлены. Сроки стройки изменились. Стройка продолжается.';
   const body = matchBody(message, [phrase('стройка', 'стройки')]);
   assert.deepEqual(marked(body.full), ['стройки', 'Стройка']);
   assert.equal(content(body.full), message);
 });
 
-test('Russian stem highlighting respects boundaries, normalized letters and legacy literals', () => {
+test('Russian lemma highlighting respects boundaries, normalized letters and legacy literals', () => {
   const text = 'Е\u0308лочки заёлочки ёлочками ёлочки_2';
   const reasons = [phrase('ёлочка', 'ёлочки')];
   assert.deepEqual(marked(matchBody(text, reasons).full), ['Е\u0308лочки', 'ёлочками']);
   assert.deepEqual(marked(matchBody('Настройки', [phrase('стройки')]).full), ['стройки']);
+});
+
+test('the dictionary finds all inflected phrases beyond the saved example and preserves offsets', () => {
+  const text = 'İ 🙂 Маленькие дети, маленького ребёнка и маленьким детям.';
+  const reasons = [phrase('маленький ребёнок', 'Маленькие дети')];
+  assert.deepEqual(marked(render(text, reasons).full), ['Маленькие дети']);
+  const body = matchBody(text, reasons);
+  assert.deepEqual(marked(body.full), ['Маленькие дети', 'маленького ребёнка', 'маленьким детям']);
+  assert.equal(content(body.full), text);
 });

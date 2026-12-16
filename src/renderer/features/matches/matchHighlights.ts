@@ -1,4 +1,5 @@
 import { matchPreview } from '../../config/workspace.js';
+import type { Lemmatizer } from '../../../shared/contracts/lemma-index.ts';
 import { PhraseMatcher, type Phrase, type Range } from './phraseMatcher.ts';
 
 type Part = { text: string; marked: boolean };
@@ -10,8 +11,12 @@ export function needsHighlightWorker(text: string, reasons: readonly Phrase[]) {
   return text.length * reasons.length > matchPreview.maxSyncHighlightWork;
 }
 
-export function highlight({ id, text, reasons, expanded }: HighlightRequest): HighlightResult {
-  const body = matchBody(text, reasons);
+export function needsDictionary(reasons: readonly Phrase[]) {
+  return reasons.some(reason => reason.kind === 'phrase' && /[а-яё]/iu.test(reason.value));
+}
+
+export function highlight({ id, text, reasons, expanded }: HighlightRequest, dictionary?: Lemmatizer): HighlightResult {
+  const body = matchBody(text, reasons, dictionary);
   return { id, parts: expanded ? body.full : body.preview, truncated: body.truncated };
 }
 
@@ -37,8 +42,8 @@ function previewLength(text: string) {
   return prefix.split('\n', matchPreview.maxLines).join('\n').length;
 }
 
-export function matchBody(text: string, reasons: readonly Phrase[]) {
-  const matcher = new PhraseMatcher(text, reasons);
+export function matchBody(text: string, reasons: readonly Phrase[], dictionary?: Lemmatizer) {
+  const matcher = new PhraseMatcher(text, reasons, dictionary);
   let start = 0;
   let end = previewLength(text);
   let ranges = matcher.find(end);

@@ -52,7 +52,7 @@ function ruleRequest({ id, version, kind, value, priority, comment = '', collect
   return { ...saveIdentity(id, version), kind: ruleKind(kind), value, priority, comment, collectionId: optionalId(collectionId) };
 }
 
-/** @param {UnaryTransport} transport @returns {RulesApi} */
+/** @param {UnaryTransport} transport @returns {Omit<RulesApi, 'getDictionary' | 'saveDictionaryEntry' | 'dictionarySnapshot'>} */
 export function createCatalogActions({ unary, activeChannel }) {
   const readRules = createDirectoryReader('listRules', { activeChannel, unary });
   return {
