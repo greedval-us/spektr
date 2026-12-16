@@ -73,6 +73,7 @@ if (process.isMainFrame) {
     return settings;
   }
   contextBridge.exposeInMainWorld('spektrSettings', {
+    checkUpdate: () => requestSettings('spektr:settings:update'),
     read: () => requestSettings('spektr:settings:read'),
     /** @param {boolean} [enabled] */
     startup: enabled => requestSettings('spektr:settings:startup', enabled),

@@ -30,6 +30,7 @@ export type Settings = {
   matchOrder: { sortBy: typeof matchSortFields[number]; ascending: boolean };
 };
 export interface SettingsApi {
+  checkUpdate(): Promise<{ message: string }>;
   startup(enabled?: boolean): Promise<{ supported: boolean; enabled: boolean }>;
   read(): Promise<Settings>;
   set<Key extends keyof Settings>(key: Key, value: Settings[Key]): Promise<Settings>;

@@ -1,3 +1,4 @@
+import { updateSource } from './updates.js';
 import grpc from '@grpc/grpc-js';
 import { hasRpcCode } from './errors.js';
 import { REQUEST_TIMEOUT } from '../config/transport.js';
@@ -68,5 +69,5 @@ export function createTelegramChannel(target, token) {
     client.close();
   }
 
-  return { target, unary, probe, openLoginStream, close };
+  return { updates: updateSource(client, metadata, calls), target, unary, probe, openLoginStream, close };
 }

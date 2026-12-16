@@ -37,6 +37,20 @@ const sortLabels = {
   priority: 'Приоритет', senderId: 'ID автора', sender: 'Имя автора', chatTitle: 'Название чата',
   kind: 'Тип записи', count: 'Число правил', viewed: 'Просмотрено',
 };
+const columns = [
+  { label: 'Время', field: 'sentAt', name: 'time' },
+  { label: 'Чат и автор', field: 'chatTitle', name: 'source' },
+  { label: 'Сообщение', field: null, name: 'content' },
+  { label: 'Правила', field: 'count', name: 'rule' },
+  { label: 'Приоритет', field: 'priority', name: 'rank' },
+  { label: 'Статус', field: null, name: 'state' },
+  { label: '', field: null, name: 'toggle' },
+] as const;
+
+function sortColumn(field: typeof matchSortFields[number]) {
+  apply({ sortBy: field, ascending: store.filters.sortBy === field ? !store.filters.ascending : field === 'chatTitle' });
+}
+
 function sortInput(event: Event) {
   const field = (event.target as HTMLSelectElement).value;
   filter('sortBy', matchSortFields.find(key => key === field) ?? '');
@@ -104,8 +118,20 @@ function priorityInput(event: Event) {
   </div>
   <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>
   <table v-if="store.items.length" class="match-table" aria-labelledby="matches-heading">
-    <colgroup><col class="match-source-column" /><col /><col class="match-rules-column" /></colgroup>
-    <thead><tr><th scope="col">{{ text.source }}</th><th scope="col">{{ text.content }}</th><th scope="col">{{ text.reasons }}</th></tr></thead>
+    <colgroup><col v-for="column in columns" :key="column.name" :class="'match-col-' + column.name" /></colgroup>
+    <thead>
+      <tr>
+        <th v-for="column in columns" :key="column.name" scope="col" :class="'match-' + column.name"
+          :aria-sort="column.field === store.filters.sortBy ? (store.filters.ascending ? 'ascending' : 'descending') : undefined">
+          <button v-if="column.field" type="button" class="ui-button" :data-sort="column.field"
+            :title="'Сортировать · ' + sortLabels[column.field]" @click="sortColumn(column.field)">
+            {{ column.label }}
+            <span aria-hidden="true">{{ column.field === store.filters.sortBy ? (store.filters.ascending ? '↑' : '↓') : '↕' }}</span>
+          </button>
+          <template v-else>{{ column.label }}</template>
+        </th>
+      </tr>
+    </thead>
     <tbody ref="body"><MatchRow v-for="item in store.items" :key="item.id" :item="item" @saved="refresh()"
       @thread="filter('review', { ...defaults, ...store.filters.review, thread: $event, grouping: '' })" /></tbody>
   </table>

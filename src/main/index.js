@@ -1,3 +1,4 @@
+import { ClientUpdater } from './updates/updater.js';
 import { app, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -74,6 +75,7 @@ function start() {
   }
   registerSettingsIpc({
     ipcMain, getContents, rendererUrl, store, nativeTheme, alerts,
+    updater: new ClientUpdater(app, dialog, telegram.updates),
     loginItem: process.platform === 'win32' ? new WindowsLoginItem(app) : null,
   });
   registerServerIpc({

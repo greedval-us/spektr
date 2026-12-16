@@ -22,11 +22,12 @@ import { field, readAccountName } from './validation.js';
  *   'serverEndpointRevision' | 'readServerCredentials' | 'saveServerCredentials' | 'clearServerCredentials'>>} ClientStore */
 /** @typedef {Transport & {refreshEndpoint(snapshot?: Profile): Endpoint | null}} ClientConnection */
 /** @typedef {ClientConnection & Omit<UnaryTransport, 'activeChannel'> & {
- *   activeChannel(): {openLoginStream(): LoginStream}
+ *   activeChannel(): {openLoginStream(): LoginStream, updates: import('./wire.ts').Channel['updates']}
  * }} ClientTransport */
 // The IPC adapter supplies the connection state and external link handler.
 // Cancellation runs synchronously when the channel is reset.
 /** @typedef {ClientConnection & {
+ *   updates(): import('./wire.ts').Channel['updates'],
  *   readMatchAlerts(afterId: string): Promise<import('./wire.ts').WireOutput<'readMatchAlerts'>>
  * } & Omit<TelegramCalls, 'state' | 'restore' | 'openTelegramLink' | 'cancelLogin'>
  *   & {cancelLogin(): void}} TelegramClient */
@@ -53,6 +54,7 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
     ...createTargetActions(transport),
     ...createCatalogActions(transport),
     ...createCaptureActions(transport),
+    updates: () => activeChannel().updates,
     readMatchAlerts: afterId => unary('readMatchAlerts', { afterId }),
     ...workspaceActions(transport),
     listMatches: createMatchReader(transport),

@@ -28,11 +28,13 @@ export async function checkJoinToFeed({ click, evaluate, settle, waitForPage }) 
   await settle(() => document.querySelector('.match-table [data-match-id]')?.checkVisibility(), null, 45000);
 
   async function readRow() {
+    await evaluate(() => document.querySelector('.match-toggle [aria-expanded="false"]')?.click());
+    await settle(() => !!document.querySelector('.match-details .match-reason'));
     const rows = await evaluate(() => [...document.querySelectorAll('.match-table [data-match-id]')].map(row => ({
       id: row.dataset.matchId,
       text: row.querySelector('.match-body').textContent.trim(),
       highlights: [...row.querySelectorAll('.match-body mark')].map(mark => mark.textContent),
-      reasons: [...row.querySelectorAll('.match-reason')].map(reason => reason.innerText),
+      reasons: [...row.nextElementSibling.querySelectorAll('.match-reason')].map(reason => reason.innerText),
     })));
     assert.equal(rows.length, 1, 'One displayed event for the delivered message');
     const [row] = rows;

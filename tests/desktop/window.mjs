@@ -202,6 +202,11 @@ async function checkWindow(window) {
   await checkTheme('system');
   const desktopSize = window.getContentSize();
   await checkSettingsLayout(ui, desktopSize);
+  await click('#settings-tab-startup');
+  await click('#check-update');
+  await settle(() => document.querySelector('[aria-labelledby="updates-title"] [role="status"]')
+    ?.textContent.includes('в сборке для Windows'));
+  await click('#settings-tab-general');
   await checkServer(ui, launch);
   await click(toggle);
   await checkSidebar(false);

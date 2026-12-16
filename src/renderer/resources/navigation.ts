@@ -15,7 +15,7 @@ export type PageId = NavigationId<typeof pages>;
 export const settingsTabs = {
   general: { id: 'general', label: 'Общие' },
   server: { id: 'server', label: 'Сервер' },
-  startup: { id: 'startup', label: 'Запуск' },
+  startup: { id: 'startup', label: 'Клиент' },
 } as const;
 export type SettingsTab = NavigationId<typeof settingsTabs>;
 

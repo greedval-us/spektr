@@ -1,65 +1,76 @@
 <script setup lang="ts">
-import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { computed, ref } from 'vue';
 import type { Observation } from '../../../api/types.ts';
-import { useMatchesApi } from '../../../api/desktop.ts';
-import { formatMatchTime, matchesText as text } from '../../../resources/matches.js';
-import ReviewEditor from './ReviewEditor.vue';
-import MatchReasons from './MatchReasons.vue';
-import { useMatchBody } from '../useMatchBody.ts';
+import { usePreferencesStore } from '../../../stores/preferences.ts';
+import { matchTimestamp, matchesText as text } from '../../../resources/matches.js';
+import { statusLabel } from '../review.ts';
+import MatchDetails from './MatchDetails.vue';
+import MatchMessage from './MatchMessage.vue';
 
-const emit = defineEmits<{ saved: []; thread: [key: string] }>();
-const api = useMatchesApi();
 const props = defineProps<{ item: Observation }>();
+const emit = defineEmits<{ saved: []; thread: [key: string] }>();
 const preferences = usePreferencesStore();
 const color = computed(() => preferences.settings?.priorityColors?.[props.item.priority]);
+const timestamp = computed(() => matchTimestamp(props.item.sentAt));
+const entry = computed(() => props.item.review?.entry);
+const primary = computed(() => props.item.reasons.find(reason => reason.priority === props.item.priority)
+  ?? props.item.reasons[0]);
 const expanded = ref(false);
-const openError = ref('');
-const body = useMatchBody(() => props.item, expanded);
+const opened = ref(false);
 
-async function openLink(url: string) {
-  openError.value = '';
-  try {
-    await api.openTelegramLink(url);
-  } catch (cause) {
-    openError.value = cause instanceof Error ? cause.message : text.openFailed;
-  }
+function toggle() {
+  opened.value = true;
+  expanded.value = !expanded.value;
+}
+
+function selectRow() {
+  if (window.getSelection()?.isCollapsed !== false) toggle();
 }
 </script>
 
 <template>
-  <tr :data-match-id="item.id" :style="color ? { '--priority-color': color } : undefined" :class="{ 'match-unread': item.viewed === false, 'match-colored': !!color }">
+  <tr :data-match-id="item.id" class="match-row" :class="{ 'match-unread': item.viewed === false, 'match-open': expanded, 'match-colored': !!color }"
+    :style="color ? { '--priority-color': color } : undefined"
+    @click="selectRow">
+    <td class="match-time">
+      <time :datetime="item.sentAt">
+        <span>{{ timestamp.clock }}</span>
+        <small>{{ timestamp.date }}</small>
+      </time>
+    </td>
     <td class="match-source">
-      <time :datetime="item.sentAt">{{ formatMatchTime(item.sentAt) }}</time>
-      <span v-if="item.detectedAt">Обнаружено · <time :datetime="item.detectedAt">{{ formatMatchTime(item.detectedAt) }}</time></span>
-      <strong v-if="item.chatTitle" dir="auto">{{ item.chatTitle }}</strong>
-      <span v-if="item.sender">{{ text.sender }} · <bdi>{{ item.sender }}</bdi></span>
-      <span v-if="item.senderId && item.sender !== item.senderId">ID · {{ item.senderId }}</span>
-      <span v-if="item.account">{{ text.session }} · <bdi>{{ item.account }}</bdi></span>
+      <strong dir="auto" :title="item.chatTitle">{{ item.chatTitle || '—' }}</strong>
+      <small dir="auto" :title="item.sender">{{ item.sender || item.senderId || '—' }}</small>
     </td>
-    <td>
-      <span class="match-kind">{{ text[item.kind] }}</span>
-      <p :id="'match-body-' + item.id" class="match-body" dir="auto">
-        <template v-if="!item.text">{{ text.noText }}</template>
-        <template v-for="(part, index) in body.parts" :key="index">
-          <mark v-if="part.marked">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
-        </template>
-      </p>
-      <button v-if="body.truncated" class="ui-button match-action" type="button" :aria-expanded="expanded"
-        :aria-controls="'match-body-' + item.id" @click="expanded = !expanded">{{ expanded ? text.collapse : text.expand }}</button>
-      <div v-if="item.postUrl || item.commentUrl" class="match-links">
-        <button v-if="item.postUrl" class="ui-button match-action" type="button" data-match-link="post"
-          @click="openLink(item.postUrl)">{{ text.post }}</button>
-        <button v-if="item.commentUrl" class="ui-button match-action" type="button" data-match-link="comment"
-          @click="openLink(item.commentUrl)">{{ text.openComment }}</button>
+    <td class="match-content">
+      <MatchMessage :item="item" :full="false" />
+    </td>
+    <td class="match-rule">
+      <div>
+        <bdi :title="primary?.value">{{ primary?.value || '—' }}</bdi>
+        <span v-if="item.reasons.length > 1" class="match-extra">+{{ item.reasons.length - 1 }}</span>
       </div>
-      <p v-if="openError" class="field-hint server-error" role="alert">{{ openError }}</p>
+      <small v-if="primary?.collection" dir="auto">{{ primary.collection }}</small>
     </td>
-    <td>
-      <span class="match-mobile-heading">{{ text.reasons }}</span>
-      <span class="match-summary">Приоритет {{ item.priority }} · Правил {{ item.reasons.length }}</span>
-      <MatchReasons :reasons="item.reasons" />
-      <ReviewEditor :item="item" @saved="emit('saved')" @thread="emit('thread', $event)" />
+    <td class="match-rank">
+      <span class="match-score" :aria-label="'Приоритет ' + item.priority">{{ item.priority }}</span>
+    </td>
+    <td class="match-state">
+      <span v-if="entry" :title="entry.tag"><span v-if="entry.favorite" aria-label="Избранное">★ </span>{{ statusLabel(entry.status) }}</span>
+      <small>{{ item.review?.previousMatch ? 'До правки' : text[item.kind] }}</small>
+    </td>
+    <td class="match-toggle">
+      <button type="button" class="ui-button" :aria-expanded="expanded" :aria-controls="'match-details-' + item.id"
+        :aria-label="(expanded ? 'Свернуть' : 'Подробнее') + ' · ' + (item.chatTitle || item.id)" @click.stop="toggle">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </td>
+  </tr>
+  <tr v-show="expanded" :id="'match-details-' + item.id" class="match-detail-row">
+    <td colspan="7">
+      <MatchDetails v-if="opened" :item="item" @saved="emit('saved')" @thread="emit('thread', $event)" />
     </td>
   </tr>
 </template>
