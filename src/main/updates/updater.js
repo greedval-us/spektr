@@ -1,6 +1,6 @@
 import { BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { downloadVerified, newerRelease } from './release.js';
 import { installWindows } from './windows.js';
@@ -31,6 +31,7 @@ export class ClientUpdater {
     };
     this.#busy = true;
     let path;
+    let stage;
     let message = 'Подключитесь к серверу в настройках Spektr.';
     try {
       const source = this.#source();
@@ -46,14 +47,18 @@ export class ClientUpdater {
       });
       if (response !== 0) return { message: 'Доступна версия ' + release.version + '.' };
       message = 'Не удалось загрузить или проверить файл. Проверьте подключение к серверу и доступ к папке программы.';
-      path = join(portable ? dirname(portable) : this.#app.getPath('temp'), 'Spektr-' + randomUUID() + '.exe');
+      if (portable) stage = await mkdtemp(join(dirname(portable), '.spektr-update-'));
+      path = stage ? join(stage, 'Spektr.exe') : join(this.#app.getPath('temp'), 'Spektr-' + randomUUID() + '.exe');
       await downloadVerified(source.download(release), release, path, progress);
       message = 'Не удалось запустить обновление в Windows.';
-      await installWindows(path, portable, release.sha256);
+      await installWindows(path, portable, release.sha256, this.#app.getPath('userData'));
+      stage = undefined;
+      path = undefined;
       this.#app.quit();
       return { message: 'Запущено обновление.' };
     } catch {
-      if (path) await rm(path, { force: true }).catch(() => {});
+      if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {});
+      else if (path) await rm(path, { force: true }).catch(() => {});
       return { message };
     } finally {
       this.#busy = false;

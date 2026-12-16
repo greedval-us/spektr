@@ -1,4 +1,5 @@
 import { ClientUpdater } from './updates/updater.js';
+import { confirmPortableStartup } from './updates/windows.js';
 import { app, dialog, ipcMain, nativeTheme, Notification, powerMonitor, safeStorage, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -102,7 +103,7 @@ function start() {
 }
 
 if (app.requestSingleInstanceLock()) {
-  app.whenReady().then(start).catch(reportStartupError);
+  app.whenReady().then(start).then(confirmPortableStartup).catch(reportStartupError);
 } else {
   app.quit();
 }
