@@ -7,20 +7,19 @@ import { statusLabel } from '../review.ts';
 import MatchDetails from './MatchDetails.vue';
 import MatchMessage from './MatchMessage.vue';
 
-const props = defineProps<{ item: Observation }>();
-const emit = defineEmits<{ saved: []; thread: [key: string] }>();
+const props = defineProps<{ item: Observation; expanded: boolean }>();
+const emit = defineEmits<{ toggle: []; saved: []; thread: [key: string] }>();
 const preferences = usePreferencesStore();
 const color = computed(() => preferences.settings?.priorityColors?.[props.item.priority]);
 const timestamp = computed(() => matchTimestamp(props.item.sentAt));
 const entry = computed(() => props.item.review?.entry);
 const primary = computed(() => props.item.reasons.find(reason => reason.priority === props.item.priority)
   ?? props.item.reasons[0]);
-const expanded = ref(false);
 const opened = ref(false);
 
 function toggle() {
   opened.value = true;
-  expanded.value = !expanded.value;
+  emit('toggle');
 }
 
 function selectRow() {

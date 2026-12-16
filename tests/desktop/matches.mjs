@@ -19,8 +19,10 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await click('[data-match-id="55"] .match-body');
   await click('#match-details-55 .review button');
   await click('#match-details-55 .review input[type="checkbox"]');
+  await click('[data-match-id="41"] .match-toggle button');
+  assert.equal(await evaluate(() => document.querySelector('#match-details-55').checkVisibility()), false);
   await click(toggle);
-  await click(toggle);
+  assert.equal(await evaluate(() => document.querySelector('#match-details-41').checkVisibility()), false);
   assert.equal(await evaluate(() => document.querySelector('#match-details-55 .review input[type="checkbox"]').checked), true);
   await click('#match-details-55 .review .action-button');
   await settle(() => document.querySelector('#match-details-55 .review')?.innerText.includes('★'));
@@ -116,8 +118,12 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
     assert.equal(await evaluate(() => document.querySelector('.advanced .settings-error')?.textContent ||
       document.body.dataset.exportResult), format);
   }
-  await click('.advanced summary');
+  assert.equal(await evaluate(() => document.querySelector('#matches-kind').checkVisibility()), true);
   await fill('#matches-kind', 'comment');
+  await settle(() => document.querySelector('.advanced summary strong')?.textContent === '1');
+  await click('.advanced summary');
+  assert.equal(await evaluate(() => document.querySelector('#matches-kind').checkVisibility()), false);
+  await click('.advanced summary');
   await settle(() => !!document.querySelector('[data-match-id="55"]') && !document.querySelector('[data-match-id="41"]'));
   await fill('#matches-collection', 'Контакты');
   await fill('#matches-search', 'библиотеке');
@@ -129,14 +135,17 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await fill('#matches-priority', '9');
   await empty();
   await fill('#matches-priority', '8');
+  await click('.advanced summary');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
   await resizeTo(480, 640);
   assert.equal(await evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await badge('1');
   await fill('#matches-search', '');
-  await fill('#matches-priority', '');
-  await fill('#matches-collection', '');
-  await fill('#matches-kind', '');
+  await click('.advanced summary');
+  await click('.advanced form button[type="button"]');
+  await settle(() => !document.querySelector('.advanced summary strong') && !document.querySelector('#matches-kind').value &&
+    !document.querySelector('#matches-collection').value && !document.querySelector('#matches-priority').value);
+  await click('.advanced summary');
   await settle(() => document.querySelector('[data-matches-page="next"]')?.disabled === false);
   await click('[data-matches-page="next"]');
   await settle(() => !!document.querySelector('[data-match-id="22"]'));

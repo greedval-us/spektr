@@ -1,5 +1,6 @@
 import { BrowserWindow, nativeTheme } from 'electron';
 import { join } from 'node:path';
+import { appIcon } from './appIcon.js';
 import { DESKTOP_APP, WINDOW_BACKGROUND, WINDOW_SIZE } from './config/desktop.js';
 
 /** @param {Electron.BrowserWindow} window */
@@ -24,6 +25,7 @@ export function createMainWindow(rendererUrl, invalidateConnection, canHide) {
 
     const window = new BrowserWindow({
       title: DESKTOP_APP.name,
+      icon: appIcon,
       ...WINDOW_SIZE,
       show: false,
       backgroundColor: nativeTheme.shouldUseDarkColors ? WINDOW_BACKGROUND.dark : WINDOW_BACKGROUND.light,

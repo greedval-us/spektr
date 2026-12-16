@@ -28,6 +28,7 @@ const badge = computed(() => props.collapsed && unread.value.length > 2 ? '99+' 
         <button
           v-for="item in pages"
           :key="item.id"
+          :data-page="item.id"
           class="ui-button nav-button"
           type="button"
           :aria-label="item.label"

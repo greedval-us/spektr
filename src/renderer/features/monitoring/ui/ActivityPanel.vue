@@ -48,7 +48,7 @@ async function submit(backup = false) {
     <p v-if="error" class="settings-error" role="alert">{{ error }}</p>
     <p v-if="note" role="status">{{ note }}</p>
     <template v-if="page">
-      <details>
+      <details name="monitor-activity">
         <summary>Уведомления · {{ page.alerts.length }}</summary>
         <button v-if="page.settings && !draft" class="ui-button action-button" @click="draft = { ...page.settings }">Настроить</button>
         <form v-if="draft" @submit.prevent="submit()">
@@ -67,7 +67,7 @@ async function submit(backup = false) {
         <p v-for="item in page.alerts" :key="item.id">{{ healthTime(item.time) }} ·
           {{ item.event === 'match' ? 'Совпадение №' + item.captureId : item.event }} · {{ item.subject }}</p>
       </details>
-      <details>
+      <details name="monitor-activity">
         <summary>Журнал действий · {{ page.audit.length }}</summary>
         <p v-for="item in page.audit" :key="item.id">{{ healthTime(item.time) }} · {{ item.actor }} ·
           {{ actions[item.event] || item.event }} {{ item.subject }}</p>
@@ -83,7 +83,7 @@ async function submit(backup = false) {
       <p v-if="page.backupFreePercent && Number(page.backupFreePercent) <= 10" role="alert" class="settings-error">
         На диске резервных копий осталось {{ page.backupFreePercent }}% места.
       </p>
-      <details>
+      <details name="monitor-activity">
         <summary>Резервная копия</summary>
         <p v-if="page.databaseSize">Размер базы · {{ page.databaseSize }}
           <span v-if="page.databaseFreePercent"> · Свободно на диске базы {{ page.databaseFreePercent }}%</span>
@@ -101,8 +101,10 @@ async function submit(backup = false) {
 <style scoped>
 .activity { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 details[open], p { flex: 1 1 100%; overflow-wrap: anywhere; }
-details[open] { max-height: 28rem; overflow: auto; }
-summary { cursor: pointer; color: var(--accent); padding-block: 4px; }
+details[open] { max-height: min(24rem, 40dvh); overflow: auto; }
+summary { cursor: pointer; color: var(--accent); padding: 5px 8px; border-radius: 7px; }
+summary:hover, details[open] summary { background: var(--accent-soft); }
+details[open] summary { position: sticky; top: 0; margin-bottom: 6px; }
 form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .server-input { width: min(100%, 10rem); }
 </style>

@@ -114,6 +114,10 @@ export async function checkSettingsLayout({ evaluate, click, settle, resizeTo },
   const originalFamily = await evaluate(() => document.getElementById('font-family').value);
   for (const [width, height] of sizes) {
     await resizeTo(width, height);
+    if (width === 360) {
+      await settle(() => document.querySelector('button[aria-controls="app-sidebar"]').ariaExpanded === 'false');
+      await click(toggle);
+    }
     for (const fontSize of ['standard', 'extra-large']) {
       const family = fontSize === 'extra-large' ? 'verdana' : originalFamily;
       await evaluate(changeSelect, ['font-family', family]);

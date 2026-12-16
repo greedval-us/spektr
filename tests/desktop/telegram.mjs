@@ -462,6 +462,16 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     sessions.push(...Array.from({ length: sessionListPageSize + 1 }, (_, i) => ({ accountName: 'paged-' + i })));
     await click('.session-toolbar button:not(#new-session)');
     await settle(size => document.querySelectorAll('[data-session-row]').length === size, sessionListPageSize);
+    await resizeTo(360, 600);
+    await settle();
+    assert.ok(await evaluate(() => {
+      const list = document.querySelector('.session-list');
+      const filters = document.querySelector('.session-filters');
+      const top = filters.getBoundingClientRect().top;
+      list.scrollTop = list.scrollHeight;
+      return list.scrollTop > 0 && list.scrollWidth <= list.clientWidth &&
+        filters.getBoundingClientRect().top === top && list.lastElementChild.getBoundingClientRect().bottom <= innerHeight;
+    }), 'При прокрутке сессий поиск остаётся на месте, последняя строка доступна.');
     await fill('[data-session-search]', 'paged-');
     await click('[data-sessions-page="next"]');
     await settle(() => document.activeElement.matches('.session-list') &&
@@ -503,7 +513,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     const [release] = await responseHeld;
     try {
       await navigate('Группы и каналы');
-      await settle(() => !!document.querySelector('#groups-tab-queue') && !document.querySelector('[data-target-id]'));
+      await settle(() => !!document.querySelector('#groups-heading') && !document.querySelector('#groups-tab-queue, [data-target-id]'));
     } finally {
       release();
     }

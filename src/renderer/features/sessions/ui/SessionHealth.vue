@@ -20,7 +20,7 @@ const times = computed(() => [
     <span v-if="session.restricted" class="health-warning">{{ text.restricted }}</span>
     <span v-if="session.membershipState === 'syncing'">{{ text.syncing }}</span>
     <span v-if="session.membershipState === 'error'" class="health-warning">{{ text.syncError }}</span>
-    <details v-if="session.collectionState">
+    <details v-if="session.collectionState" name="session-health">
       <summary :class="{ 'health-warning': ['error', 'stale'].includes(session.collectionState) || session.failedChats }">
         {{ text.details }} · {{ collectionLabel(session.collectionState) ?? text.empty }}
         <template v-if="session.waitUntil"> · {{ text.wait }} {{ healthTime(session.waitUntil) }}</template>
@@ -53,7 +53,7 @@ const times = computed(() => [
           <div v-if="usage"><dt>{{ text.shared }}</dt><dd>{{ usage.sharedReads }}</dd></div>
         </template>
       </dl>
-      <details v-if="usage" class="session-usage">
+      <details name="session-metrics" v-if="usage" class="session-usage">
         <summary>{{ text.usage }}</summary>
         <dl class="session-metrics">
           <div><dt>{{ text.interactive }}</dt><dd>{{ usage.interactive }}</dd></div>
@@ -63,7 +63,7 @@ const times = computed(() => [
           <div><dt>{{ text.probes }}</dt><dd>{{ usage.probes }}</dd></div>
         </dl>
       </details>
-      <details v-if="rpc?.methods?.length">
+      <details name="session-metrics" v-if="rpc?.methods?.length">
         <summary>{{ text.methods }}</summary>
         <span>{{ text.methodCounts }}</span>
         <dl class="session-metrics">

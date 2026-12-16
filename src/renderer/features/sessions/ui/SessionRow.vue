@@ -40,6 +40,7 @@ function changeParticipation(event: Event) {
       </span>
     </div>
     <button type="button" class="ui-button session-memberships-button" :data-session-targets-toggle="session.accountName"
+      :title="session.joinedCount == null ? sessionText.countUnknown : undefined"
       :aria-label="accountLabel(pages.groups.label, session.accountName) + ' · ' + (session.joinedCount ?? sessionText.countUnknown)"
       aria-haspopup="dialog" @click="showDialog('groups', $event)">
       <span class="session-count-label">{{ pages.groups.label }}</span>
@@ -49,9 +50,14 @@ function changeParticipation(event: Event) {
     <div class="session-row-actions">
       <button class="ui-button session-journal-button" type="button" :data-session-errors-open="session.accountName"
         :aria-label="accountLabel(journalText.title, session.accountName)" aria-haspopup="dialog"
-        @click="showDialog('journal', $event)">{{ journalText.title }}</button>
+        :title="journalText.title" @click="showDialog('journal', $event)">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8m-8 4h5m-5 4h7"/>
+        </svg>
+        <span>{{ journalText.title }}</span>
+      </button>
       <label v-if="session.connected" class="workspace-checkbox">
-        <input type="checkbox" :checked="session.acceptsJoins" :disabled="busy" :data-session-participation="session.accountName"
+        <input type="checkbox" role="switch" :checked="session.acceptsJoins" :disabled="busy" :data-session-participation="session.accountName"
           :aria-label="accountLabel(sessionText.joinAutomatically, session.accountName)" @change="changeParticipation" />
         {{ sessionText.joinAutomatically }}
       </label>

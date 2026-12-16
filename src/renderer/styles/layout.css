@@ -7,16 +7,17 @@
 }
 
 .app-layout {
-  --nav-width: clamp(160px, 22.4vw, 224px);
+  --nav-width: clamp(160px, 21vw, 220px);
   --rail-width: 52px;
-  --nav-inset: 6px;
+  --nav-inset: 8px;
   --toggle-size: 28px;
   display: grid;
   grid-template-columns: calc(var(--rail-width) + (var(--nav-width) - var(--rail-width)) * var(--sidebar-progress)) minmax(0, 1fr);
   grid-template-rows: 32px minmax(0, 1fr);
   grid-template-areas: 'toolbar content' 'nav content';
   height: 100dvh;
-  background: var(--canvas);
+  align-content: start;
+  background: var(--sidebar);
   transition:
     --sidebar-progress var(--motion-panel) var(--ease-out),
     background-color var(--motion-page) var(--ease-standard);
@@ -32,7 +33,6 @@
   overflow: clip;
   gap: 10px;
   padding-inline-start: calc((var(--rail-width) - var(--toggle-size)) / 2);
-  box-shadow: inset -1px 0 var(--line);
   background-color: var(--sidebar);
   transition:
     box-shadow var(--motion-page) var(--ease-standard),
@@ -50,6 +50,9 @@
 
 .page-content {
   grid-area: content;
+  background: var(--canvas);
+  border-inline-start: 1px solid var(--line);
+  transition: background-color var(--motion-page);
   min-inline-size: 0;
   overflow: auto;
   padding: clamp(8px, 1.6vh, 14px) clamp(8px, 1.6vw, 22px);
@@ -61,7 +64,6 @@
   min-inline-size: 0;
   overflow: clip;
   background: var(--sidebar);
-  box-shadow: inset -1px 0 var(--line);
   color: var(--text);
   transition:
     background-color var(--motion-page) var(--ease-standard),
@@ -72,10 +74,10 @@
   block-size: 100%;
   overflow-x: clip;
   overflow-y: auto;
-  padding: 10px var(--nav-inset) 10px;
+  padding: 14px var(--nav-inset) 10px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
 .toolbar-brand {
@@ -89,33 +91,47 @@
 .brand-mark {
   display: block;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   filter: drop-shadow(0 1px 2px rgb(38 40 88 / 22%));
 }
 
-.brand-indigo { stop-color: #4234a7; }
-.brand-blue { stop-color: #367de8; }
-.brand-rim { fill: none; stroke: rgb(255 255 255 / 28%); }
-.brand-upper { fill: #f4f7ff; }
-.brand-fold { fill: #ad9bf7; }
-.brand-lower { fill: #6de2ff; }
-
 .brand-name {
-  font-size: var(--type-body);
+  font-size: calc(1.125rem * var(--text-scale));
   font-weight: 650;
   line-height: 1;
   letter-spacing: -.045em;
 }
 
 .nav-items {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 5px;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .nav-icon { justify-self: center; }
-.nav-button:last-child { margin-block-start: 10px; }
+.nav-button:last-child { margin-block-start: auto; }
+.nav-button .nav-icon {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  color: white;
+  border-radius: 7px;
+  background: linear-gradient(#ffffff20, transparent), var(--icon-tone);
+  box-shadow: inset 0 1px 0 #ffffff33, 0 1px 2px #18182b1a;
+  stroke-width: 1.9;
+  transition: transform var(--motion-fast);
+}
+[data-page="workspace"] { --icon-tone: #087df1; }
+[data-page="monitoring"] { --icon-tone: #10a475; }
+[data-page="groups"] { --icon-tone: #6255df; }
+[data-page="rules"] { --icon-tone: #e98016; }
+[data-page="matches"] { --icon-tone: #cf3a76; }
+[data-page="settings"] { --icon-tone: #777b86; }
+.nav-button:is(:hover, [aria-current]) .nav-icon { transform: scale(1.04); }
+
+.nav-button:enabled:hover { background-color: color-mix(in srgb, var(--text) 6%, transparent); }
 .server-indicator {
   --connection-color: var(--muted);
   display: grid;
@@ -139,16 +155,15 @@
 .server-summary strong { color: var(--text); font-weight: 600; }
 .server-summary span { font-size: .9em; font-variant-numeric: tabular-nums; }
 @media (min-height: 600px) and (min-width: 761px) {
-  .workspace-page { padding-block-start: 10px; }
-  .page-title { margin-block-end: 22px; }
+  .page { padding-block-start: 6px; }
+  .page-title, .page-header { margin-block-end: 16px; }
 }
 
 @media (max-width: 760px) {
-  .nav-label {
-    margin-inline-start: -4px;
-    inline-size: calc(var(--nav-width) - var(--rail-width) + 6px);
-  }
+  .app-layout { --nav-inset: 5px; }
+  .nav-label { inline-size: calc(var(--nav-width) - var(--rail-width) + 1px); }
 }
 @media (max-width: 520px) {
   .app-layout { --nav-width: 148px; --rail-width: 42px; --nav-inset: 4px; }
+  .nav-button .nav-icon { width: 21px; height: 21px; }
 }
