@@ -13,12 +13,19 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => !!document.querySelector('[data-match-id="41"]'), null, 12000);
   // The server exposes the comment on the next request without any user action.
   await settle(() => !!document.querySelector('[data-match-id="55"]'), null, 16000);
-  await click('[data-match-id="55"] .review button');
-  await click('[data-match-id="55"] .review input[type="checkbox"]');
-  await click('[data-match-id="55"] .review .action-button');
-  await settle(() => document.querySelector('[data-match-id="55"] .review')?.innerText.includes('★'));
+  const toggle = '[data-match-id="55"] .match-toggle button';
+  assert.equal(await evaluate(() => document.querySelector('#match-details-55').checkVisibility()), false);
+  assert.equal(await evaluate(() => document.querySelector('[data-match-id="55"] .match-extra').textContent), '+1');
+  await click('[data-match-id="55"] .match-body');
+  await click('#match-details-55 .review button');
+  await click('#match-details-55 .review input[type="checkbox"]');
+  await click(toggle);
+  await click(toggle);
+  assert.equal(await evaluate(() => document.querySelector('#match-details-55 .review input[type="checkbox"]').checked), true);
+  await click('#match-details-55 .review .action-button');
+  await settle(() => document.querySelector('#match-details-55 .review')?.innerText.includes('★'));
   const row = await evaluate(() => {
-    const tr = document.querySelector('[data-match-id="55"]');
+    const tr = document.querySelector('#match-details-55');
     return { text: tr.innerText, reasons: [...tr.querySelectorAll('.match-reason')].map(el => el.innerText),
       links: [...tr.querySelectorAll('[data-match-link]')].map(el => el.dataset.matchLink).sort() };
   });
@@ -32,7 +39,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   const opened = [];
   const external = mock.method(shell, 'openExternal', async url => opened.push(url));
   try {
-    for (const kind of ['post', 'comment']) await click('[data-match-id="55"] [data-match-link="' + kind + '"]');
+    for (const kind of ['post', 'comment']) await click('#match-details-55 [data-match-link="' + kind + '"]');
     await settle();
     assert.deepEqual(opened, ['https://t.me/c/721/41', 'https://t.me/c/721/41?comment=55']);
   } finally {
@@ -81,10 +88,14 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await click('#app-sidebar [aria-label="Совпадения"]');
   await waitForPage('Совпадения');
   await settle(() => document.querySelector('[data-match-id="55"]')?.style.getPropertyValue('--priority-color') === '#d470ca');
-  assert.equal(await evaluate(() => document.querySelectorAll('.priority-marker').length), 1);
+  await click(toggle);
+  assert.equal(await evaluate(() => document.querySelectorAll('#match-details-55 .priority-marker').length), 1);
+  await click(toggle);
   await fill('#matches-order', 'priority');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
-  await click('.match-order button');
+  await resizeTo(1280, 800);
+  await click('[data-sort="priority"]');
+  await settle(() => document.querySelector('th.match-rank')?.getAttribute('aria-sort') === 'ascending');
   await settle(() => document.querySelector('[data-match-id]')?.dataset.matchId === '41');
   await click('.match-order button');
   await settle(() => document.querySelector('[data-match-id]')?.dataset.matchId === '55');
@@ -131,11 +142,18 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => !!document.querySelector('[data-match-id="22"]'));
   await evaluate(() => document.querySelector('[data-match-id="22"]').scrollIntoView({ block: 'center' }));
   await badge('0');
-  const countReasons = () => evaluate(() => document.querySelectorAll('[data-match-id="22"] .match-reason').length);
+  assert.ok(await evaluate(() => {
+    const preview = document.querySelector('[data-match-id="22"] .match-preview');
+    return preview.clientHeight <= Math.ceil(parseFloat(getComputedStyle(preview).lineHeight) * 2);
+  }));
+  await click('[data-match-id="22"] .match-toggle button');
+  assert.ok(await evaluate(() => document.querySelector('#match-details-22 .match-body').textContent.endsWith('Конец сообщения.')));
+  assert.equal(await evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  const countReasons = () => evaluate(() => document.querySelectorAll('#match-details-22 .match-reason').length);
   assert.equal(await countReasons(), 5);
-  await click('[data-match-id="22"] [data-more-reasons]');
+  await click('#match-details-22 [data-more-reasons]');
   assert.equal(await countReasons(), 7);
-  await click('[data-match-id="22"] [data-more-reasons]');
+  await click('#match-details-22 [data-more-reasons]');
   assert.equal(await countReasons(), 5);
   await fill('#matches-order', 'priority');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));

@@ -33,6 +33,14 @@ export const matchesText = {
   matched: 'В тексте',
 };
 
+const clock = new Intl.DateTimeFormat('ru-RU', { timeStyle: 'medium' });
+const date = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short' });
+/** @param {string} value */
+export function matchTimestamp(value) {
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? { clock: clock.format(time), date: date.format(time) } : { clock: '—', date: '' };
+}
+
 const dateTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium' });
 /** @param {string} value */
 export function formatMatchTime(value) {
