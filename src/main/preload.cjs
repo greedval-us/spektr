@@ -13,6 +13,7 @@ const actions = {
   listMonitoring: 'input', controlSource: 'input',
   deleteCaptureScenario: 'input', getChatCapture: 'input', setChatCapture: 'input',
   listPriorities: 'input', listRules: 'input', saveRule: 'input', importRules: 'input',
+  getDictionary: 'none', saveDictionaryEntry: 'input', dictionarySnapshot: 'input',
   deleteRule: 'input', saveCollection: 'input', deleteCollection: 'input',
   saveReview: 'input', previewRules: 'input', getActivity: 'none', setPreferences: 'input', requestBackup: 'none',
   listMatches: 'input', openTelegramLink: 'input', markMatchesViewed: 'input',

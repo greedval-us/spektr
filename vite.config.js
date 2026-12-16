@@ -19,5 +19,6 @@ export default defineConfig({
     },
   ],
   server: { host: DEV_HOST, port: DEV_PORT, strictPort: true },
+  worker: { format: 'es' },
   build: { outDir: '../../build/renderer', emptyOutDir: true },
 });

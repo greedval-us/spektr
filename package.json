@@ -35,7 +35,6 @@
     "electron-builder": "26.18.0",
     "eslint": "10.17.0",
     "eslint-plugin-vue": "10.13.0",
-    "fflate": "0.8.4",
     "papaparse": "5.7.1",
     "pinia": "3.0.4",
     "read-excel-file": "9.3.25",
@@ -66,8 +65,13 @@
     "files": [
       "src/main/**/*.js",
       "src/main/grpc/workspace.ts",
+      "src/main/grpc/dictionary.ts",
       "src/main/preload.cjs",
       "src/shared/**/*.js",
+      "src/shared/contracts/*.ts",
+      "src/shared/contracts/DICTIONARIES.md",
+      "src/shared/contracts/russian.zip",
+      "src/shared/contracts/wiktionary.gz",
       "proto/spektr/v1/*.proto",
       "build/renderer/**/*"
     ],
@@ -93,6 +97,7 @@
   },
   "dependencies": {
     "@grpc/grpc-js": "1.14.7",
-    "@grpc/proto-loader": "0.8.1"
+    "@grpc/proto-loader": "0.8.1",
+    "fflate": "0.8.4"
   }
 }

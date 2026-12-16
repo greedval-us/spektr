@@ -1,5 +1,6 @@
 import { highlight, needsHighlightWorker } from './matchHighlights.ts';
 import type { HighlightRequest, HighlightResult, MatchPreview } from './matchHighlights.ts';
+import type { RulesApi } from '../../api/types.ts';
 
 type Publish = (value: MatchPreview) => void;
 const createWorker = () => new Worker(new URL('./matchHighlights.worker.ts', import.meta.url), { type: 'module' });
@@ -14,13 +15,16 @@ function fallback(request: HighlightRequest, publish: Publish) {
 export class MatchHighlighter {
   #create: typeof createWorker;
   #worker: Worker | undefined;
+  #unsubscribe: (() => void) | undefined;
+  readonly #read: RulesApi['dictionarySnapshot'] | undefined;
   #failed = false;
   #nextId = 0;
   #activeId: number | undefined;
   #pending = new Map<number, { request: HighlightRequest; publish: Publish }>();
 
-  constructor(create = createWorker) {
+  constructor(create = createWorker, read?: RulesApi['dictionarySnapshot']) {
     this.#create = create;
+    this.#read = read;
   }
 
   render(text: string, reasons: HighlightRequest['reasons'], expanded: boolean, publish: Publish) {
@@ -53,6 +57,25 @@ export class MatchHighlighter {
 
   #start() {
     const worker = this.#create();
+    const read = this.#read;
+    if (read) {
+      let known = '';
+      let loading = false;
+      const load = () => {
+        if (loading) return;
+        loading = true;
+        void read(known).then(snapshot => {
+          if (worker !== this.#worker || !snapshot) return;
+          worker.postMessage({ snapshot });
+          known = snapshot.stamp;
+        }).catch(() => {
+          if (worker === this.#worker && !known) worker.postMessage({ snapshot: undefined });
+        }).finally(() => { loading = false; });
+      };
+      const timer = setInterval(load, 60_000);
+      this.#unsubscribe = () => clearInterval(timer);
+      load();
+    }
     worker.onmessage = ({ data }: MessageEvent<HighlightResult>) => {
       if (worker !== this.#worker || data.id !== this.#activeId) return;
       this.#activeId = undefined;
@@ -75,6 +98,8 @@ export class MatchHighlighter {
   }
 
   dispose() {
+    this.#unsubscribe?.();
+    this.#unsubscribe = undefined;
     this.#worker?.terminate();
     this.#worker = undefined;
     this.#activeId = undefined;

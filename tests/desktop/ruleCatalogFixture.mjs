@@ -1,4 +1,8 @@
 import grpc from '@grpc/grpc-js';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+const digest = name => createHash('sha256').update(readFileSync(new URL('../../src/shared/contracts/' + name, import.meta.url))).digest('hex');
 
 export function ruleCatalogHandlers(token) {
   const rules = [];
@@ -7,6 +11,8 @@ export function ruleCatalogHandlers(token) {
   let nextCollectionId = 1;
   let revision = 0;
   let concurrentEdit = true;
+  const dictionary = { revision: '1', primaryHash: digest('russian.zip'), wikiHash: digest('wiktionary.gz'),
+    primaryRevision: 417260, wikiDate: '2026-12-13', automatic: true, entries: [] };
   const nextVersion = () => String(++revision);
 
   function authenticated(handler) {
@@ -19,6 +25,13 @@ export function ruleCatalogHandlers(token) {
   }
 
   return {
+    getDictionary: authenticated((_input, done) => done(null, dictionary)),
+    saveDictionaryEntry: authenticated(({ revision, lemma, forms, remove }, done) => {
+      if (revision !== dictionary.revision) return done({ code: grpc.status.ABORTED });
+      dictionary.entries = remove ? [] : [{ lemma, forms }];
+      dictionary.revision = String(Number(revision) + 1);
+      done(null, dictionary);
+    }),
     listRules: authenticated(({ offset = 0, limit = 25, collectionId }, done) => {
       const rows = rules.filter(row => !collectionId || row.collectionId === collectionId);
       done(null, { rules: rows.slice(offset, offset + limit), total: rows.length, collections });

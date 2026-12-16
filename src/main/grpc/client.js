@@ -10,6 +10,7 @@ import { TelegramError } from './errors.js';
 import { createLogin } from './login.js';
 import { createSessionActions } from './sessions.js';
 import { workspaceActions } from './workspace.ts';
+import { dictionaryActions } from './dictionary.ts';
 import { createMatchReader, matchViewRequest } from './matches.js';
 import { createTargetActions } from './targets.js';
 import { createCatalogActions } from './rule-catalog.js';
@@ -57,6 +58,7 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
     updates: () => activeChannel().updates,
     readMatchAlerts: afterId => unary('readMatchAlerts', { afterId }),
     ...workspaceActions(transport),
+    ...dictionaryActions(transport),
     listMatches: createMatchReader(transport),
     getMatchUnreadCount: () => unary('getMatchUnreadCount', {}),
     markMatchesViewed: input => unary('markMatchesViewed', matchViewRequest(input)),

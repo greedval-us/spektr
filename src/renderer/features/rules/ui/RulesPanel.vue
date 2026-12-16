@@ -8,6 +8,7 @@ import { useRulesStore } from '../stores/rules.ts';
 import type { RuleQuery } from '../stores/rulePages.ts';
 import type { RuleDialogState } from '../ruleDialog.ts';
 import RulePreview from './RulePreview.vue';
+import DictionaryDialog from './DictionaryDialog.vue';
 import CollectionList from './CollectionList.vue';
 import RuleEntryList from './RuleEntryList.vue';
 import RuleDialog from './RuleDialog.vue';
@@ -18,7 +19,7 @@ const props = defineProps<{ tab: RuleTab }>();
 const entries = computed(() => props.tab === ruleTabs.entries.id);
 const store = useRulesStore();
 const pageSize = useGroupPageSize();
-type Dialog = RuleDialogState | { mode: 'import' };
+type Dialog = RuleDialogState | { mode: 'import' } | { mode: 'dictionary' };
 const dialog = shallowRef<Dialog | null>(entries.value && store.draft
   ? { mode: 'rule', item: store.draft.original, restored: true } : null);
 const addButton = useTemplateRef('addButton');
@@ -61,6 +62,8 @@ watch(pageSize, refresh, { immediate: true });
       :disabled="busy" @click="open({ mode: 'collection', item: null })">{{ text.createCollection }}</button>
     <button v-if="entries" id="rules-import" type="button" class="ui-button action-button"
       :disabled="busy" @click="open({ mode: 'import' })">{{ importText.open }}</button>
+    <button v-if="entries" id="rules-dictionary" type="button" class="ui-button action-button"
+      :disabled="busy" @click="open({ mode: 'dictionary' })">Словарь</button>
     <RulePreview v-if="entries" />
     <button type="button" class="ui-button action-button queue-refresh" :disabled="busy" @click="refresh">{{ actions.refresh }}</button>
   </div>
@@ -74,6 +77,7 @@ watch(pageSize, refresh, { immediate: true });
   <p v-if="store.loading && !store.loaded" class="field-hint" role="status">{{ text.loading }}</p>
   <p v-if="store.error" class="field-hint server-error" role="alert">{{ store.error }}</p>
   <p v-if="notice || store.notice" class="field-hint" role="status">{{ notice || store.notice }}</p>
-  <RuleImportDialog v-if="dialog?.mode === 'import'" @close="close" />
+  <DictionaryDialog v-if="dialog?.mode === 'dictionary'" @close="close" />
+  <RuleImportDialog v-else-if="dialog?.mode === 'import'" @close="close" />
   <RuleDialog v-else-if="dialog" :state="dialog" @close="close" />
 </template>
