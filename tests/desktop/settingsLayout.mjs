@@ -57,6 +57,7 @@ function measureSettings(tab) {
     ['Запуск', document.getElementById('settings-tab-startup')],
   ]);
   if (tab === 'startup') {
+    targets.set('Обновление', document.getElementById('check-update'));
     targets.set('Автозапуск', document.getElementById('windows-startup'));
   } else if (tab === 'server') {
     for (const [name, selector] of [

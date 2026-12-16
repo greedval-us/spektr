@@ -1,7 +1,7 @@
 {
   "name": "spektr",
   "productName": "Spektr",
-  "version": "0.1.14",
+  "version": "0.1.16",
   "private": true,
   "license": "UNLICENSED",
   "description": "Настольный клиент Spektr Server для управления сессиями Telegram, группами и каналами.",
@@ -22,6 +22,7 @@
     "check:contract": "node scripts/checkServerContract.mjs",
     "check": "npm run check:files && npm run typecheck && npm run lint && npm test && npm run build && npm run test:desktop",
     "pack:win": "npm run build && electron-builder --win --x64 --dir --publish never",
+    "publish:updates": "node scripts/publishUpdates.mjs",
     "build:win": "npm run build && electron-builder --win --x64 --publish never",
     "generate:types": "proto-loader-gen-types --grpcLib=@grpc/grpc-js --oneofs --defaults --enums=String --longs=String --importFileExtension=.js -O .cache/grpc proto/spektr/v1/telegram_sessions.proto proto/spektr/v1/client_access.proto",
     "typecheck": "npm run generate:types && vue-tsc --noEmit",
@@ -46,6 +47,9 @@
     "vue-tsc": "3.4.1"
   },
   "overrides": {
+    "app-builder-lib": {
+      "semver@>=7 <7.8.6": "7.8.6"
+    },
     "@electron/asar": "4.3.4",
     "minimatch@>=7 <11.0.12": "11.0.12",
     "rimraf@2": {

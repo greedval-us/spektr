@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { pages, settingsTabs, tabId, panelId, type SettingsTab } from '../resources/navigation.ts';
 import { usePreferencesStore } from '../stores/preferences.ts';
+import UpdatePreferences from './UpdatePreferences.vue';
 import StartupPreferences from './StartupPreferences.vue';
 import PriorityPreferences from './PriorityPreferences.vue';
 import AppearancePreferences from './AppearancePreferences.vue';
@@ -39,6 +40,7 @@ const activeTab = defineModel<SettingsTab>('tab', { default: settingsTabs.genera
     <div v-show="activeTab === settingsTabs.startup.id" :id="panelId(pages.settings.id, settingsTabs.startup.id)"
       class="settings-grid" role="tabpanel" :aria-labelledby="tabId(pages.settings.id, settingsTabs.startup.id)">
       <StartupPreferences v-if="activeTab === settingsTabs.startup.id" />
+      <UpdatePreferences />
     </div>
   </section>
 </template>

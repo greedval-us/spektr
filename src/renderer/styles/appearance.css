@@ -264,6 +264,7 @@
 }
 @container settings (max-width: 16rem) {
   .page-header { margin-block-end: 6px; }
+  .page-header .section-tabs button { padding-inline: 4px; }
   .settings-grid { --panel-padding: 6px; gap: 4px; }
   .appearance-panel { grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: 'preview title' 'modes modes'; }
   .preference-list { margin-block-start: 6px; }

@@ -43,18 +43,20 @@ onUnmounted(() => window.removeEventListener('focus', refresh));
 
 <template>
   <section class="surface-panel" aria-labelledby="startup-title">
-    <h2 id="startup-title" class="appearance-title">Запуск и работа в фоне</h2>
+    <h2 id="startup-title" class="appearance-title">Автозапуск</h2>
     <label v-if="supported" class="startup-choice">
       <input id="windows-startup" type="checkbox" :checked="enabled" :disabled="busy"
         @change="toggle" />
       Запускать Spektr в трее при входе в Windows
     </label>
-    <p class="field-hint">При закрытии окна Spektr остаётся в трее и продолжает получать уведомления.
-      Для завершения работы выберите «Выйти» в меню значка.</p>
+    <p class="field-hint">Закрытие окна оставляет Spektr в трее. Для выхода выберите «Выйти» в меню значка.</p>
     <p v-if="error" class="settings-error" role="alert">{{ error }}</p>
   </section>
 </template>
 
 <style scoped>
 .startup-choice { display: flex; align-items: center; gap: 8px; margin-block: 10px 6px; cursor: pointer; }
+@container settings (max-width: 16rem) {
+  .field-hint { display: none; }
+}
 </style>

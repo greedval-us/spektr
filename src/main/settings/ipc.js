@@ -2,8 +2,13 @@ import { desktopMessages } from '../resources/desktop.js';
 import { checkMainSender } from '../ipc.js';
 
 /** @param {{ipcMain: Electron.IpcMain, getContents(): Electron.WebContents | undefined, rendererUrl: string, store: ReturnType<typeof import('./store.js').createSettingsStore>, nativeTheme: Electron.NativeTheme, alerts?: import('../matchAlerts.js').MatchAlerts,
+ * updater?: import('../updates/updater.js').ClientUpdater,
  * loginItem?: import('./loginItem.js').WindowsLoginItem | null}} options */
-export function registerSettingsIpc({ ipcMain, getContents, rendererUrl, store, nativeTheme, alerts, loginItem }) {
+export function registerSettingsIpc({ ipcMain, getContents, rendererUrl, store, nativeTheme, alerts, loginItem, updater }) {
+  if (updater) ipcMain.handle('spektr:settings:update', event => {
+    checkMainSender(event, getContents(), rendererUrl);
+    return updater.check(event.sender);
+  });
   ipcMain.handle('spektr:settings:startup', (event, enabled) => {
     checkMainSender(event, getContents(), rendererUrl);
     if (enabled !== undefined && typeof enabled !== 'boolean') throw new TypeError(desktopMessages.invalidSetting);
