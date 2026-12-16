@@ -16,10 +16,10 @@ if (!/^\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(version)) throw new Error('Ожидае�
 await mkdir(destination, { recursive: true });
 const pending = [];
 for (const variant of ['portable', 'setup']) {
-  const prefix = variant === 'setup' ? 'Spektr-Setup-' : 'Spektr-';
+  const filename = variant === 'setup' ? 'Spektr-Setup-' + version + '-x64.exe' : 'Spektr.exe';
   const base = join(destination, variant);
   const path = base + '-' + version + '.exe';
-  await copyFile(join(source, prefix + version + '-x64.exe'), path + '.tmp');
+  await copyFile(join(source, filename), path + '.tmp');
   const hash = createHash('sha256');
   let size = 0;
   for await (const chunk of createReadStream(path + '.tmp')) {

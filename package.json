@@ -1,7 +1,7 @@
 {
   "name": "spektr",
   "productName": "Spektr",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "private": true,
   "license": "UNLICENSED",
   "description": "Настольный клиент Spektr Server для управления сессиями Telegram, группами и каналами.",
@@ -92,7 +92,7 @@
       "artifactName": "Spektr-Setup-${version}-x64.${ext}"
     },
     "portable": {
-      "artifactName": "Spektr-${version}-x64.${ext}"
+      "artifactName": "Spektr.${ext}"
     }
   },
   "dependencies": {
