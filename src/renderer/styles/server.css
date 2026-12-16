@@ -1,7 +1,7 @@
 .server-preferences {
   display: grid;
   gap: 14px;
-  max-inline-size: 38rem;
+  max-inline-size: 100%;
   container: server / inline-size;
   padding: var(--panel-padding, clamp(12px, 2vw, 20px));
   overflow-wrap: anywhere;
@@ -37,10 +37,12 @@
   padding: 5px 9px;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background: var(--canvas);
+  background: var(--field);
+  transition: border-color var(--motion-fast), background-color var(--motion-fast);
   color: var(--text);
   font-size: var(--type-control);
 }
+.server-input:focus { background: var(--surface); border-color: var(--accent); outline-offset: 1px; }
 .server-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .server-status {
   border-block-start: 1px solid var(--line);

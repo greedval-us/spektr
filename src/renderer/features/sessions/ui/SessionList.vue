@@ -22,8 +22,11 @@ const { search, filter, counts, page, visible, hasNext, navigate } = useSessionP
 async function changePage(direction: Exclude<PageDirection, 'current'>) {
   navigate(direction);
   await nextTick();
+  list.value?.scrollTo({ top: 0 });
   list.value?.focus();
 }
+
+watch([filter, search], () => list.value?.scrollTo({ top: 0 }));
 
 watch(() => props.sessions, async () => {
   if (!list.value?.contains(document.activeElement)) return;
@@ -54,7 +57,7 @@ function reset() {
     </label>
     <GroupPagination scope="sessions" :label="sessionText.pages" :page="page" :has-next="hasNext" @navigate="changePage" />
   </div>
-  <ul v-if="visible.length" ref="list" tabindex="-1" class="session-list" :aria-label="sessionText.list">
+  <ul v-if="visible.length" ref="list" tabindex="-1" class="session-list result-pane" :aria-label="sessionText.list">
     <SessionRow v-for="session in visible" :key="session.accountName" :session="session" :busy="busy"
       @dialog="(kind, trigger) => emit('dialog', kind, session, trigger)"
       @connect="emit('connect', session.accountName)" @participation="emit('participation', session, $event)" />

@@ -1,12 +1,18 @@
 .matches-page { width: min(100%, 92rem); }
+.match-toolbar, .match-order { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.match-toolbar { flex-wrap: wrap; }
+.match-toolbar .session-search { flex: 1 1 10rem; }
+.match-toolbar .queue-refresh, .match-order button { flex: none; padding-inline: 8px; }
+.match-order { flex: 0 1 14rem; }
 .match-filters {
+  margin-top: 10px;
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .85fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .85fr);
   gap: 8px 10px;
 }
-.match-order { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.match-order .ui-select { width: auto; max-width: 100%; }
+
 .match-action { min-height: 26px; padding: 1px 3px; color: var(--accent); text-align: start; }
+.match-results { scroll-padding-top: 42px; }
 .match-table {
   width: 100%;
   border-spacing: 0;
@@ -23,7 +29,7 @@
 .match-col-toggle { width: 3em; }
 .match-table th, .match-table td {
   text-align: start;
-  padding: 10px;
+  padding: 8px;
   border-block-end: 1px solid var(--line);
 }
 .match-table th {
@@ -62,6 +68,7 @@
   white-space: normal;
   overflow: hidden;
 }
+.match-details .match-body { max-block-size: max(12rem, 38dvh); overflow: auto; }
 .match-body mark { background: var(--accent-soft); color: var(--accent); font-weight: 650; border-radius: 3px; }
 .match-rule > div { display: flex; align-items: center; gap: 5px; }
 .match-rule bdi { font-weight: 550; }
@@ -140,6 +147,8 @@
 }
 @container telegram-panel (max-width: 20rem) {
   .match-filters { grid-template-columns: minmax(0, 1fr); }
+  .match-order { flex: 1 1 100%; }
+  .match-toolbar .queue-pages .target-page-button { width: 25px; }
   .match-table .match-row {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'time toggle' 'source source' 'body body' 'rule rank';

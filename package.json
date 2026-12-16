@@ -1,7 +1,7 @@
 {
   "name": "spektr",
   "productName": "Spektr",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "private": true,
   "license": "UNLICENSED",
   "description": "Настольный клиент Spektr Server для управления сессиями Telegram, группами и каналами.",
@@ -71,7 +71,11 @@
       "proto/spektr/v1/*.proto",
       "build/renderer/**/*"
     ],
+    "extraResources": [
+      { "from": "src/main/assets/spektr.ico", "to": "spektr.ico" }
+    ],
     "win": {
+      "icon": "src/main/assets/spektr.ico",
       "target": [
         "nsis",
         "portable"
@@ -79,6 +83,8 @@
       "signExecutable": false
     },
     "nsis": {
+      "installerIcon": "src/main/assets/spektr.ico",
+      "uninstallerIcon": "src/main/assets/spektr.ico",
       "artifactName": "Spektr-Setup-${version}-x64.${ext}"
     },
     "portable": {

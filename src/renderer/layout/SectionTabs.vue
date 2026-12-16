@@ -37,25 +37,32 @@ function moveFocus(event: KeyboardEvent) {
 
 <style scoped>
 .section-tabs {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
   max-inline-size: 100%;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--segment);
+  box-shadow: inset 0 1px 2px #00000008;
 }
 .section-tabs button {
   min-block-size: 28px;
   min-inline-size: 0;
-  padding: 2px 9px;
-  border-radius: 6px;
+  padding: 3px 12px;
+  border-radius: 8px;
   color: var(--muted);
   font-size: var(--type-control);
   font-weight: 550;
-  white-space: normal;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .section-tabs [aria-selected='true'],
-.section-tabs [aria-selected='true']:enabled:hover { color: var(--accent); background: var(--accent-soft); }
+.section-tabs [aria-selected='true']:enabled:hover {
+  color: var(--text);
+  background: var(--selected);
+  box-shadow: var(--shadow-control);
+}
+@media (max-width: 600px) {
+  .section-tabs { flex-wrap: wrap; }
+  .section-tabs button { flex: auto; padding-inline: 6px; }
+}
 </style>

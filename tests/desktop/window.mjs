@@ -252,6 +252,10 @@ async function checkWindow(window) {
 
   for (const [width, height] of [desktopSize, [700, 600], [360, 600]]) {
     await resizeTo(width, height);
+    if (width === 360) {
+      await checkSidebar(false);
+      await click(toggle);
+    }
     await checkSidebar(true);
     for (const page of navigationPages) {
       await click(`button[aria-label="${page}"]`);
@@ -301,6 +305,8 @@ async function checkWindow(window) {
   await waitForPage('Настройки');
   await checkSidebar(false);
   await resizeTo(...desktopSize);
+  await checkSidebar(true);
+  await click(toggle);
   await checkSidebar(false);
   await setMotion('reduce');
   await settle(() => matchMedia('(prefers-reduced-motion: reduce)').matches);

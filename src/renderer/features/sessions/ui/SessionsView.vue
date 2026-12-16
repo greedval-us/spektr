@@ -11,8 +11,10 @@ defineEmits<{ 'open-connection': [createSession: boolean]; 'login-opened': [] }>
 
 <template>
   <section class="page workspace-page" aria-labelledby="workspace-heading">
-    <h1 id="workspace-heading" class="page-title">{{ pages.sessions.label }}</h1>
-    <p v-if="restoring && !access?.configured" class="field-hint" role="status">{{ connectionText.connecting }}</p>
+    <template v-if="restoring && !access?.configured">
+      <h1 id="workspace-heading" class="page-title">{{ pages.sessions.label }}</h1>
+      <p class="field-hint" role="status">{{ connectionText.connecting }}</p>
+    </template>
     <SessionPanel v-else :authorized="!!access?.configured" :pending-login="pendingLogin"
       @request-login="$emit('open-connection', true)" @login-opened="$emit('login-opened')">
       <template #connection>

@@ -30,10 +30,10 @@ async function openImport() {
   <section class="page workspace-page" aria-labelledby="groups-heading">
     <div class="page-header">
       <h1 id="groups-heading" class="page-title">{{ pages.groups.label }}</h1>
-      <SectionTabs v-model="active" :tabs="tabs" :id-prefix="pages.groups.id" :label="pages.groups.label" />
+      <SectionTabs v-if="access?.configured" v-model="active" :tabs="tabs" :id-prefix="pages.groups.id" :label="pages.groups.label" />
     </div>
     <div v-for="tab in tabs" :id="panelId(pages.groups.id, tab.id)" :key="tab.id"
-      :hidden="active !== tab.id" role="tabpanel" :aria-labelledby="tabId(pages.groups.id, tab.id)">
+      :hidden="active !== tab.id" :role="access?.configured ? 'tabpanel' : undefined" :aria-labelledby="access?.configured ? tabId(pages.groups.id, tab.id) : undefined">
       <div v-if="active === tab.id" class="surface-panel workspace-panel groups-panel">
         <template v-if="access?.configured">
           <TargetQueue v-if="tab.id === groupTabs.queue.id" @open-sessions="$emit('open-sessions')" @open-import="openImport" />

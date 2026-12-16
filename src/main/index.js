@@ -10,6 +10,7 @@ import { createTray } from './tray.js';
 import { createMainWindow } from './window.js';
 import { DEV_SERVER_URL } from '../shared/runtime.js';
 import { createServerConnection } from './connection/connection.js';
+import { setCertificateDirectory } from './connection/grpcClient.js';
 import { createAutoConnection } from './connection/autoConnection.js';
 import { registerServerIpc } from './connection/ipc.js';
 import { registerSettingsIpc } from './settings/ipc.js';
@@ -29,6 +30,7 @@ function reportStartupError(error) {
 }
 
 function start() {
+  setCertificateDirectory(join(app.getPath('userData'), 'certificates'));
   const rendererUrl = !app.isPackaged && process.env.SPEKTR_DEV === '1'
     ? DEV_SERVER_URL
     : pathToFileURL(join(app.getAppPath(), 'build', 'renderer', 'index.html')).href;

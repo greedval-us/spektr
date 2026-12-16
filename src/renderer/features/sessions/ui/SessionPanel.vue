@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia';
 import { shallowRef, useTemplateRef, watch } from 'vue';
 import { sessionText } from '../../../resources/sessions.js';
 import type { ConnectedSession } from '../../../api/types.ts';
+import { pages } from '../../../resources/navigation.ts';
 import { actions } from '../../../resources/workspace.js';
 import { useSessionsStore } from '../stores/sessions.ts';
 import SessionLogin from './SessionLogin.vue';
@@ -57,22 +58,25 @@ const { pollError, refreshCounts, waitForList } = useSessionPolling(store, () =>
 </script>
 
 <template>
+  <div class="page-header">
+    <h1 id="workspace-heading" class="page-title">{{ pages.sessions.label }}</h1>
+    <div v-if="!creating" class="server-actions session-toolbar">
+      <button id="new-session" ref="newButton" type="button" class="ui-button action-button" :class="{ 'action-primary': authorized }"
+        :disabled="busy" @click="openForm">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        {{ sessionText.newSession }}
+      </button>
+      <button v-if="authorized" type="button" class="ui-button action-button" :disabled="busy" @click="store.refresh()">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M13.5 6a5.7 5.7 0 1 0 0 4M14 2v4h-4" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        {{ actions.refresh }}
+      </button>
+    </div>
+  </div>
   <section class="surface-panel workspace-panel" :aria-label="sessionText.manage">
     <SessionLogin v-if="creating" @cancel="closeForm()" @connected="closeForm" />
     <template v-else>
-      <div class="server-actions session-toolbar">
-        <button id="new-session" ref="newButton" type="button" class="ui-button action-button" :class="{ 'action-primary': authorized }"
-          :disabled="busy" @click="openForm">
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-          {{ sessionText.newSession }}
-        </button>
-        <button v-if="authorized" type="button" class="ui-button action-button" :disabled="busy" @click="store.refresh()">
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M13.5 6a5.7 5.7 0 1 0 0 4M14 2v4h-4" stroke-linejoin="round" stroke-linecap="round"/>
-          </svg>
-          {{ actions.refresh }}
-        </button>
-      </div>
       <slot v-if="!authorized" name="connection" />
       <SessionList v-else-if="sessions.length" :sessions="sessions" :busy="busy"
         @dialog="openDialog" @connect="store.refresh($event)" @participation="store.setParticipation" />

@@ -56,7 +56,7 @@ export const sessionText = {
   disconnected: 'Неактивна',
   countUnknown: 'Ещё нет данных',
   cleanupShort: 'Очистить',
-  joinAutomatically: 'Вступать автоматически',
+  joinAutomatically: 'Автовступление',
   changed: 'Не удалось подтвердить аккаунт Telegram. Обновите список сессий.',
   connect: 'Подключить',
   empty: 'Пока нет сессий.',

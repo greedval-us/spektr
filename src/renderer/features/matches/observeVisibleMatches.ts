@@ -19,7 +19,7 @@ export function observeVisibleMatches(
 ) {
   const unread = new Set(items.filter(item => item.viewed === false).map(item => item.id));
   if (!body || !unread.size) return () => {};
-  const pane = body.closest('.page-content');
+  const pane = body.closest('.match-results, .page-content');
   const intersecting = new Map<string, HTMLElement>();
   const waiting = new Map<string, number>();
   let timer: ReturnType<typeof setTimeout> | undefined;

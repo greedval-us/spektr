@@ -26,7 +26,8 @@
   max-inline-size: 100%;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background-color: var(--canvas);
+  background-color: var(--surface);
+  box-shadow: var(--shadow-panel);
   color: var(--text);
   font-size: var(--type-control);
 }
@@ -36,10 +37,12 @@
   font-weight: 550;
   overflow-wrap: anywhere;
 }
+.action-button:enabled:active { transform: scale(var(--press-scale)); }
 .action-primary,
 .action-primary:enabled:is(:hover, :active) {
   border-color: transparent;
   background-color: var(--accent);
+  box-shadow: inset 0 1px 0 #ffffff21, 0 2px 4px color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--on-accent);
 }
 .action-primary:enabled:hover { filter: brightness(1.08); }
@@ -67,11 +70,11 @@
   justify-content: start;
   overflow: clip;
   width: 100%;
-  min-height: 34px;
+  min-height: 40px;
   padding: 6px 0;
-  color: var(--muted);
+  color: var(--text);
   font-size: var(--type-control);
-  font-weight: 550;
+  font-weight: 480;
   text-align: start;
 }
 .nav-label {
@@ -125,9 +128,8 @@
 .nav-button[aria-current='page'],
 .nav-button[aria-current='page']:enabled:is(:hover, :active) {
   color: var(--accent);
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 13%, var(--sidebar));
   font-weight: 625;
-  box-shadow: inset 3px 0 var(--accent);
 }
 
 .field-group { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -143,7 +145,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: var(--inset);
   border-radius: 12px;
-  background: light-dark(#ebedf3, #1e2027);
+  background: var(--segment);
   box-shadow: inset 0 1px 2px light-dark(#1921440c, #00000036);
   transition: background-color var(--motion-page);
 }
@@ -156,7 +158,7 @@
   inset: var(--inset) auto var(--inset) var(--inset);
   width: calc((100% - 2 * var(--inset)) / 3);
   border-radius: 8px;
-  background: light-dark(#fff, #444751);
+  background: var(--selected);
   box-shadow: 0 1px 4px light-dark(#2734542b, #00000059), inset 0 0 0 1px light-dark(#ffffff94, #ffffff14);
   transform: translateX(calc(var(--selection) * 100%));
   transition: transform var(--motion-page) var(--ease-out), background-color var(--motion-page);
