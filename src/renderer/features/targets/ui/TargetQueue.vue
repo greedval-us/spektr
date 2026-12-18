@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionIcon from '../../../shared/ActionIcon.vue';
 import type { Target } from '../../../api/types.ts';
 import type { PageDirection } from '../../../shared/cursorPagination.ts';
 import { targetStatus } from '../../../../shared/contracts/targets.js';
@@ -81,7 +82,7 @@ onBeforeUnmount(() => { mounted = false; polling.stop(); });
     <GroupPagination scope="queue" :label="text.navigation" :page="queue.pageNumber" :has-next="!!queue.nextBeforeId"
       :busy="busy || queue.changing" @navigate="refresh" />
     <button ref="refreshButton" type="button" class="ui-button action-button queue-refresh"
-      :disabled="busy || queue.changing" @click="refresh()">{{ actions.refresh }}</button>
+      :disabled="busy || queue.changing" :title="actions.refresh" :aria-label="actions.refresh" @click="refresh()"><ActionIcon name="refresh" /></button>
   </div>
   <p v-if="queue.loaded && !queue.targets.length" class="field-hint">{{ text.empty }}</p>
   <p v-else-if="!queue.loaded && busy" class="field-hint" role="status">{{ text.loading }}</p>

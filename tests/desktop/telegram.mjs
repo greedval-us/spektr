@@ -43,6 +43,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
   const targetDeletes = [];
   const targetRetries = [];
   let sourceMode = 'all';
+  let recovering = 0;
   const journal = journalFixture();
   server.addService(TelegramSessions.service, {
     ...cleanup.handlers,
@@ -109,12 +110,19 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       archive.connected = true;
       done(null, { accountName: archive.accountName, userId: archive.userId });
     },
+    getActivity(call, done) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
+      done(null, { alerts: [], audit: [], settings: {}, backupOnline: false });
+    },
     listMonitoring(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
       const sources = Array.from({ length: monitoringPageSize + 1 }, (_, index) => ({
         accountName: 'desktop', userId: '42', chatId: String(-1001 - index),
         title: 'Проверка мониторинга ' + index, mode: sourceMode, state: 'lagging', revision: '0', pending: 1,
       }));
+      Object.assign(sources[0], { exhausted: 13 - recovering, recovering, pending: 1 + recovering,
+        dueReplies: recovering ? 12 : 0, replyReasons: { transient: 1, unknown: 13 } });
+      if (call.request.search) return done(null, { total: 1, sources: sources.slice(0, 1) });
       const writes = call.request.offset ? undefined : {
         captures: { paused: true, pendingRows: 96, pendingBytes: '1572864', committedRows: '235', batches: '8', lastBatchMs: 57 },
         replies: { pendingRows: 9, committedRows: '129' },
@@ -124,7 +132,8 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     controlSource(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
       assert.equal(call.request.chatId, '-1001');
-      assert.ok(['check', 'comments'].includes(call.request.action));
+      assert.ok(['check', 'comments', 'retry'].includes(call.request.action));
+      if (call.request.action === 'retry') recovering = 13;
       if (call.request.action === 'comments') sourceMode = 'comments';
       done(null, {});
     },
@@ -371,18 +380,20 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     const summary = await evaluate(() => document.querySelector('#groups-panel-import [role="status"]').innerText);
     assert.match(summary, /Принято\D*2/);
     assert.match(summary, /Повторы\D*1/);
-    await click('.target-import-errors summary');
+    await click('.import-errors-open');
     assert.match(await evaluate(() => document.querySelector('.target-import-errors li').innerText), /Строка 3\D+invalid reference/);
+    await click('.target-import-errors .dialog-dismiss');
     const invalid = Array.from({ length: targetFailurePageSize + 1 },
       (_, i) => String(i) + 'x'.repeat(TELEGRAM_LIMIT.targetReferenceCodeUnits)).join('\n');
     await fill('#target-reference', invalid);
     await click('#add-target');
     await settle(size => document.querySelectorAll('.target-import-errors li').length === size, targetFailurePageSize);
-    await click('.target-import-errors summary');
+    await click('.import-errors-open');
     await click('[data-target-failures-page="next"]');
     await settle(() => document.querySelectorAll('.target-import-errors li').length === 1);
     assert.ok(await evaluate(number => document.querySelector('.target-import-errors li').innerText.startsWith('Строка ' + number + ' '),
       targetFailurePageSize + 1));
+    await click('.target-import-errors .dialog-dismiss');
     assert.equal(await evaluate(() => document.querySelector('#target-reference').value), invalid);
     await fill('#target-reference', '@corrected_channel');
     await click('#add-target');
@@ -419,6 +430,18 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await navigate('Мониторинг');
     await settle(() => document.querySelector('.monitor-row')?.innerText.includes('Есть отставание'));
     assert.equal(await evaluate(() => document.querySelectorAll('.monitor-row').length), monitoringPageSize);
+    await settle(() => document.querySelectorAll('.activity-trigger').length === 3);
+    for (const title of ['Уведомления', 'Журнал действий', 'Резервная копия']) {
+      await evaluate(name => [...document.querySelectorAll('.activity-trigger')].find(button => button.innerText.includes(name)).click(), title);
+      await settle(name => document.querySelector('.activity dialog:modal h2')?.innerText === name, title);
+      await click('.activity dialog[open] .dialog-dismiss');
+    }
+    await fill('.monitor-tools input', 'desktop');
+    await settle(() => document.querySelectorAll('.monitor-row').length === 1);
+    await fill('.monitor-tools input', '');
+    await settle(size => document.querySelectorAll('.monitor-row').length === size, monitoringPageSize);
+    await resizeTo(1100, 740);
+    await evaluate(() => document.querySelector('.monitor-toggle').focus());
     await click('.monitor-toggle');
     await settle(() => document.querySelector('#monitor-details').checkVisibility());
     await settle(() => document.querySelector('.monitor')?.innerText.includes('Запись в базу отстаёт'));
@@ -428,14 +451,24 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       const main = document.querySelector('main');
       return main.scrollWidth <= main.clientWidth;
     }), true);
-    await click('.monitor-toggle');
+    pressEscape();
+    await settle(() => !document.querySelector('dialog[open]') && document.activeElement.matches('.monitor-toggle'));
     await click('[data-monitor-page="next"]');
     await settle(() => document.querySelectorAll('.monitor-row').length === 1);
     assert.equal(await evaluate(() => document.querySelector('.monitor').innerText.includes('Запись в базу отстаёт')), false);
     await click('[data-monitor-page="previous"]');
     await settle(size => document.querySelectorAll('.monitor-row').length === size, monitoringPageSize);
+    await click('.source-options');
+    await settle(() => document.querySelector('.monitor-row dialog')?.matches(':modal'));
+    await settle(() => document.querySelector('.reply-reasons dt')?.innerText === 'Временный сбой' && document.querySelector('.reply-reasons dd')?.innerText === '1');
+    await click('.retry-source');
+    await settle(() => document.querySelector('.monitor-row')?.innerText.includes('На восстановлении · 13'));
+    assert.equal(await evaluate(() => !!document.querySelector('.retry-source')), false);
+    await click('.monitor-row .dialog-dismiss');
+    await settle(() => !document.querySelector('.monitor-row button').disabled);
     await click('.monitor-row button');
     await settle(() => document.querySelector('.monitor')?.innerText.includes('Проверка запрошена'));
+    await click('.source-options');
     await settle(() => !document.querySelector('.monitor-row select').disabled);
     await evaluate(() => {
       const select = document.querySelector('.monitor-row select');
@@ -444,11 +477,13 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     });
     await settle(() => document.querySelector('.monitor-row select')?.value === 'comments');
     assert.equal(sourceMode, 'comments');
+    await click('.monitor-row .dialog-dismiss');
     await navigate('Сессии Telegram');
     await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === false);
     await click('[data-session-participation="desktop"]');
     await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === true);
     assert.equal(sessions[0].acceptsJoins, true);
+    await resizeTo(360, 600);
     await checkSessionTargets({ click, settle, evaluate, resizeTo, pressEscape }, targets, detailRequests);
     await checkSessionCleanup({ click, settle, evaluate }, cleanup);
     await checkSessionDelete({ click, settle, evaluate, pressEscape, navigate }, deletions);

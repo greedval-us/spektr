@@ -1,11 +1,11 @@
 import { monitoringPageSize } from '../../config/workspace.js';
-import { computed, onScopeDispose, ref, shallowRef } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import type { CaptureApi, Session } from '../../api/types.ts';
 import { useCaptureApi, useSessionsApi } from '../../api/desktop.ts';
 import { createPagePolling } from '../../shared/pagePolling.ts';
 
 type Report = Awaited<ReturnType<CaptureApi['listMonitoring']>>;
-type Source = Report['sources'][number];
+export type Source = Report['sources'][number];
 type Writes = NonNullable<Report['writes']>;
 
 function queueMetrics(title: string, stats: Writes['captures'] | undefined, showBytes = false) {
@@ -60,20 +60,32 @@ export function useMonitoring() {
     notice.value = '';
     void poll.refresh(task).finally(() => { busy.value = false; });
   }
+  // A query typed during a request is submitted once the slot is free.
+  let submitted = '';
+  watch([search, busy], ([term, pending], _, cleanup) => {
+    if (pending || term.trim() === submitted) return;
+    const timer = setTimeout(() => refresh(), 320);
+    cleanup(() => clearTimeout(timer));
+  });
   function refresh(next = 0) {
     run(async () => {
       if (!active) return;
-      await load(next, search.value.trim());
+      submitted = search.value.trim();
+      await load(next, submitted);
     });
   }
+  const noticeSource = ref('');
   function command(row: Source, action: string) {
     const { accountName, userId, chatId, revision } = row;
     run(async () => {
       if (!active) return;
+      noticeSource.value = [accountName, userId, chatId].join(':');
       await api.controlSource({ accountName, userId, chatId, action, revision });
       if (!active) return;
-      notice.value = action === 'check' || action === 'retry'
-        ? 'Проверка запрошена. Сервер учтёт паузы Telegram.' : 'Режим сбора сохранён.';
+      notice.value = action === 'retry'
+        ? 'Запрошен повтор исчерпанных записей. Сервер проверит их партиями с учётом пауз Telegram.'
+        : action === 'check'
+          ? 'Проверка запрошена. Сервер учтёт паузы Telegram.' : 'Режим сбора сохранён.';
       await load();
     });
   }
@@ -101,5 +113,5 @@ export function useMonitoring() {
   });
   onScopeDispose(() => { active = false; poll.stop(); });
   refresh();
-  return { report, metrics, offset, search, error, notice, busy, refresh, command };
+  return { report, metrics, offset, search, error, notice, noticeSource, busy, refresh, command };
 }

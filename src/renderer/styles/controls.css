@@ -70,7 +70,7 @@
   justify-content: start;
   overflow: clip;
   width: 100%;
-  min-height: 40px;
+  min-height: 42px;
   padding: 6px 0;
   color: var(--text);
   font-size: var(--type-control);
@@ -128,7 +128,7 @@
 .nav-button[aria-current='page'],
 .nav-button[aria-current='page']:enabled:is(:hover, :active) {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 13%, var(--sidebar));
+  background: color-mix(in srgb, var(--accent) 10%, var(--sidebar));
   font-weight: 625;
 }
 
@@ -196,3 +196,18 @@
   .nav-button[aria-current='page'], .segment-option:has(:checked) { outline: 1px solid Highlight; }
   .ui-button:focus-visible, .segment-option:has(:focus-visible) { outline: 3px solid Highlight; }
 }
+
+.tool-icon {
+  inline-size: 34px;
+  block-size: 34px;
+  flex: none;
+  padding: 0;
+  color: var(--muted);
+}
+.tool-icon:enabled:hover { background: var(--accent-soft); color: var(--accent); }
+.tool-icon:enabled:active { transform: scale(.94); }
+.tool-icon[data-session-delete]:enabled:hover { color: light-dark(#ae2639, #ff9da8); background: color-mix(in srgb, currentColor 10%, var(--surface)); }
+.tool-icon:focus-visible { outline-offset: -2px; }
+.ui-button > svg { flex: none; }
+:where(input[type=checkbox]) { accent-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .tool-icon:enabled:active { transform: none; } }

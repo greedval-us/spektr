@@ -15,7 +15,7 @@
   grid-template-columns: subgrid;
   align-items: center;
   gap: 3px 10px;
-  padding-block: 7px;
+  padding: 10px 6px;
   border-block-start: 1px solid var(--line);
   font-size: var(--type-control);
 }
@@ -42,7 +42,7 @@
 .session-memberships-button {
   justify-content: start;
   justify-self: start;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 3px 7px;
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -53,10 +53,12 @@
   font-size: var(--type-control);
 }
 .session-memberships-button [data-session-count] {
+  min-width: 0;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 .session-memberships-button .unknown-count { color: var(--muted); font-weight: normal; }
+.session-memberships-button:has(.unknown-count) .disclosure-chevron { display: none; }
 .disclosure-chevron {
   display: inline-block;
   inline-size: .44em;
@@ -97,24 +99,6 @@
   .session-row-actions [role=switch] { appearance: auto; }
   .session-row-actions [role=switch]::after { content: none; }
 }
-.session-journal-button {
-  gap: 6px;
-  min-block-size: 32px;
-  max-inline-size: 100%;
-  padding: 4px 7px;
-  color: var(--accent);
-  font-size: var(--type-control);
-}
-.session-cleanup-button {
-  min-block-size: 30px;
-  max-inline-size: 100%;
-  padding: 4px 6px;
-  color: var(--muted);
-  font-size: var(--type-control);
-}
-@container telegram-panel (max-width: 57rem) {
-  .session-journal-button span { display: none; }
-}
 @container telegram-panel (max-width: 37rem) {
   .session-list { display: block; }
   .session-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 3px 8px; }
@@ -127,7 +111,7 @@
 }
 @container telegram-panel (max-width: 23rem) {
   .session-memberships-button { gap: 4px; padding-inline: 0 5px; }
-  .session-journal-button { padding-inline: 4px; }
+  .session-memberships-button .disclosure-chevron { display: none; }
   .session-row-actions label { font-size: calc(.8125rem * var(--text-scale)); }
 }
 @container telegram-panel (max-width: 15rem) {
@@ -316,7 +300,7 @@
 @container telegram-panel (min-width: 37.01rem) {
   .session-list { grid-template-columns: minmax(8em, 1fr) fit-content(30%) auto auto auto; }
   .session-row-actions { display: grid; grid-column: 3 / -1; grid-template-columns: subgrid; justify-items: center; }
-  .session-row-actions .session-cleanup-button { justify-self: end; }
+  .session-row-actions .tool-icon:last-child { justify-self: end; }
 }
 .session-toolbar { justify-content: space-between; }
 .session-toolbar svg { flex: none; }
@@ -342,9 +326,19 @@
 }
 
 .session-health { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: var(--type-control); }
-.session-health details { min-width: 0; flex: 1 1 auto; }
+.health-trigger { gap: 7px; min-height: 28px; text-align: start; padding: 2px 6px; color: var(--muted); font-size: .94em; }
+.health-trigger:enabled:hover { color: var(--accent); background: var(--accent-soft); }
+.session-health details { padding: 10px 0; border-top: 1px solid var(--line); }
+.session-health summary { font-weight: 600; }
+.session-health .detail-content > span { color: var(--muted); }
+.session-health details .session-metrics { margin-block-start: 12px; }
+.session-metrics dt { color: var(--muted); }
+.session-metrics dd { font-weight: 600; }
+@container telegram-panel (min-width: 27rem) {
+  .session-health { padding-inline-start: 40px; }
+}
 .session-health summary { cursor: pointer; width: fit-content; }
 .session-health summary:hover { color: var(--accent); }
-.session-health .health-warning { color: var(--danger, var(--accent)); font-weight: 600; }
-.session-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 12px; padding: 12px; background: var(--canvas); border-radius: 8px; }
+.session-health .health-warning { color: var(--palette-amber); font-weight: 600; }
+.session-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin: 0 0 14px; gap: 14px 22px; }
 .session-health dd { margin: 3px 0 0; color: var(--text); font-variant-numeric: tabular-nums; }

@@ -1,21 +1,15 @@
 <script setup lang="ts">
+import ActionIcon from '../../../shared/ActionIcon.vue';
+import DetailDialog from '../../../shared/DetailDialog.vue';
 import { ref } from 'vue';
 import { monitoringPageSize as size } from '../../../config/workspace.js';
 import GroupPagination from '../../../shared/GroupPagination.vue';
 import ActivityPanel from './ActivityPanel.vue';
 import { useMonitoring } from '../useMonitoring.ts';
-import { readingLabel, healthTime } from '../../../resources/sessionHealth.ts';
+import MonitorSource from './MonitorSource.vue';
 
-const { report, metrics, search, offset, busy, notice, error, command, refresh } = useMonitoring();
-function changeMode(event: Event, row: Parameters<typeof command>[0]) {
-  const field = event.target as HTMLSelectElement;
-  const action = field.value;
-  field.value = row.mode;
-  command(row, action);
-}
-
+const { report, metrics, search, offset, busy, notice, error, noticeSource, command, refresh } = useMonitoring();
 const expanded = ref(false);
-const modes = { all: 'Сообщения и комментарии', messages: 'Только сообщения', comments: 'Только комментарии', off: 'Не собирать' };
 </script>
 
 <template>
@@ -27,25 +21,27 @@ const modes = { all: 'Сообщения и комментарии', messages: '
           <dt>{{ name }}</dt><dd>{{ value }}</dd>
         </div>
       </dl>
-      <button class="ui-button monitor-toggle" type="button" aria-controls="monitor-details"
-        :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? 'Свернуть' : 'Подробнее' }}</button>
-      <div v-show="expanded" id="monitor-details">
-        <dl>
-          <div v-for="[name, value] in metrics.details" :key="name">
-            <dt>{{ name }}</dt><dd>{{ value }}</dd>
-          </div>
-        </dl>
-        <p class="field-hint">Проверки с момента подключения включают повторы. Запросы — за последний успешный обход. Поиск влияет только на статистику источников.</p>
-        <template v-for="queue in metrics.queues" :key="queue.title">
-          <strong>{{ queue.title }}{{ queue.paused ? ' · перегрузка' : '' }}</strong>
-          <dl :aria-label="queue.title">
-            <div v-for="[name, value] in queue.details" :key="name">
+      <button class="ui-button tool-icon monitor-toggle" type="button" aria-haspopup="dialog"
+        title="Статистика сбора" aria-label="Статистика сбора" @click="expanded = true"><ActionIcon name="chart" /></button>
+      <DetailDialog v-if="expanded" v-model="expanded" title="Статистика сбора" wide>
+        <div id="monitor-details">
+          <dl>
+            <div v-for="[name, value] in metrics.details" :key="name">
               <dt>{{ name }}</dt><dd>{{ value }}</dd>
             </div>
           </dl>
-        </template>
-        <p v-if="metrics.queues.length" class="field-hint">В работе учтены ожидающие и выполняемые записи. Счётчики накоплены с запуска сервера.</p>
-      </div>
+          <p class="field-hint">Проверки с момента подключения включают повторы. Запросы — за последний успешный обход. Поиск влияет только на статистику источников.</p>
+          <template v-for="queue in metrics.queues" :key="queue.title">
+            <strong>{{ queue.title }}{{ queue.paused ? ' · перегрузка' : '' }}</strong>
+            <dl :aria-label="queue.title">
+              <div v-for="[name, value] in queue.details" :key="name">
+                <dt>{{ name }}</dt><dd>{{ value }}</dd>
+              </div>
+            </dl>
+          </template>
+          <p v-if="metrics.queues.length" class="field-hint">В работе учтены ожидающие и выполняемые записи. Счётчики накоплены с запуска сервера.</p>
+        </div>
+      </DetailDialog>
     </div>
     <p v-if="metrics.queues.some(queue => queue.paused)" role="status" class="settings-error">
       Запись в базу отстаёт. Сервер автоматически продолжит чтение истории, когда очередь сократится.
@@ -60,7 +56,7 @@ const modes = { all: 'Сообщения и комментарии', messages: '
     <form class="monitor-tools" @submit.prevent="refresh()">
       <input v-model="search" class="server-input" type="search" maxlength="120" aria-label="Поиск источника"
         placeholder="Сессия, название, имя или ID чата" />
-      <button class="ui-button action-button" :disabled="busy">Обновить</button>
+      <button class="ui-button tool-icon" title="Обновить" aria-label="Обновить" :disabled="busy"><ActionIcon name="refresh" /></button>
       <GroupPagination v-if="report" scope="monitor" label="Страницы источников" :page="offset / size + 1"
         :has-next="offset + report.sources.length < report.total" :busy="busy"
         @navigate="refresh(offset + ($event === 'next' ? size : -size))" />
@@ -69,37 +65,12 @@ const modes = { all: 'Сообщения и комментарии', messages: '
     <p v-else-if="notice" role="status">{{ notice }}</p>
     <p v-else-if="!report" role="status">Загружаем источники…</p>
     <p v-if="report && !report.sources.length" class="field-hint">Источники не найдены. Проверьте поиск и синхронизацию групп.</p>
-    <div v-if="report?.sources.length" :key="offset" class="result-pane monitor-results" role="region" aria-label="Источники" tabindex="0">
-      <article v-for="row in report.sources" :key="[row.accountName, row.userId, row.chatId].join(':')" class="monitor-row">
-        <div class="monitor-source">
-          <strong>{{ row.title || row.chatId }}</strong>
-          <span>{{ row.accountName }} · {{ row.chatId }}</span>
-          <span>{{ row.scenario || 'Все правила' }}</span>
-          <strong v-if="row.conflict" class="settings-error">У канала и группы обсуждений разные коллекции. Комментарии исключены.</strong>
-        </div>
-        <div class="monitor-source">
-          <strong>{{ readingLabel(row.state) || 'Нет данных' }}</strong>
-          <span v-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
-          <span v-if="row.historyCursor">История · ID {{ row.historyCursor }}</span>
-          <span v-if="row.checkedAt">Успешно · {{ healthTime(row.checkedAt) }}</span>
-          <span v-if="row.pending || row.exhausted">В очереди {{ row.pending }} · Исчерпаны попытки {{ row.exhausted }}</span>
-        </div>
-        <div class="monitor-source">
-          <select class="ui-select" :value="row.mode" :disabled="busy" :aria-label="'Режим сбора · ' + row.title"
-            @change="changeMode($event, row)">
-            <option v-for="(label, id) in modes" :key="id" :value="id">{{ label }}</option>
-          </select>
-          <label><input type="checkbox" :checked="!row.ignoreEdits" :disabled="busy"
-            @click.prevent="command(row, row.ignoreEdits ? 'edits_on' : 'edits_off')" /> Проверять правки</label>
-          <span v-if="row.paused">Действует пауза в настройках чата</span>
-          <div v-else-if="row.mode !== 'off'" class="monitor-tools">
-            <button class="ui-button action-button" type="button" :disabled="busy || ['offline', 'no_rules'].includes(row.state)"
-              @click="command(row, 'check')">Проверить</button>
-            <button v-if="row.pending || row.exhausted" type="button" class="ui-button action-button"
-              :disabled="busy || ['offline', 'no_rules'].includes(row.state)" @click="command(row, 'retry')">Повторить пропуски</button>
-          </div>
-        </div>
-      </article>
+    <div v-if="report?.sources.length" :key="offset" class="result-pane monitor-results" :aria-busy="busy" role="region" aria-label="Источники" tabindex="0">
+      <MonitorSource v-for="row in report.sources" :key="[row.accountName, row.userId, row.chatId].join(':')"
+        :row="row" :busy="busy" @command="command(row, $event)">
+        <p v-if="error" class="settings-error" role="alert">{{ error }}</p>
+        <p v-else-if="notice && noticeSource === [row.accountName, row.userId, row.chatId].join(':')" role="status">{{ notice }}</p>
+      </MonitorSource>
     </div>
   </div>
 </template>
@@ -108,28 +79,29 @@ const modes = { all: 'Сообщения и комментарии', messages: '
 .monitor { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; font-size: var(--type-control); }
 .monitor > :not(.result-pane) { flex: none; }
 .monitor p, .monitor dl, .monitor dd { margin: 0; }
-.monitor-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+.monitor-stats { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
   background: var(--canvas); padding: 6px 10px; border-radius: var(--radius-control); }
-.monitor-toggle { min-height: 28px; color: var(--accent); }
-.monitor-stats dl { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 4px 20px; }
+.monitor-toggle { color: var(--accent); margin-inline-start: auto; }
+.monitor-stats > dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .monitor-stats dl > div { display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
-.monitor-stats dt, .monitor-source span { color: var(--muted); }
+.monitor-stats dt { color: var(--muted); }
 .monitor-stats dd { font-weight: 650; font-variant-numeric: tabular-nums; }
-#monitor-details { flex-basis: 100%; display: grid; gap: 6px; padding-block: 6px; border-top: 1px solid var(--line); }
+#monitor-details { display: grid; gap: 14px; }
 .monitor-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .monitor-tools input { flex: 1 1 16rem; min-width: 0; }
-.monitor-row { border-top: 1px solid var(--line); padding-block: 8px; display: grid; align-items: center;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
-.monitor-source { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; user-select: text; }
-.monitor-source select { min-width: 0; width: 100%; }
-@container telegram-panel (min-width: 31rem) {
-  .monitor-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .monitor-source:last-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-  .monitor-source select { width: auto; }
+#monitor-details dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 12px; }
+#monitor-details dl > div { display: grid; gap: 3px; }
+#monitor-details strong { padding-top: 12px; border-top: 1px solid var(--line); }
+
+.monitor-stats > dl > div { flex-direction: column-reverse; gap: 1px; }
+.monitor-stats > dl > div > dd { font-size: calc(1.18rem * var(--text-scale)); }
+@container telegram-panel (max-width: 36rem) {
+  .monitor-stats > dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monitor-tools input { flex-basis: 7rem; }
+  .monitor-stats dt { font-size: .9em; }
+  .monitor-stats > dl > div > dd { font-size: 1.05em; }
 }
-@container telegram-panel (min-width: 50rem) {
-  .monitor-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(17rem, 1.15fr); }
-  .monitor-source:last-child { grid-column: auto; }
-  .monitor-source select { width: 100%; }
+@container telegram-panel (max-width: 15rem) {
+  .monitor-stats > dl { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

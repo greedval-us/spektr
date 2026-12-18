@@ -57,10 +57,6 @@ function sortInput(event: Event) {
   filter('sortBy', matchSortFields.find(key => key === field) ?? '');
 }
 watch(() => store.pageNumber, () => body.value?.closest('.match-results')?.scrollTo({ top: 0 }), { flush: 'post' });
-const expandedId = ref('');
-watch(() => store.items, rows => {
-  if (!rows.some(item => item.id === expandedId.value)) expandedId.value = '';
-});
 const direction = computed(() => store.filters.sortBy === 'viewed'
   ? store.filters.ascending ? 'Сначала непросмотренные' : 'Сначала просмотренные'
   : store.filters.ascending ? 'По возрастанию' : 'По убыванию');
@@ -158,7 +154,7 @@ function priorityInput(event: Event) {
         </tr>
       </thead>
       <tbody ref="body"><MatchRow v-for="item in store.items" :key="item.id" :item="item"
-        :expanded="expandedId === item.id" @toggle="expandedId = expandedId === item.id ? '' : item.id" @saved="refresh()"
+        @saved="refresh()"
         @thread="filter('review', { ...defaults, ...store.filters.review, thread: $event, grouping: '' })" /></tbody>
     </table>
   </div>

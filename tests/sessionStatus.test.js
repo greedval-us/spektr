@@ -131,3 +131,11 @@ test('a failed verification keeps the list error and cannot confirm a cached ide
   assert.equal(store.error, 'read failed');
   assert.equal(store.notice, '');
 });
+
+test('reply diagnostics describe known reasons and never display raw server strings', async () => {
+  const { replyReasonLabel } = await import('../src/renderer/resources/sessionHealth.ts');
+  assert.equal(replyReasonLabel('missing'), 'Сообщение недоступно');
+  assert.equal(replyReasonLabel('transient'), 'Временный сбой');
+  assert.equal(replyReasonLabel('unknown'), 'Причина не записана');
+  assert.equal(replyReasonLabel('secret'), 'Причина не записана');
+});

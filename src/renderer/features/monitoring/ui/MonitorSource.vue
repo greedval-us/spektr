@@ -1,0 +1,107 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import ActionIcon from '../../../shared/ActionIcon.vue';
+import DetailDialog from '../../../shared/DetailDialog.vue';
+import { readingLabel, healthTime, replyReasonLabel } from '../../../resources/sessionHealth.ts';
+import type { Source } from '../useMonitoring.ts';
+
+const props = defineProps<{ row: Source; busy: boolean }>();
+const emit = defineEmits<{ command: [action: string] }>();
+const visible = ref(false);
+const modes: Record<string, string> = {
+  all: 'Сообщения и комментарии', messages: 'Только сообщения', comments: 'Только комментарии', off: 'Не собирать',
+};
+const enabled = computed(() => !props.row.paused && props.row.mode !== 'off');
+const unavailable = computed(() => props.busy || ['offline', 'no_rules'].includes(props.row.state));
+const reasons = computed(() => Object.entries(props.row.replyReasons ?? {}));
+function changeMode(event: Event) {
+  const field = event.target as HTMLSelectElement;
+  const action = field.value;
+  field.value = props.row.mode;
+  emit('command', action);
+}
+</script>
+
+<template>
+  <article class="monitor-row">
+    <div class="source-name">
+      <strong dir="auto">{{ row.title || row.chatId }}</strong>
+      <span>{{ row.accountName }} · {{ row.scenario || 'Все правила' }}</span>
+    </div>
+    <div class="source-state">
+      <strong :data-state="row.state">{{ readingLabel(row.state) || 'Нет данных' }}</strong>
+      <span v-if="row.conflict">Конфликт коллекций</span>
+      <span v-else-if="row.recovering">На восстановлении · {{ row.recovering }}</span>
+      <span v-else-if="row.exhausted">Исчерпаны попытки · {{ row.exhausted }}</span>
+      <span v-else-if="row.pending">В очереди · {{ row.pending }}</span>
+      <span v-else-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
+    </div>
+    <div class="source-actions">
+      <button v-if="enabled" class="ui-button tool-icon check-source" type="button" :disabled="unavailable"
+        title="Проверить" :aria-label="'Проверить · ' + row.title" @click="emit('command', 'check')"><ActionIcon name="refresh" /></button>
+      <button class="ui-button tool-icon source-options" type="button" title="Сбор и диагностика" aria-haspopup="dialog"
+        :aria-label="'Сбор и диагностика · ' + row.title" @click="visible = true"><ActionIcon name="adjust" /></button>
+    </div>
+    <DetailDialog v-if="visible" v-model="visible" :title="row.title || row.chatId">
+      <div class="source-options-body">
+        <span>{{ row.accountName }} · ID {{ row.chatId }} · {{ row.scenario || 'Все правила' }}</span>
+        <strong v-if="row.conflict" class="settings-error">У канала и группы обсуждений разные коллекции. Комментарии исключены.</strong>
+        <label>Режим сбора
+          <select class="ui-select" :value="row.mode" :disabled="busy" @change="changeMode">
+            <option v-for="(label, id) in modes" :key="id" :value="id">{{ label }}</option>
+          </select>
+        </label>
+        <label><input type="checkbox" :checked="!row.ignoreEdits" :disabled="busy"
+          @click.prevent="emit('command', row.ignoreEdits ? 'edits_on' : 'edits_off')" /> Проверять правки</label>
+        <span v-if="row.paused">Действует пауза в настройках чата</span>
+        <strong>{{ readingLabel(row.state) || 'Нет данных' }}</strong>
+        <span v-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
+        <span v-if="row.historyCursor">История · ID {{ row.historyCursor }}</span>
+        <span v-if="row.checkedAt">Успешная проверка · {{ healthTime(row.checkedAt) }}</span>
+        <template v-if="row.pending || row.exhausted">
+          <strong>В очереди {{ row.pending }} · Исчерпаны попытки {{ row.exhausted }}</strong>
+          <template v-if="reasons.length">
+            <span v-if="row.dueReplies">Готовы к проверке · {{ row.dueReplies }}</span>
+            <span v-if="row.recovering">На восстановлении · {{ row.recovering }}</span>
+            <span v-if="row.nextReplyAt">Ближайший срок повтора · {{ healthTime(row.nextReplyAt) }}</span>
+            <dl class="reply-reasons">
+              <div v-for="[reason, count] in reasons" :key="reason"><dt>{{ replyReasonLabel(reason) }}</dt><dd>{{ count }}</dd></div>
+            </dl>
+            <button v-if="enabled && row.exhausted && !row.recovering" type="button"
+              class="ui-button action-button action-primary retry-source" :disabled="unavailable || row.state === 'waiting'"
+              @click="emit('command', 'retry')">Повторить пропуски ({{ row.exhausted }})</button>
+          </template>
+          <span v-else>Для безопасного повтора обновите сервер.</span>
+        </template>
+        <slot />
+      </div>
+    </DetailDialog>
+  </article>
+</template>
+
+<style scoped>
+.monitor-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px;
+  padding: 11px 6px; align-items: center; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.monitor-row:hover { background: var(--row-hover); }
+.source-name, .source-state, .source-options-body { display: grid; gap: 3px; user-select: text; }
+.source-name strong { font-size: var(--type-label); }
+.source-state strong { font-weight: 550; }
+.source-state strong::before { content: ''; display: inline-block; vertical-align: .12em; width: .48em; height: .48em;
+  margin-inline-end: 7px; background: currentColor; border-radius: 50%; }
+.source-name span, .source-state span { font-size: .93em; }
+.source-state [data-state=current] { color: var(--palette-teal); }
+.source-state :is([data-state=error], [data-state=lagging], [data-state=stale]) { color: var(--palette-amber); }
+span, dt { color: var(--muted); }
+.source-actions { display: flex; gap: 4px; }
+.source-options-body { gap: 9px; }
+.source-options-body strong { border-top: 1px solid var(--line); padding-top: 12px; }
+.source-options-body select { display: block; margin-top: 6px; }
+.reply-reasons { margin: 0; background: var(--canvas); border-radius: 9px; padding: 10px 14px; }
+.reply-reasons div { display: flex; justify-content: space-between; gap: 10px; }
+dd { margin: 0; font-weight: 600; }
+.retry-source { justify-self: start; }
+@container telegram-panel (max-width: 35rem) {
+  .monitor-row { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+  .source-actions { grid-area: 1 / 2 / 3 / 3; flex-wrap: wrap; max-width: 72px; }
+}
+</style>

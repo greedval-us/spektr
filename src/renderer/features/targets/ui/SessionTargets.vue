@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionIcon from '../../../shared/ActionIcon.vue';
 import { useMembershipActions } from '../useMembershipActions.ts';
 import SectionTabs from '../../../layout/SectionTabs.vue';
 import { computed } from 'vue';
@@ -45,7 +46,7 @@ const {
         <SectionTabs :tabs="categories" v-model="category" :id-prefix="prefix"
           :label="membershipText.status" />
         <button type="button" class="ui-button action-button" data-session-refresh :disabled="loading"
-          @click="refreshPage()">{{ actions.refresh }}</button>
+          :title="actions.refresh" :aria-label="actions.refresh" @click="refreshPage()"><ActionIcon name="refresh" /></button>
       </div>
       <div v-for="tab in categories" v-show="category === tab.id" :id="panelId(prefix, tab.id)"
         :key="tab.id" role="tabpanel" :aria-labelledby="tabId(prefix, tab.id)" tabindex="0">

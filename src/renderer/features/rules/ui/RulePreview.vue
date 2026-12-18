@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActionIcon from '../../../shared/ActionIcon.vue';
+import DetailDialog from '../../../shared/DetailDialog.vue';
 import { ref, shallowRef } from 'vue';
 import { useCaptureApi, useMatchesApi } from '../../../api/desktop.ts';
 import type { MatchesApi, Scenario } from '../../../api/types.ts';
@@ -12,8 +14,9 @@ const busy = ref(false);
 const error = ref('');
 const scenarios = shallowRef<Scenario[]>([]);
 const result = shallowRef<Awaited<ReturnType<MatchesApi['previewRules']>>>();
-async function load(event: Event) {
-  if (!(event.target as HTMLDetailsElement).open) return;
+const visible = ref(false);
+async function load() {
+  visible.value = true;
   try { scenarios.value = (await capture.listCaptureScenarios()).scenarios; }
   catch (cause) { error.value = (cause as Error).message; }
 }
@@ -29,8 +32,10 @@ async function preview() {
 </script>
 
 <template>
-  <details class="rule-preview" @toggle="load">
-    <summary>Проверить текст</summary>
+  <button type="button" class="ui-button action-button preview-trigger" aria-haspopup="dialog" @click="load">
+    <ActionIcon name="search" /> Проверить текст
+  </button>
+  <DetailDialog v-if="visible" v-model="visible" title="Проверить текст" class="rule-preview">
     <form @submit.prevent="preview" @input="result = undefined">
       <textarea v-model="text" aria-label="Тестовое сообщение" maxlength="8192" class="server-input"
         placeholder="Текст для проверки без публикации в Telegram" :disabled="busy" />
@@ -48,15 +53,12 @@ async function preview() {
       </p>
       <p v-for="(reason,i) in result.reasons" :key="i">{{ reason.value }} · {{ reason.matchedText }} · Приоритет {{ reason.priority }}</p>
     </template>
-  </details>
+  </DetailDialog>
 </template>
 
 <style scoped>
-details { font-size: var(--type-control); }
-details[open] { flex-basis: 100%; }
-summary { cursor: pointer; color: var(--accent); }
 form { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
-textarea { width: 100%; min-height: 5em; resize: vertical; }
+textarea { width: 100%; min-height: 9em; resize: vertical; }
 input, select { flex: 1; min-width: min(100%, 12rem); }
 p { overflow-wrap: anywhere; }
 </style>

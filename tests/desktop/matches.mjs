@@ -14,12 +14,16 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   // The server exposes the comment on the next request without any user action.
   await settle(() => !!document.querySelector('[data-match-id="55"]'), null, 16000);
   const toggle = '[data-match-id="55"] .match-toggle button';
-  assert.equal(await evaluate(() => document.querySelector('#match-details-55').checkVisibility()), false);
+  assert.equal(await evaluate(() => !!document.querySelector('#match-details-55:modal')), false);
   assert.equal(await evaluate(() => document.querySelector('[data-match-id="55"] .match-extra').textContent), '+1');
   await click('[data-match-id="55"] .match-body');
+  await settle(() => document.querySelector('#match-details-55')?.matches(':modal'));
   await click('#match-details-55 .review button');
   await click('#match-details-55 .review input[type="checkbox"]');
+  await click('#match-details-55 .dialog-dismiss');
   await click('[data-match-id="41"] .match-toggle button');
+  await settle(() => document.querySelector('#match-details-41')?.matches(':modal'));
+  await click('#match-details-41 .dialog-dismiss');
   assert.equal(await evaluate(() => document.querySelector('#match-details-55').checkVisibility()), false);
   await click(toggle);
   assert.equal(await evaluate(() => document.querySelector('#match-details-41').checkVisibility()), false);
@@ -49,6 +53,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
     external.mock.restore();
   }
 
+  await click('#match-details-55 .dialog-dismiss');
   async function fill(selector, value) {
     await evaluate(([selector, value]) => {
       const input = document.querySelector(selector);
@@ -67,7 +72,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
     notification = this;
     received.push({ body: this.body, silent: this.silent });
   });
-  await click('.priority-preferences summary');
+  await click('.priority-preferences');
   await settle(() => document.querySelectorAll('.priority input[type=color]').length === 3);
   await evaluate(() => {
     const picker = document.querySelector('.priority input');
@@ -78,6 +83,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await click('.priority .channels label:first-child input');
   await click('.priority .channels label:last-child input');
   await settle(() => document.querySelectorAll('.priority input:checked').length === 2);
+  await click('.dialog-dismiss');
   window.close();
   for (let i = 0; i < 50 && window.isVisible(); i++) await new Promise(resolve => setTimeout(resolve, 40));
   assert.equal(window.isDestroyed(), false);
@@ -93,7 +99,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => document.querySelector('[data-match-id="55"]')?.style.getPropertyValue('--priority-color') === '#d470ca');
   await click(toggle);
   assert.equal(await evaluate(() => document.querySelectorAll('#match-details-55 .priority-marker').length), 1);
-  await click(toggle);
+  await click('#match-details-55 .dialog-dismiss');
   await fill('#matches-order', 'priority');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
   await resizeTo(1280, 800);
@@ -103,7 +109,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await click('.match-order button');
   await settle(() => document.querySelector('[data-match-id]')?.dataset.matchId === '55');
   await fill('#matches-order', '');
-  await click('.advanced summary');
+  await click('.filter-trigger');
   for (const format of ['xlsx', 'csv']) {
     await evaluate(extension => {
       const original = HTMLAnchorElement.prototype.click;
@@ -121,32 +127,34 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   }
   assert.equal(await evaluate(() => document.querySelector('#matches-kind').checkVisibility()), true);
   await fill('#matches-kind', 'comment');
-  await settle(() => document.querySelector('.advanced summary strong')?.textContent === '1');
-  await click('.advanced summary');
+  await settle(() => document.querySelector('.filter-trigger strong')?.textContent === '1');
+  await click('.advanced .dialog-dismiss');
   assert.equal(await evaluate(() => document.querySelector('#matches-kind').checkVisibility()), false);
-  await click('.advanced summary');
+  await click('.filter-trigger');
   await settle(() => !!document.querySelector('[data-match-id="55"]') && !document.querySelector('[data-match-id="41"]'));
   await fill('#matches-collection', 'Контакты');
+  await click('.advanced .dialog-dismiss');
   await fill('#matches-search', 'библиотеке');
   const empty = () => settle(() => [...document.querySelectorAll('main [role="status"]')].some(el =>
     el.textContent.includes('По выбранным условиям совпадений нет.')));
   await empty();
   await fill('#matches-search', 'запишите');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
+  await click('.filter-trigger');
   await fill('#matches-priority', '9');
   await empty();
   await fill('#matches-priority', '8');
-  await click('.advanced summary');
+  await click('.advanced .dialog-dismiss');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
   await resizeTo(480, 640);
   assert.equal(await evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await badge('1');
   await fill('#matches-search', '');
-  await click('.advanced summary');
+  await click('.filter-trigger');
   await click('.advanced form button[type="button"]');
-  await settle(() => !document.querySelector('.advanced summary strong') && !document.querySelector('#matches-kind').value &&
+  await settle(() => !document.querySelector('.filter-trigger strong') && !document.querySelector('#matches-kind').value &&
     !document.querySelector('#matches-collection').value && !document.querySelector('#matches-priority').value);
-  await click('.advanced summary');
+  if (await evaluate(() => !!document.querySelector('.advanced dialog[open]'))) await click('.advanced .dialog-dismiss');
   await settle(() => document.querySelector('[data-matches-page="next"]')?.disabled === false);
   await click('[data-matches-page="next"]');
   await settle(() => !!document.querySelector('[data-match-id="22"]'));
@@ -165,6 +173,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   assert.equal(await countReasons(), 7);
   await click('#match-details-22 [data-more-reasons]');
   assert.equal(await countReasons(), 5);
+  await click('#match-details-22 .dialog-dismiss');
   await fill('#matches-order', 'priority');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
   await click('.match-order button');

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActionIcon from '../shared/ActionIcon.vue';
+import DetailDialog from '../shared/DetailDialog.vue';
 import { computed, ref, watch } from 'vue';
 import { useRulesApi } from '../api/desktop.ts';
 import { useConnectionStore } from '../stores/connection.ts';
@@ -65,8 +67,10 @@ function setColor(priority: number, value?: string) {
 </script>
 
 <template>
-  <details class="surface-panel priority-preferences" @toggle="expanded = ($event.target as HTMLDetailsElement).open">
-    <summary class="appearance-title">Цвета приоритетов и уведомления</summary>
+  <button class="ui-button surface-panel priority-preferences" aria-haspopup="dialog" type="button" @click="expanded = true">
+    <ActionIcon name="bell" /> <span>Цвета приоритетов и уведомления</span> <span class="disclosure-chevron" aria-hidden="true"></span>
+  </button>
+  <DetailDialog v-if="expanded" v-model="expanded" title="Цвета приоритетов и уведомления" wide>
     <p class="field-hint">Цвет строки и оповещения зависят от высшего приоритета. Цвета хранятся на этом ПК.</p>
     <p class="field-hint">Оповещения работают в фоне. Фильтры и часы показа — в «Мониторинге».</p>
     <p v-if="!connection.access?.configured" class="field-hint">Подключитесь к серверу, чтобы загрузить приоритеты слов и ID.</p>
@@ -96,12 +100,14 @@ function setColor(priority: number, value?: string) {
         </div>
       </div>
     </template>
-  </details>
+  </DetailDialog>
 </template>
 
 <style scoped>
-.priority-preferences { grid-column: 1 / -1; padding: 16px; }
-summary, input { cursor: pointer; }
+.priority-preferences { grid-column: 1 / -1; padding: 16px; min-width: 0; overflow-wrap: anywhere; text-align: start; gap: 10px; justify-content: start; font-weight: 600; }
+@container settings (max-width: 20rem) { .priority-preferences svg { display: none; } }
+.disclosure-chevron { margin-inline-start: auto; }
+input { cursor: pointer; }
 .priorities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 8px 24px; margin-top: 12px; }
 .priority, label { display: flex; align-items: center; gap: 8px; }
 .priority { flex-wrap: wrap; padding-block: 8px; border-top: 1px solid var(--line); }
