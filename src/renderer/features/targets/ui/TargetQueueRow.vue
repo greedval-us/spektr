@@ -7,8 +7,8 @@ import { queueText as text } from '../../../resources/targets.js';
 import { targetPresentation } from '../targetPresentation.js';
 import { actions } from '../../../resources/workspace.js';
 
-const props = defineProps<{ target: Target; busy: boolean }>();
-const emit = defineEmits<{ remove: [button: HTMLButtonElement]; retry: []; 'open-import': [] }>();
+const props = defineProps<{ target: Target; busy: boolean; checked: boolean }>();
+const emit = defineEmits<{ toggle: []; remove: [button: HTMLButtonElement]; retry: []; 'open-import': [] }>();
 const row = computed(() => targetPresentation(props.target));
 const details = useTemplateRef<HTMLDialogElement>('details');
 
@@ -19,6 +19,8 @@ function selectForRemoval(event: MouseEvent) {
 
 <template>
   <li class="target-row" :data-target-id="target.id">
+    <input type="checkbox" :checked="checked" :disabled="busy || !row.canRemove"
+      :aria-label="text.actionFor(text.select, row.name)" @change="$emit('toggle')">
     <div class="target-row-info">
       <button class="ui-button target-name" type="button" :title="row.name" :data-target-info="target.id"
         aria-haspopup="dialog" @click="details?.showModal()">{{ row.name }}</button>

@@ -51,6 +51,20 @@ export function targetFailureLabel(reason, status) {
 }
 
 export const queueText = {
+  add: 'Добавить',
+  search: 'Название, ссылка, сессия или ID',
+  noMatches: 'Ничего не найдено.',
+  resetSearch: 'Сбросить фильтры',
+  allStatuses: 'Все статусы',
+  select: 'Выбрать',
+  selectPage: 'Выбрать страницу',
+  clear: 'Снять выбор',
+  selected: 'Выбрано',
+  confirmBulk: 'Удалить выбранные группы и каналы?',
+  bulkWarning: 'Сервер отменит задания и выполнит выход из групп и каналов для назначенных сессий. В список входят выбранные записи со всех страниц.',
+  accepted: 'Принято',
+  failed: 'Ошибок',
+  progress: 'Обработано',
   title: 'Очередь групп и каналов',
   empty: 'Очередь пуста.',
   loading: 'Загружаем очередь…',
@@ -105,7 +119,10 @@ export const queueText = {
 
 export const importText = {
   title: 'Ссылки на группы и каналы',
-  hint: 'По одной ссылке, @имени или хешу приглашения на строку.',
+  hint: 'По одной ссылке, @имени или хешу приглашения на строку. Уже добавленные ссылки пропустим.',
+  unique: 'Уникальных строк',
+  repeats: 'Повторов',
+  clean: 'Убрать повторы',
   example: '@group_name\nhttps://t.me/+AbCdEf_12345\n+AbCdEf_67890',
   submitting: 'Добавляем…',
   submit: 'Добавить в очередь',

@@ -26,7 +26,7 @@ export type MembershipPage = {
 };
 
 export interface TargetsApi {
-  listTargets(input?: Cursor): Promise<TargetPage>;
+  listTargets(input?: Cursor & { search?: string; status?: string }): Promise<TargetPage>;
   addTarget(input: { reference: string }): Promise<Target>;
   addTargets(input: string): Promise<{
     accepted: number; duplicates: number; remaining: string[]; interrupted: string;

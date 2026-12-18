@@ -77,6 +77,13 @@ export function createCaptureActions({ unary }) {
       requireValid(validText(input?.search, 120) && Number.isSafeInteger(input.offset) && input.offset >= 0 && input.offset <= 0xffffffff);
       return unary('listMonitoring', { search: input.search, offset: input.offset });
     },
+    listDeferredReplies(input) {
+      const accountName = readAccountName(input);
+      const chatId = readChatId(input);
+      const { userId, afterId } = input;
+      requireValid(isPositiveId(userId) && Number.isInteger(afterId) && afterId >= 0 && afterId <= 0x7fffffff);
+      return unary('listDeferredReplies', { accountName, chatId, userId, afterId });
+    },
     controlSource(input) {
       const accountName = readAccountName(input);
       const chatId = readChatId(input);

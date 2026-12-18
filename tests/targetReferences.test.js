@@ -3,6 +3,19 @@ import test from 'node:test';
 import grpc from '@grpc/grpc-js';
 import { createTargetActions } from '../src/main/grpc/targets.js';
 
+test('queue filters reject invalid inputs and servers that silently ignore them', async () => {
+  const actions = createTargetActions({
+    async unary(method, input) {
+      assert.equal(method, 'listTargets');
+      assert.deepEqual(input, { search: 'test', status: 'joined', limit: 3, beforeId: '4' });
+      return { targets: [], nextBeforeId: '' };
+    },
+  });
+  assert.throws(() => actions.listTargets({ status: 'unknown' }));
+  assert.throws(() => actions.listTargets({ search: 'x'.repeat(257) }));
+  await assert.rejects(actions.listTargets({ search: ' test ', status: 'joined', limit: 3, beforeId: '4' }), /Обновите сервер/);
+});
+
 const prefix = 't.me/news#';
 const boundaryReferences = [
   prefix + 'a'.repeat(246),

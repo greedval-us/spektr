@@ -69,7 +69,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
         Object.assign(targets[index], { status: 'removing', failureReason: '' });
         return done(null, { id: '27', status: 'removing' });
       }
-      assert.equal(call.request.id, '28');
+      assert.ok(['28', '59', '56'].includes(call.request.id));
       assert.equal(call.request.expectedAccountName, '');
       assert.equal(call.request.expectedChatId, '');
       targets.splice(index, 1);
@@ -131,6 +131,14 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       };
       done(null, { total: sources.length, pending: sources.length, sources: sources.slice(call.request.offset), writes });
     },
+    listDeferredReplies(call, done) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
+      assert.equal(call.request.accountName, 'desktop');
+      assert.equal(call.request.userId, '42');
+      const next = call.request.afterId === 61;
+      done(null, { hasMore: !next, items: [{ messageId: next ? 62 : 61, parentId: 40, rootId: 30,
+        reason: 'access', stage: 'discussion', result: 'denied', rpc: 'CHANNEL_PRIVATE', attempts: 2 }] });
+    },
     controlSource(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
       assert.equal(call.request.chatId, '-1001');
@@ -168,9 +176,11 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       });
     },
     listTargets({ request }, done) {
-      const rows = targets.filter(target => !request.beforeId || Number(target.id) < Number(request.beforeId));
+      const rows = targets.filter(target => (!request.beforeId || Number(target.id) < Number(request.beforeId))
+        && (!request.search || target.reference?.toLowerCase().includes(request.search.toLowerCase()))
+        && (!request.status || target.status === request.status));
       const page = rows.slice(0, request.limit);
-      done(null, { targets: page, nextBeforeId: rows.length > page.length ? page.at(-1).id : '' });
+      done(null, { filtersApplied: true, targets: page, nextBeforeId: rows.length > page.length ? page.at(-1).id : '' });
     },
     listSessionTargets({ request }, done) {
       assert.equal(request.category, 'waiting');
@@ -429,6 +439,27 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await click('[data-queue-page="next"]');
     await settle(() => document.querySelector('[data-target-id="56"]')?.innerText.includes('@bulk_channel_26'));
     assert.deepEqual(submissions.slice(previousSubmissions), fullPage);
+    const beforeBulk = structuredClone(targets);
+    await fill('.queue-filters input', 'BULK_CHANNEL_0');
+    await settle(() => document.querySelectorAll('[data-target-id]').length === 1 && !!document.querySelector('[data-target-id="30"]'));
+    await evaluate(() => {
+      const field = document.querySelector('.queue-filters select');
+      field.value = 'failed';
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle(() => document.querySelector('#groups-panel-queue')?.innerText.includes('Ничего не найдено'));
+    await click('.queue-filters button');
+    await settle(() => !!document.querySelector('[data-target-id="59"]'));
+    await click('[data-target-id="59"] input');
+    await click('[data-queue-page="next"]');
+    await settle(() => !!document.querySelector('[data-target-id="56"]'));
+    await click('[data-target-id="56"] input');
+    await click('.groups-panel > .target-actions .action-danger');
+    await settle(() => document.querySelectorAll('.detail-dialog[open] li').length === 2);
+    await click('.detail-dialog[open] .action-danger');
+    await settle(() => !document.querySelector('[data-target-id="56"]') && !!document.querySelector('[data-target-id="55"]'));
+    assert.deepEqual(targetDeletes.slice(-2).map(row => row.id), ['59', '56']);
+    targets.splice(0, targets.length, ...beforeBulk);
     await navigate('Мониторинг');
     await settle(() => document.querySelector('.monitor-row')?.innerText.includes('Есть отставание'));
     assert.equal(await evaluate(() => document.querySelectorAll('.monitor-row').length), monitoringPageSize);
@@ -467,6 +498,12 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await click('.source-options');
     await settle(() => document.querySelector('.monitor-row dialog')?.matches(':modal'));
     await settle(() => document.querySelector('.reply-reasons dt')?.innerText === 'Временный сбой' && document.querySelector('.reply-reasons dd')?.innerText === '1');
+    await settle(() => document.querySelector('.monitor-row dialog code')?.innerText === 'CHANNEL_PRIVATE');
+    const details = await evaluate(() => document.querySelector('.monitor-row dialog li').innerText);
+    assert.match(details, /ID исходного сообщения 40/);
+    assert.match(details, /Начало ветки ID 30/);
+    await click('.monitor-row dialog section footer button:last-child');
+    await settle(() => document.querySelector('.monitor-row dialog li b')?.innerText === 'Сообщение 62');
     await click('.retry-source');
     await settle(() => document.querySelector('.monitor-row')?.innerText.includes('На восстановлении · 13'));
     assert.equal(await evaluate(() => !!document.querySelector('.retry-source')), false);

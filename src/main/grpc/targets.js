@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { TargetsApi } from '../../shared/desktop.ts' */
 /** @import { UnaryTransport, WireInput } from './wire.ts' */
+import { targetStatus } from '../../shared/contracts/targets.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { membershipDetails, membershipPage } from './membership-replies.js';
@@ -35,7 +36,19 @@ export function createTargetActions(transport) {
         accountName: readAccountName(input), chatId: readChatId(input), expectedUserId: readExpectedUserId(input),
       });
     },
-    listTargets: input => unary('listTargets', targetPage(input)),
+    listTargets(input) {
+      const { search = '', status = '' } = input ?? {};
+      if (typeof search !== 'string' || search.length > 256 || search.includes('\0') ||
+          typeof status !== 'string' || (status && !Object.values(targetStatus).some(value => value === status && value !== targetStatus.removed))) {
+        throw TelegramError.invalidInput();
+      }
+      const page = targetPage(input);
+      if (!search.trim() && !status) return unary('listTargets', page);
+      return unary('listTargets', { ...page, search: search.trim(), status }).then(result => {
+        if (!result.filtersApplied) throw TelegramError.invalidResponse(telegramMessages.queueFilters);
+        return result;
+      });
+    },
     listSessionTargets(input) {
       const accountName = readAccountName(input);
       const category = input?.category;
