@@ -59,6 +59,7 @@ export function telegramApi(bridge: TelegramApi & { results?: ResultCalls }): Te
     saveCaptureScenario: unwrap(results.saveCaptureScenario),
     deleteCaptureScenario: unwrap(results.deleteCaptureScenario),
     listMonitoring: unwrap(results.listMonitoring),
+    listDeferredReplies: unwrap(results.listDeferredReplies),
     controlSource: unwrap(results.controlSource),
     getChatCapture: unwrap(results.getChatCapture),
     setChatCapture: unwrap(results.setChatCapture),

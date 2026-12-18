@@ -35,12 +35,16 @@ function nextBatch(entries, start, refreshMemberships) {
 
 /** @param {WireOutput<'addTargets'>} reply @param {number} size */
 function validatedReply(reply, size) {
-  const { targetIds, errorCode } = reply ?? {};
+  const { targetIds, errorCode, duplicateIndexes = [] } = reply ?? {};
   if (Array.isArray(targetIds) && targetIds.every(id => id === '' || isPositiveId(id))) {
-    if (errorCode === '' && targetIds.length === size) return { targetIds, status: grpc.status.OK };
+    if (!Array.isArray(duplicateIndexes) || duplicateIndexes.some(i => !Number.isInteger(i) || !targetIds[i])) {
+      throw TelegramError.invalidResponse(telegramMessages.invalidImportResult);
+    }
+    const existing = new Set(duplicateIndexes);
+    if (errorCode === '' && targetIds.length === size) return { targetIds, existing, status: grpc.status.OK };
     if (targetIds.length < size && Object.hasOwn(grpc.status, errorCode)) {
       const status = grpc.status[/** @type {keyof typeof grpc.status} */ (errorCode)];
-      if (Number.isInteger(status) && status > grpc.status.OK) return { targetIds, status };
+      if (Number.isInteger(status) && status > grpc.status.OK) return { targetIds, existing, status };
     }
   }
   throw TelegramError.invalidResponse(telegramMessages.invalidImportResult);
@@ -65,10 +69,10 @@ export function createTargetSender(call) {
     }
     try {
       const target = await call('addTarget', { reference: readReference(entries[start]), refreshMemberships });
-      return validatedReply({ targetIds: [target?.id], errorCode: '' }, 1);
+      return validatedReply({ targetIds: [target?.id], duplicateIndexes: [], errorCode: '' }, 1);
     } catch (error) {
       if (hasRpcCode(error, grpc.status.INVALID_ARGUMENT)) {
-        return validatedReply({ targetIds: [''], errorCode: '' }, 1);
+        return validatedReply({ targetIds: [''], duplicateIndexes: [], errorCode: '' }, 1);
       }
       throw error;
     }

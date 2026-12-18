@@ -802,6 +802,27 @@ test('reads a saved Telegram membership page and requests synchronization only w
   assert.throws(() => telegram.listSessionMemberships({ ...query, refresh: 'yes' }), /обновления/);
 });
 
+test('deferred checks cross IPC and gRPC with exact identity, root and direct parent', async t => {
+  const input = { accountName: 'reader', userId: '9007199254740993', chatId: '-9007199254740997', afterId: 42 };
+  const received = [];
+  const { telegram, port } = await fixture(t, {
+    listDeferredReplies(call, done) {
+      received.push(call.request);
+      done(null, { items: [{ messageId: 44, parentId: 40, rootId: 22, stage: 'discussion',
+        result: 'denied', rpc: 'CHANNEL_PRIVATE' }], hasMore: true });
+    },
+  });
+  await telegram.configure({ port, token });
+  const api = preloadTelegram(telegram);
+  const page = await api.listDeferredReplies(input);
+  assert.equal(page.items[0].parentId,40);
+  assert.equal(page.items[0].rootId,22);
+  assert.equal(page.items[0].rpc,'CHANNEL_PRIVATE');
+  assert.equal(page.hasMore,true);
+  await assert.rejects(async () => api.listDeferredReplies({ ...input, afterId: -1 }));
+  assert.deepEqual(received,[input]);
+});
+
 test('chat capture crosses IPC and gRPC with exact identities, filter values and explicit pause state', async t => {
   const received = [];
   const scenario = { name: 'Темы', collectionId: '41', minPriority: 3 };

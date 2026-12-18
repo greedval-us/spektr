@@ -1,6 +1,7 @@
 import grpc from '@grpc/grpc-js';
 
 export const telegramMessages = Object.freeze({
+  queueFilters: 'Обновите сервер для поиска и фильтрации очереди.',
   invalidField: 'Проверьте введённые данные.',
   invalidChatId: 'Не удалось определить группу или канал.',
   invalidPageSize: 'Недопустимый размер страницы.',
@@ -120,6 +121,7 @@ export const rpcMethodMessages = Object.freeze({
   saveReview: { [grpc.status.ABORTED]: 'Запись уже изменена. Обновите ленту и откройте её снова.' },
   setPreferences: { [grpc.status.ABORTED]: 'Настройки изменились. Снова откройте раздел.' },
   requestBackup: { [grpc.status.FAILED_PRECONDITION]: 'Служба копирования отключена или уже занята.' },
+  listDeferredReplies: { [grpc.status.UNIMPLEMENTED]: updateCaptureServer },
   listMonitoring: { [grpc.status.UNIMPLEMENTED]: updateCaptureServer },
   controlSource: {
     [grpc.status.ABORTED]: 'Источник изменился. Обновите мониторинг.',

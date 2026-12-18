@@ -7,6 +7,7 @@ import { workspacePolling } from '../src/renderer/config/workspace.js';
 import { useSessionsStore } from '../src/renderer/features/sessions/stores/sessions.ts';
 import { useSessionTargetsStore } from '../src/renderer/features/targets/stores/sessionTargets.ts';
 import { useTargetImportStore } from '../src/renderer/features/targets/stores/targetImport.ts';
+import { useQueueSelection } from '../src/renderer/features/targets/useQueueSelection.ts';
 import { useTargetQueueStore } from '../src/renderer/features/targets/stores/targetQueue.ts';
 import { createPagePolling } from '../src/renderer/shared/pagePolling.ts';
 import { useChatSelection } from '../src/renderer/features/capture/useChatSelection.ts';
@@ -416,6 +417,38 @@ test('deletion awaits server confirmation and a stale retry cannot change the ne
   assert.equal(await prior, undefined);
   assert.deepEqual(queue.targets, []);
   assert.equal(queue.changing, false);
+});
+
+test('bulk retry keeps failures and skips healthy rows, removal stops when the server changes', async t => {
+  const calls = [];
+  const removal = Promise.withResolvers();
+  workspace(t, {
+    retryTarget: async ({ id }) => {
+      calls.push(id);
+      if (id === '2') throw new Error('offline');
+      return { id, status: 'pending' };
+    },
+    deleteTarget: request => { calls.push(request); return removal.promise; },
+  });
+  const queue = useTargetQueueStore();
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const selection = scope.run(() => useQueueSelection());
+  selection.toggle([{ id: '1', status: 'failed' }, { id: '2', status: 'failed' },
+    { id: '3', status: 'joined' }, { id: '4', status: 'removing' }], true);
+  assert.match(await selection.run('retry'), /offline/);
+  assert.deepEqual(calls, ['1', '2']);
+  assert.deepEqual([...selection.chosen.value.keys()], ['2', '3']);
+  await selection.run('remove');
+  assert.equal(calls.length, 2);
+  selection.confirming.value = true;
+  const running = selection.run('remove');
+  queue.reset();
+  removal.resolve({ id: '2', status: 'removed' });
+  await running;
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[2], { id: '2', expectedAccountName: '', expectedChatId: '' });
+  assert.equal(selection.chosen.value.size, 0);
 });
 
 test('leaving a view stops queued and scheduled polls even when its last request rejects', async t => {

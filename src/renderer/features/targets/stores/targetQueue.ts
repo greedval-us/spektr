@@ -26,6 +26,13 @@ export const useTargetQueueStore = defineStore('target-queue', () => {
   const generation = ref(0);
   let limit: number = groupPages.regular;
   let requestId = 0;
+  let filters = { search: '', status: '' };
+
+  function setFilters(search: string, status: string) {
+    if (filters.search === search && filters.status === status) return;
+    filters = { search, status };
+    invalidatePages();
+  }
 
   // Imports and session deletion change the list, not the owner of running commands.
   function invalidatePages() {
@@ -47,7 +54,7 @@ export const useTargetQueueStore = defineStore('target-queue', () => {
     let path = size === limit ? pageCursors(cursors.value, direction, nextBeforeId.value) : [''];
     let triedPrevious = false;
     for (;;) {
-      const result = await api.listTargets({ beforeId: path.at(-1) ?? '', limit: size });
+      const result = await api.listTargets({ ...filters, beforeId: path.at(-1) ?? '', limit: size });
       if (id !== requestId) return;
       if (result.targets.length || path.length === 1) {
         limit = size;
@@ -84,7 +91,7 @@ export const useTargetQueueStore = defineStore('target-queue', () => {
   }
 
   return {
-    targets, nextBeforeId, loaded, changing, pageNumber, generation, reset, invalidatePages, readPage,
+    targets, nextBeforeId, loaded, changing, pageNumber, generation, reset, invalidatePages, readPage, setFilters,
     remove: (request: DeleteTarget) => change(async () => checkedRemoval(await api.deleteTarget(request)), request.id, result => {
       return result.status === targetStatus.removed
         ? targets.value.filter(row => row.id !== result.id)

@@ -10,7 +10,7 @@ const actions = {
   listTargets: 'input', listSessionTargets: 'input', listSessionMemberships: 'input',
   getSessionMembership: 'input', addTarget: 'input', addTargets: 'input',
   deleteTarget: 'input', retryTarget: 'input', saveCaptureScenario: 'input',
-  listMonitoring: 'input', controlSource: 'input',
+  listMonitoring: 'input', listDeferredReplies: 'input', controlSource: 'input',
   deleteCaptureScenario: 'input', getChatCapture: 'input', setChatCapture: 'input',
   listPriorities: 'input', listRules: 'input', saveRule: 'input', importRules: 'input',
   getDictionary: 'none', saveDictionaryEntry: 'input', dictionarySnapshot: 'input',

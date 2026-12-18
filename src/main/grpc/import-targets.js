@@ -59,7 +59,7 @@ export async function importTargets(text, { unary, activeChannel, isCurrent }) {
   let start = 0;
 
   /** @param {string} id */
-  function record(id) {
+  function record(id, existing = false) {
     const reference = entries[start++];
     if (reference === undefined) throw TelegramError.invalidResponse(telegramMessages.invalidImportResult);
     if (!id) {
@@ -67,7 +67,7 @@ export async function importTargets(text, { unary, activeChannel, isCurrent }) {
       if (line === undefined) throw TelegramError.invalidResponse(telegramMessages.invalidImportResult);
       result.failures.push({ line, reference, message: telegramMessages.invalidReference });
       result.remaining.push(reference);
-    } else if (acceptedIds.has(id)) result.duplicates++;
+    } else if (existing || acceptedIds.has(id)) result.duplicates++;
     else acceptedIds.add(id);
   }
 
@@ -81,7 +81,7 @@ export async function importTargets(text, { unary, activeChannel, isCurrent }) {
       if (connectionError) throw connectionError;
       if (!current || !isCurrent(current)) throw rpcError(grpc.status.CANCELLED);
       const reply = await send(entries, start, !acceptedIds.size);
-      for (const id of reply.targetIds) record(id);
+      reply.targetIds.forEach((id, index) => record(id, reply.existing.has(index)));
       if (reply.status !== grpc.status.OK) result.interrupted = rpcError(reply.status).message;
     } catch (error) {
       if (current && !isCurrent(current)) result.interrupted = rpcError(grpc.status.CANCELLED).message;

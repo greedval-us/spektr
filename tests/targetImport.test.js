@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
+import { inspectDraft } from '../src/renderer/features/targets/importDraft.ts';
 import { importTargets } from '../src/main/grpc/import-targets.js';
 import { desktopKey } from '../src/renderer/api/desktop.ts';
 import { importText } from '../src/renderer/resources/targets.js';
@@ -73,4 +74,24 @@ test('long invalid references are abbreviated only in the error list', async () 
   const label = importText.failure(result.failures[0]);
   assert.ok(label.isWellFormed());
   assert.ok(label.includes('…') && !label.includes(long));
+});
+
+test('stored targets and aliases are skipped while invalid lines stay editable', async () => {
+  const result = await importTargets('@old\nt.me/OLD\n@new\nbad!\n@old', {
+    activeChannel: () => ({}), isCurrent: () => true,
+    async unary() {
+      return { targetIds: ['1', '1', '2', ''], duplicateIndexes: [0, 1], errorCode: '' };
+    },
+  });
+  assert.equal(result.accepted, 1);
+  assert.equal(result.duplicates, 3);
+  assert.deepEqual(result.remaining, ['bad!']);
+  assert.equal(result.failures[0].line, 4);
+});
+
+test('draft cleanup ignores whitespace and preserves case-sensitive invites', () => {
+  const draft = inspectDraft('  +AbC \r\n\n+abc\r+AbC');
+  assert.deepEqual([...draft.references], ['+AbC', '+abc']);
+  assert.equal(draft.duplicates, 1);
+  assert.equal(inspectDraft('x'.repeat(maxCodeUnits + 1)), null);
 });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import ReplyDiagnostics from './ReplyDiagnostics.vue';
 import ActionIcon from '../../../shared/ActionIcon.vue';
 import DetailDialog from '../../../shared/DetailDialog.vue';
 import { readingLabel, healthTime, replyReasonLabel } from '../../../resources/sessionHealth.ts';
@@ -56,7 +57,8 @@ function changeMode(event: Event) {
         <strong v-if="row.conflict" class="settings-error">У канала и группы обсуждений разные коллекции. Комментарии исключены.</strong>
         <template v-if="access">
           <strong>{{ access }}</strong>
-          <span>Доступна только история, которую Telegram разрешает читать без вступления.</span>
+          <span v-if="row.accessStatus === 'awaiting_approval'">Проверки приостановлены до вступления. Попытки не расходуются.</span>
+          <span v-else>Доступна только история, которую Telegram разрешает читать без вступления.</span>
           <span v-if="row.exhausted">После подтверждения участия сервер автоматически назначит повторную проверку доступных ответов.</span>
         </template>
         <label v-if="!access">Режим сбора
@@ -80,6 +82,7 @@ function changeMode(event: Event) {
             <dl class="reply-reasons">
               <div v-for="[reason, count] in reasons" :key="reason"><dt>{{ replyReasonLabel(reason) }}</dt><dd>{{ count }}</dd></div>
             </dl>
+            <ReplyDiagnostics :key="[row.accountName, row.userId, row.chatId].join('/')" :row="row" />
             <button v-if="enabled && row.exhausted && !row.recovering" type="button"
               class="ui-button action-button action-primary retry-source" :disabled="unavailable || row.state === 'waiting'"
               @click="emit('command', 'retry')">Повторить пропуски ({{ row.exhausted }})</button>
