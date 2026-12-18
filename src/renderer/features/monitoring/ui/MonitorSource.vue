@@ -11,7 +11,15 @@ const visible = ref(false);
 const modes: Record<string, string> = {
   all: 'Сообщения и комментарии', messages: 'Только сообщения', comments: 'Только комментарии', off: 'Не собирать',
 };
-const enabled = computed(() => !props.row.paused && props.row.mode !== 'off');
+const access = computed(() => {
+  switch (props.row.accessStatus) {
+    case 'awaiting_approval': return 'Заявка ждёт одобрения';
+    case 'joining': return 'Вступление в процессе';
+    case 'failed': return 'Не удалось вступить';
+    default: return props.row.accessStatus ? 'Участие не подтверждено' : '';
+  }
+});
+const enabled = computed(() => !access.value && !props.row.paused && props.row.mode !== 'off');
 const unavailable = computed(() => props.busy || ['offline', 'no_rules'].includes(props.row.state));
 const reasons = computed(() => Object.entries(props.row.replyReasons ?? {}));
 function changeMode(event: Event) {
@@ -26,7 +34,7 @@ function changeMode(event: Event) {
   <article class="monitor-row">
     <div class="source-name">
       <strong dir="auto">{{ row.title || row.chatId }}</strong>
-      <span>{{ row.accountName }} · {{ row.scenario || 'Все правила' }}</span>
+      <span>{{ row.accountName }} · {{ access || row.scenario || 'Все правила' }}</span>
     </div>
     <div class="source-state">
       <strong :data-state="row.state">{{ readingLabel(row.state) || 'Нет данных' }}</strong>
@@ -46,12 +54,17 @@ function changeMode(event: Event) {
       <div class="source-options-body">
         <span>{{ row.accountName }} · ID {{ row.chatId }} · {{ row.scenario || 'Все правила' }}</span>
         <strong v-if="row.conflict" class="settings-error">У канала и группы обсуждений разные коллекции. Комментарии исключены.</strong>
-        <label>Режим сбора
+        <template v-if="access">
+          <strong>{{ access }}</strong>
+          <span>Доступна только история, которую Telegram разрешает читать без вступления.</span>
+          <span v-if="row.exhausted">После подтверждения участия сервер автоматически назначит повторную проверку доступных ответов.</span>
+        </template>
+        <label v-if="!access">Режим сбора
           <select class="ui-select" :value="row.mode" :disabled="busy" @change="changeMode">
             <option v-for="(label, id) in modes" :key="id" :value="id">{{ label }}</option>
           </select>
         </label>
-        <label><input type="checkbox" :checked="!row.ignoreEdits" :disabled="busy"
+        <label v-if="!access"><input type="checkbox" :checked="!row.ignoreEdits" :disabled="busy"
           @click.prevent="emit('command', row.ignoreEdits ? 'edits_on' : 'edits_off')" /> Проверять правки</label>
         <span v-if="row.paused">Действует пауза в настройках чата</span>
         <strong>{{ readingLabel(row.state) || 'Нет данных' }}</strong>
