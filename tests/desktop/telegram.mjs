@@ -122,6 +122,8 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       }));
       Object.assign(sources[0], { exhausted: 13 - recovering, recovering, pending: 1 + recovering,
         dueReplies: recovering ? 12 : 0, replyReasons: { transient: 1, unknown: 13 } });
+      if (sourceMode === 'all') Object.assign(sources[1], { accessStatus: 'awaiting_approval',
+        exhausted: 3, replyReasons: { unresolved: 4 } });
       if (call.request.search) return done(null, { total: 1, sources: sources.slice(0, 1) });
       const writes = call.request.offset ? undefined : {
         captures: { paused: true, pendingRows: 96, pendingBytes: '1572864', committedRows: '235', batches: '8', lastBatchMs: 57 },
@@ -430,6 +432,10 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await navigate('Мониторинг');
     await settle(() => document.querySelector('.monitor-row')?.innerText.includes('Есть отставание'));
     assert.equal(await evaluate(() => document.querySelectorAll('.monitor-row').length), monitoringPageSize);
+    await evaluate(() => document.querySelectorAll('.monitor-row')[1].querySelector('.source-options').click());
+    await settle(() => document.querySelector('.monitor-row dialog:modal')?.innerText.includes('Заявка ждёт одобрения'));
+    assert.equal(await evaluate(() => !!document.querySelector('.monitor-row dialog:modal :is(select,input,.retry-source)')), false);
+    await click('.monitor-row dialog[open] .dialog-dismiss');
     await settle(() => document.querySelectorAll('.activity-trigger').length === 3);
     for (const title of ['Уведомления', 'Журнал действий', 'Резервная копия']) {
       await evaluate(name => [...document.querySelectorAll('.activity-trigger')].find(button => button.innerText.includes(name)).click(), title);
@@ -478,6 +484,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await settle(() => document.querySelector('.monitor-row select')?.value === 'comments');
     assert.equal(sourceMode, 'comments');
     await click('.monitor-row .dialog-dismiss');
+    await evaluate(() => document.querySelectorAll('.monitor-row')[1].querySelector('.source-options').click());
+    await settle(() => !!document.querySelector('.monitor-row dialog:modal select'));
+    await click('.monitor-row dialog[open] .dialog-dismiss');
     await navigate('Сессии Telegram');
     await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === false);
     await click('[data-session-participation="desktop"]');
