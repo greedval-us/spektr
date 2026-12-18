@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionIcon from '../../../shared/ActionIcon.vue';
 import type { Session } from '../../../api/types.ts';
 import type { SessionDialogKind } from '../useSessionDialogs.ts';
 import { pages } from '../../../resources/navigation.ts';
@@ -48,13 +49,10 @@ function changeParticipation(event: Event) {
       <span class="disclosure-chevron" aria-hidden="true"></span>
     </button>
     <div class="session-row-actions">
-      <button class="ui-button session-journal-button" type="button" :data-session-errors-open="session.accountName"
+      <button class="ui-button tool-icon" type="button" :data-session-errors-open="session.accountName"
         :aria-label="accountLabel(journalText.title, session.accountName)" aria-haspopup="dialog"
         :title="journalText.title" @click="showDialog('journal', $event)">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
-          <rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8m-8 4h5m-5 4h7"/>
-        </svg>
-        <span>{{ journalText.title }}</span>
+        <ActionIcon name="journal" />
       </button>
       <label v-if="session.connected" class="workspace-checkbox">
         <input type="checkbox" role="switch" :checked="session.acceptsJoins" :disabled="busy" :data-session-participation="session.accountName"
@@ -62,12 +60,12 @@ function changeParticipation(event: Event) {
         {{ sessionText.joinAutomatically }}
       </label>
       <button v-else class="ui-button action-button" type="button" :disabled="busy" @click="emit('connect')">{{ sessionText.connect }}</button>
-      <button v-if="session.connected" class="ui-button session-cleanup-button" type="button" :disabled="busy"
+      <button v-if="session.connected" class="ui-button tool-icon" type="button" :disabled="busy"
         :data-session-cleanup="session.accountName" :aria-label="accountLabel(cleanupText.action, session.accountName)"
-        :title="cleanupText.action" aria-haspopup="dialog" @click="showDialog('cleanup', $event)">{{ sessionText.cleanupShort }}</button>
-      <button v-else class="ui-button session-cleanup-button" type="button" :disabled="busy"
-        :data-session-delete="session.accountName" :aria-label="accountLabel(deleteSessionText.action, session.accountName)"
-        aria-haspopup="dialog" @click="showDialog('delete', $event)">{{ deleteSessionText.action }}</button>
+        :title="cleanupText.action" aria-haspopup="dialog" @click="showDialog('cleanup', $event)"><ActionIcon name="clean" /></button>
+      <button v-else class="ui-button tool-icon" type="button" :disabled="busy"
+        :title="deleteSessionText.action" :data-session-delete="session.accountName" :aria-label="accountLabel(deleteSessionText.action, session.accountName)"
+        aria-haspopup="dialog" @click="showDialog('delete', $event)"><ActionIcon name="remove" /></button>
     </div>
     <SessionHealth v-if="session.collectionState || session.reconnectAt || session.restricted" :session="session" />
   </li>

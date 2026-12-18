@@ -53,3 +53,14 @@ export function connectionLabel(session: Pick<Session, 'connected' | 'connection
 }
 export const collectionLabel = (state?: string) => label(collection, state);
 export const readingLabel = (state?: string) => label(reading, state);
+
+const replyReasons = new Map([
+  ['queued', 'Ожидают первой проверки'], ['paused', 'Пауза или истёк доступ'],
+  ['transient', 'Временный сбой'], ['access', 'Нет доступа к чату'],
+  ['missing', 'Сообщение недоступно'], ['before_join', 'До вступления в чат'],
+  ['unresolved', 'Источник ответа не подтверждён'], ['request_failed', 'Ошибка запроса'],
+]);
+
+export function replyReasonLabel(reason: string) {
+  return replyReasons.get(reason) ?? 'Причина не записана';
+}

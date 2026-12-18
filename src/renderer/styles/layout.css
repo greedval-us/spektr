@@ -74,7 +74,7 @@
   block-size: 100%;
   overflow-x: clip;
   overflow-y: auto;
-  padding: 14px var(--nav-inset) 10px;
+  padding: 16px var(--nav-inset) 10px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -83,7 +83,7 @@
 .toolbar-brand {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 9px;
   flex: none;
   transition: opacity var(--motion-fast), visibility var(--motion-fast);
 }
@@ -98,7 +98,7 @@
 
 .brand-name {
   font-size: calc(1.125rem * var(--text-scale));
-  font-weight: 650;
+  font-weight: 720;
   line-height: 1;
   letter-spacing: -.045em;
 }
@@ -107,30 +107,20 @@
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
 }
 
 .nav-icon { justify-self: center; }
 .nav-button:last-child { margin-block-start: auto; }
 .nav-button .nav-icon {
-  width: 24px;
-  height: 24px;
-  padding: 3px;
-  color: white;
-  border-radius: 7px;
-  background: linear-gradient(#ffffff20, transparent), var(--icon-tone);
-  box-shadow: inset 0 1px 0 #ffffff33, 0 1px 2px #18182b1a;
-  stroke-width: 1.9;
-  transition: transform var(--motion-fast);
+  color: var(--muted);
+  width: 20px;
+  height: 20px;
+  transition: transform var(--motion-fast), color var(--motion-fast);
 }
-[data-page="workspace"] { --icon-tone: #087df1; }
-[data-page="monitoring"] { --icon-tone: #10a475; }
-[data-page="groups"] { --icon-tone: #6255df; }
-[data-page="rules"] { --icon-tone: #e98016; }
-[data-page="matches"] { --icon-tone: #cf3a76; }
-[data-page="settings"] { --icon-tone: #777b86; }
-.nav-button:is(:hover, [aria-current]) .nav-icon { transform: scale(1.04); }
-
+.nav-button:is(:hover, [aria-current]) .nav-icon { transform: scale(1.06); color: var(--accent); }
+.nav-button[aria-current] { box-shadow: inset 3px 0 var(--accent); }
+.sidebar-collapsed .nav-button[aria-current] { box-shadow: none; }
 .nav-button:enabled:hover { background-color: color-mix(in srgb, var(--text) 6%, transparent); }
 .server-indicator {
   --connection-color: var(--muted);

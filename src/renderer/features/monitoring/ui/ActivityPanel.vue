@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import ActionIcon from '../../../shared/ActionIcon.vue';
+import DetailDialog from '../../../shared/DetailDialog.vue';
 import { ref, shallowRef, onScopeDispose } from 'vue';
 import { useMatchesApi } from '../../../api/desktop.ts';
 import type { ActivityPage, WorkspaceSettings } from '../../../api/types.ts';
 import { createPagePolling } from '../../../shared/pagePolling.ts';
 import { healthTime } from '../../../resources/sessionHealth.ts';
 
+const visible = ref({ alerts: false, audit: false, backup: false });
 const api = useMatchesApi();
 const page = shallowRef<ActivityPage>();
 const draft = ref<WorkspaceSettings>();
@@ -48,8 +51,12 @@ async function submit(backup = false) {
     <p v-if="error" class="settings-error" role="alert">{{ error }}</p>
     <p v-if="note" role="status">{{ note }}</p>
     <template v-if="page">
-      <details name="monitor-activity">
-        <summary>Уведомления · {{ page.alerts.length }}</summary>
+      <button class="ui-button activity-trigger" type="button" aria-haspopup="dialog" @click="visible.alerts = true">
+        <ActionIcon name="bell" /> Уведомления · {{ page.alerts.length }}
+      </button>
+      <DetailDialog v-if="visible.alerts" v-model="visible.alerts" title="Уведомления">
+        <p v-if="error" role="alert" class="settings-error">{{ error }}</p>
+        <p v-if="note" role="status">{{ note }}</p>
         <button v-if="page.settings && !draft" class="ui-button action-button" @click="draft = { ...page.settings }">Настроить</button>
         <form v-if="draft" @submit.prevent="submit()">
           <label><input v-model="draft.alerts" type="checkbox" /> Совпадения</label>
@@ -66,12 +73,17 @@ async function submit(backup = false) {
         <p v-if="!page.alerts.length">Нет уведомлений.</p>
         <p v-for="item in page.alerts" :key="item.id">{{ healthTime(item.time) }} ·
           {{ item.event === 'match' ? 'Совпадение №' + item.captureId : item.event }} · {{ item.subject }}</p>
-      </details>
-      <details name="monitor-activity">
-        <summary>Журнал действий · {{ page.audit.length }}</summary>
+      </DetailDialog>
+      <button class="ui-button activity-trigger" type="button" aria-haspopup="dialog" @click="visible.audit = true">
+        <ActionIcon name="journal" /> Журнал действий · {{ page.audit.length }}
+      </button>
+      <DetailDialog v-if="visible.audit" v-model="visible.audit" title="Журнал действий">
+        <p v-if="error" role="alert" class="settings-error">{{ error }}</p>
+        <p v-if="note" role="status">{{ note }}</p>
+        <p v-if="!page.audit.length">Журнал пока пуст.</p>
         <p v-for="item in page.audit" :key="item.id">{{ healthTime(item.time) }} · {{ item.actor }} ·
           {{ actions[item.event] || item.event }} {{ item.subject }}</p>
-      </details>
+      </DetailDialog>
       <p v-if="page.backupOverdue" role="alert" class="settings-error">Последняя копия старше 25 часов.</p>
       <p v-if="page.backupState === 'failed'" role="alert" class="settings-error">
         Ошибка копирования. Проверьте свободное место и права записи.
@@ -83,8 +95,12 @@ async function submit(backup = false) {
       <p v-if="page.backupFreePercent && Number(page.backupFreePercent) <= 10" role="alert" class="settings-error">
         На диске резервных копий осталось {{ page.backupFreePercent }}% места.
       </p>
-      <details name="monitor-activity">
-        <summary>Резервная копия</summary>
+      <button class="ui-button activity-trigger" type="button" aria-haspopup="dialog" @click="visible.backup = true">
+        <ActionIcon name="backup" /> Резервная копия
+      </button>
+      <DetailDialog v-if="visible.backup" v-model="visible.backup" title="Резервная копия">
+        <p v-if="error" role="alert" class="settings-error">{{ error }}</p>
+        <p v-if="note" role="status">{{ note }}</p>
         <p v-if="page.databaseSize">Размер базы · {{ page.databaseSize }}
           <span v-if="page.databaseFreePercent"> · Свободно на диске базы {{ page.databaseFreePercent }}%</span>
           <span v-if="page.backupFreePercent"> · На диске копий {{ page.backupFreePercent }}%</span>
@@ -93,18 +109,18 @@ async function submit(backup = false) {
           <span v-if="page.backupAt"> · Последняя копия {{ healthTime(page.backupAt) }}</span></p>
         <button class="ui-button action-button" :disabled="busy || !page.backupOnline || ['requested','running'].includes(page.backupState)"
           @click="submit(true)">Создать копию на сервере</button>
-      </details>
+      </DetailDialog>
     </template>
   </div>
 </template>
 
 <style scoped>
 .activity { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-details[open], p { flex: 1 1 100%; overflow-wrap: anywhere; }
-details[open] { max-height: min(24rem, 40dvh); overflow: auto; }
-summary { cursor: pointer; color: var(--accent); padding: 5px 8px; border-radius: 7px; }
-summary:hover, details[open] summary { background: var(--accent-soft); }
-details[open] summary { position: sticky; top: 0; margin-bottom: 6px; }
+p { flex: 1 1 100%; overflow-wrap: anywhere; margin: 0; padding-block: 8px; }
+p + p { border-top: 1px solid var(--line); }
+.activity-trigger { gap: 7px; padding: 6px 8px; min-height: 34px; color: var(--muted); }
+.activity-trigger:hover { color: var(--accent); }
+form label:has(.server-input) { display: grid; gap: 4px; }
 form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .server-input { width: min(100%, 10rem); }
 </style>

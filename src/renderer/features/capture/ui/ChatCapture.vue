@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DetailDialog from '../../../shared/DetailDialog.vue';
 import { computed, onMounted, ref } from 'vue';
 import { captureModes as modes } from '../../../../shared/config/capture.js';
 import { captureText as text } from '../../../resources/capture.js';
@@ -19,6 +20,7 @@ const { chats, mode, scenarioId, initial, scenarios, review, error: readError, s
 const { catalog, selected, missing, editing, confirming, busy: saving, error, notice, edit, reload, save, remove } =
   scenarios;
 const busy = computed(() => applying.value || saving.value);
+const showCurrent = ref(false);
 const heading = ref<HTMLElement | null>(null);
 onMounted(() => heading.value?.focus());
 </script>
@@ -39,14 +41,15 @@ onMounted(() => heading.value?.focus());
     <div v-if="review" class="capture-form" data-capture-review>
       <p class="field-hint" role="alert">{{ review }}</p>
       <template v-if="chats?.length && !editing">
-        <details>
-          <summary>{{ text.currentSettings }}</summary>
+        <button type="button" class="ui-button action-button" aria-haspopup="dialog"
+          @click="showCurrent = true">{{ text.currentSettings }}</button>
+        <DetailDialog v-if="showCurrent" v-model="showCurrent" :title="text.currentSettings">
           <ul>
             <li v-for="chat in chats" :key="chat.chatId">
               {{ chat.title }} · {{ chat.paused ? text.paused : text.active }} · {{ chat.scenarioName || text.allRules }}
             </li>
           </ul>
-        </details>
+        </DetailDialog>
         <button type="button" class="ui-button action-button" data-capture-acknowledge :disabled="busy"
           @click="acknowledge">{{ text.acknowledge }}</button>
       </template>

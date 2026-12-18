@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionIcon from '../../../shared/ActionIcon.vue';
 import { nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import { journalText as text } from '../../../resources/sessionErrors.js';
 import { actions } from '../../../resources/workspace.js';
@@ -43,7 +44,7 @@ onBeforeUnmount(() => dialog.value?.close());
       </div>
       <div class="journal-actions">
         <button data-session-errors-refresh class="ui-button action-button" type="button" :disabled="loading"
-          @click="load()">{{ actions.refresh }}</button>
+          :title="actions.refresh" :aria-label="actions.refresh" @click="load()"><ActionIcon name="refresh" /></button>
         <button data-session-errors-close class="ui-button action-button" type="button" autofocus
           @click="emit('close')">{{ actions.close }}</button>
       </div>

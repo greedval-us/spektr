@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DetailDialog from '../../../shared/DetailDialog.vue';
 import { computed, ref, watch } from 'vue';
 import { targetFailurePageSize as pageSize } from '../../../config/workspace.js';
 import { importText } from '../../../resources/targets.js';
@@ -7,10 +8,11 @@ import GroupPagination from '../../../shared/GroupPagination.vue';
 
 defineEmits<{ 'show-queue': [] }>();
 const form = useTargetImportStore();
+const visible = ref(false);
 const page = ref(1);
 const failures = computed(() => form.result?.failures ?? []);
 const visibleFailures = computed(() => failures.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-watch(failures, () => { page.value = 1; });
+watch(failures, () => { page.value = 1; visible.value = false; });
 </script>
 
 <template>
@@ -32,13 +34,14 @@ watch(failures, () => { page.value = 1; });
       {{ importText.summary(form.result) }}
     </p>
     <p v-if="form.error || form.result?.interrupted" role="alert" class="field-hint server-error">{{ form.error || form.result?.interrupted }}</p>
-    <details v-if="failures.length" class="target-import-errors field-hint">
-      <summary>{{ importText.failures(failures.length) }}</summary>
+    <button v-if="failures.length" type="button" class="ui-button action-button import-errors-open"
+      aria-haspopup="dialog" @click="visible = true">{{ importText.failures(failures.length) }}</button>
+    <DetailDialog v-if="failures.length" v-model="visible" class="target-import-errors" :title="importText.failures(failures.length)">
       <GroupPagination scope="target-failures" :label="importText.failurePages" :page="page"
         :has-next="page * pageSize < failures.length" @navigate="page += $event === 'next' ? 1 : -1" />
       <ul>
         <li v-for="item in visibleFailures" :key="item.line">{{ importText.failure(item) }}</li>
       </ul>
-    </details>
+    </DetailDialog>
   </form>
 </template>

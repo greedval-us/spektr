@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActionIcon from '../../../shared/ActionIcon.vue';
+import DetailDialog from '../../../shared/DetailDialog.vue';
 import { computed, ref } from 'vue';
 import type { Observation } from '../../../api/types.ts';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
@@ -7,28 +9,28 @@ import { statusLabel } from '../review.ts';
 import MatchDetails from './MatchDetails.vue';
 import MatchMessage from './MatchMessage.vue';
 
-const props = defineProps<{ item: Observation; expanded: boolean }>();
-const emit = defineEmits<{ toggle: []; saved: []; thread: [key: string] }>();
+const props = defineProps<{ item: Observation }>();
+const emit = defineEmits<{ saved: []; thread: [key: string] }>();
 const preferences = usePreferencesStore();
 const color = computed(() => preferences.settings?.priorityColors?.[props.item.priority]);
 const timestamp = computed(() => matchTimestamp(props.item.sentAt));
 const entry = computed(() => props.item.review?.entry);
 const primary = computed(() => props.item.reasons.find(reason => reason.priority === props.item.priority)
   ?? props.item.reasons[0]);
+// Keep an opened editor mounted while the row exists so its draft survives dismissal.
 const opened = ref(false);
-
-function toggle() {
+const visited = ref(false);
+function showDetails() {
+  visited.value = true;
   opened.value = true;
-  emit('toggle');
 }
-
 function selectRow() {
-  if (window.getSelection()?.isCollapsed !== false) toggle();
+  if (window.getSelection()?.isCollapsed !== false) showDetails();
 }
 </script>
 
 <template>
-  <tr :data-match-id="item.id" class="match-row" :class="{ 'match-unread': item.viewed === false, 'match-open': expanded, 'match-colored': !!color }"
+  <tr :data-match-id="item.id" class="match-row" :class="{ 'match-unread': item.viewed === false, 'match-open': opened, 'match-colored': !!color }"
     :style="color ? { '--priority-color': color } : undefined"
     @click="selectRow">
     <td class="match-time">
@@ -59,17 +61,16 @@ function selectRow() {
       <small>{{ item.review?.previousMatch ? 'До правки' : text[item.kind] }}</small>
     </td>
     <td class="match-toggle">
-      <button type="button" class="ui-button" :aria-expanded="expanded" :aria-controls="'match-details-' + item.id"
-        :aria-label="(expanded ? 'Свернуть' : 'Подробнее') + ' · ' + (item.chatTitle || item.id)" @click.stop="toggle">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+      <button type="button" class="ui-button" aria-haspopup="dialog" title="Подробнее"
+        :aria-label="'Подробнее · ' + (item.chatTitle || item.id)" @click.stop="showDetails">
+        <ActionIcon name="expand" />
       </button>
     </td>
   </tr>
-  <tr v-show="expanded" :id="'match-details-' + item.id" class="match-detail-row">
-    <td colspan="7">
-      <MatchDetails v-if="opened" :item="item" @saved="emit('saved')" @thread="emit('thread', $event)" />
-    </td>
-  </tr>
+  <Teleport to="body">
+    <DetailDialog v-if="visited" :id="'match-details-' + item.id" v-model="opened" wide
+      :title="item.chatTitle || 'Совпадение №' + item.id">
+      <MatchDetails :item="item" @saved="emit('saved')" @thread="opened = false; emit('thread', $event)" />
+    </DetailDialog>
+  </Teleport>
 </template>

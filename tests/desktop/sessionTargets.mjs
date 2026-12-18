@@ -74,7 +74,8 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   assert.match(await count('empty'), /\b0\b/);
   assert.match(await count('unsynced'), /нет данных/i);
   assert.equal(await state('desktop'), 'Активна');
-  await click('[data-session-row="desktop"] .session-health summary');
+  await click('[data-session-row="desktop"] .health-trigger');
+  await settle(() => document.querySelector('.session-health dialog')?.matches(':modal'));
   assert.match(await evaluate(() => document.querySelector('.session-metrics').innerText), /137/);
   assert.match(await evaluate(() => document.querySelector('.session-metrics').innerText), /17 из 33/);
   const metrics = await evaluate(() => document.querySelector('.session-metrics').innerText);
@@ -86,9 +87,10 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   await click('[data-session-row="desktop"] .session-usage summary');
   assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.session-usage dd')].map(node => node.innerText)),
     ['12', '5', '31', '4', '2']);
-  assert.match(await evaluate(() => document.querySelector('[data-session-row="desktop"] summary').innerText),
+  assert.match(await evaluate(() => document.querySelector('[data-session-row="desktop"] .health-trigger').innerText),
     /Проверка комментариев отложена/);
-  await click('[data-session-row="desktop"] .session-health summary');
+  pressEscape();
+  await settle(() => !document.querySelector('.session-health dialog[open]'));
   assert.equal(await state('archive'), 'Неактивна');
   await click('[data-session-filter="inactive"]');
   await settle(() => !document.querySelector('[data-session-row="desktop"]') &&

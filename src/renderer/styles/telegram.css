@@ -43,7 +43,8 @@
 .workspace-panel .preference-label { display: grid; gap: 4px; min-inline-size: 0; align-content: start; }
 .workspace-panel :is(.server-input, .ui-select) { width: 100%; }
 .target-references { resize: vertical; line-height: 1.5; }
-.target-import-errors summary { cursor: pointer; }
+.import-errors-open { justify-self: start; }
+.target-import-errors li { padding-block: 5px; }
 .target-import-errors ul { margin-block: 6px 0; padding-inline-start: 1.5em; }
 .workspace-checkbox { display: flex; align-items: center; gap: 6px; font-size: var(--type-control); }
 .workspace-panel > .action-button { justify-self: start; }

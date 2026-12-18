@@ -49,11 +49,11 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   await click('#dictionary-delete');
   await shows('.vocabulary', 'Здесь появятся добавленные слова');
   await click('#dictionary-close');
-  await click('.rule-preview summary');
+  await click('.preview-trigger');
   await fill('.rule-preview textarea', 'Встреча');
-  await click('.rule-preview button');
+  await click('.rule-preview form button');
   await shows('.rule-preview', 'Совпадений 1');
-  await click('.rule-preview summary');
+  await click('.rule-preview .dialog-dismiss');
   await shows('#rules-new');
   await click('#rules-tab-collections');
   await click('#collection-new');

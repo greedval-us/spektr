@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionIcon from '../../../shared/ActionIcon.vue';
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { rulesText as text } from '../../../resources/rules.js';
 import { importText } from '../../../resources/ruleImport.js';
@@ -65,7 +66,7 @@ watch(pageSize, refresh, { immediate: true });
     <button v-if="entries" id="rules-dictionary" type="button" class="ui-button action-button"
       :disabled="busy" @click="open({ mode: 'dictionary' })">Словарь</button>
     <RulePreview v-if="entries" />
-    <button type="button" class="ui-button action-button queue-refresh" :disabled="busy" @click="refresh">{{ actions.refresh }}</button>
+    <button type="button" class="ui-button action-button queue-refresh" :title="actions.refresh" :aria-label="actions.refresh" :disabled="busy" @click="refresh"><ActionIcon name="refresh" /></button>
   </div>
   <RuleEntryList v-if="entries" :busy="busy" @read="read"
     @edit="open({ mode: 'rule', item: $event })" @remove="open({ mode: 'deleteRule', item: $event })" />
