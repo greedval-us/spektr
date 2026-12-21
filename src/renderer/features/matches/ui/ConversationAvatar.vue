@@ -19,18 +19,24 @@ onMounted(() => {
 });
 onBeforeUnmount(() => observer?.disconnect());
 
-watch([visible, () => props.photo, () => origin?.().avatarSession, () => origin?.().account], async ([shown, key], _, cleanup) => {
+watch([visible, () => props.photo, () => origin?.().avatarSession, () => origin?.().account], ([shown, key], _, cleanup) => {
   source.value = '';
   ready.value = false;
   if (!shown || !key || !cache || !origin) return;
+  // Skip feed rows that just flash past during scrolling.
   let active = true;
   let url = '';
+  const load = async () => {
+    const photo = await cache.get(key, origin());
+    if (active && photo) source.value = url = URL.createObjectURL(photo);
+  };
+  const timer = key.endsWith('/0') ? setTimeout(load, 120) : undefined;
   cleanup(() => {
+    clearTimeout(timer);
     active = false;
     if (url) URL.revokeObjectURL(url);
   });
-  const photo = await cache.get(key, origin());
-  if (active && photo) source.value = url = URL.createObjectURL(photo);
+  if (!timer) void load();
 });
 </script>
 

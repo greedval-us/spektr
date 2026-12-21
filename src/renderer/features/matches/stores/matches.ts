@@ -4,7 +4,7 @@ import { computed, shallowRef } from 'vue';
 import { createMatchPage, type MatchTabSettings } from './matchPage.ts';
 import { useTabUnread } from './tabUnread.ts';
 import { defaults } from '../review.ts';
-import { useMatchViews } from './matchViews.ts';
+import { MatchViews } from './matchViews.ts';
 
 export type { MatchFilters } from './matchPage.ts';
 
@@ -14,8 +14,12 @@ export const useMatchesStore = defineStore('matches', () => {
   let serial = 1;
   const active = shallowRef(createMatchPage(api, serial));
   const tabs = shallowRef([active.value]);
-  const views = useMatchViews(ids => {
-    for (const tab of tabs.value) tab.acknowledge(ids);
+  const views = new MatchViews(api, (ids, viewed) => {
+    for (const tab of tabs.value) {
+      tab.acknowledge(ids, viewed);
+      // The server must decide whether a restored row belongs in a filtered page.
+      if (!viewed && tab.filters.unreadOnly) void tab.readPage().catch(() => {});
+    }
     unread.invalidate();
   });
 
@@ -76,36 +80,33 @@ export const useMatchesStore = defineStore('matches', () => {
     active.value = current;
   }
 
+  function setRead(id: string, viewed: boolean) {
+    if (!active.value.items.some(item => item.id === id && item.viewed !== viewed)) return false;
+    return views.setRead(id, viewed);
+  }
+
   async function markAllViewed() {
-    const source = active.value;
-    const filters = source.filters;
-    await api.markFilteredMatchesViewed({ ...filters, unreadOnly: true });
-    if (!tabs.value.includes(source)) return;
+    const filters = active.value.filters;
+    if (!await views.markAll({ ...filters, review: filters.review ?? { ...defaults } })) return;
     unread.invalidate();
     void views.readUnreadCount().catch(() => {});
-    // Refresh overlapping tabs from the server, without guessing which of their rows matched.
-    for (const page of tabs.value) {
-      if (page !== active.value) void page.readPage().catch(() => {});
+    // Only the server knows which rows on overlapping tabs matched every filter.
+    for (const tab of tabs.value) {
+      void tab.readPage().catch(() => {
+        if (active.value === tab) views.error.value = 'Отметки сохранены. Обновите ленту, чтобы увидеть изменения.';
+      });
     }
   }
 
-  function markVisible(ids: string[]) {
-    const visible = new Set(ids);
-    const unread = active.value.items.filter(item => item.viewed === false && visible.has(item.id));
-    return views.mark(unread.map(item => item.id));
-  }
-
-  return { storageError, active, tabs, select, add, openSender, close, reset, restore, markVisible, markAllViewed,
+  return { storageError, active, tabs, select, add, openSender, close, reset, restore, setRead, markAllViewed,
+    isMarking: (id: string) => views.isMarking(id), readBusy: computed(() => views.busy), readError: views.error,
     tabCount: unread.count, startTabCounts: unread.start, refreshCounts, invalidateTabCounts: unread.invalidate,
-    unreadCount: views.unreadCount, readUnreadCount: views.readUnreadCount,
+    unreadCount: views.unreadCount, readUnreadCount: () => views.readUnreadCount(),
     filters: computed(() => active.value.filters), items: computed(() => active.value.items),
     collections: computed(() => active.value.collections), pageNumber: computed(() => active.value.pageNumber),
     nextBeforeId: computed(() => active.value.nextBeforeId), loading: computed(() => active.value.loading),
     loaded: computed(() => active.value.loaded),
     readPage: (direction?: Parameters<typeof active.value.readPage>[0]) => active.value.readPage(direction),
-    setFilters: (changes: Parameters<typeof active.value.setFilters>[0]) => {
-      views.clearQueued();
-      active.value.setFilters(changes);
-    },
+    setFilters: (changes: Parameters<typeof active.value.setFilters>[0]) => active.value.setFilters(changes),
   };
 });

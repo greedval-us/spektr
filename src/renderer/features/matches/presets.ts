@@ -21,9 +21,15 @@ export function validPreset(value: unknown): value is Preset {
     && (!review.status || Object.hasOwn(statuses, review.status)) && ['', 'copies', 'post'].includes(review.grouping);
 }
 
+export function restoreFilters(filters: MatchFilters): MatchFilters {
+  if (!filters.review?.status) return filters;
+  return { ...filters, review: { ...filters.review, status: '' } };
+}
+
 export function readPresets(storage: Pick<Storage, 'getItem'>, key: string): Preset[] {
   try {
     const data: unknown = JSON.parse(storage.getItem(key) ?? '[]');
-    return Array.isArray(data) ? data.filter(validPreset) : [];
+    return Array.isArray(data) ? data.filter(validPreset).map(({ name, filters }) =>
+      ({ name, filters: restoreFilters(filters) })) : [];
   } catch { return []; }
 }

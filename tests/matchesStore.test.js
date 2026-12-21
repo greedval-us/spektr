@@ -1,3 +1,4 @@
+import { DesktopError } from '../src/renderer/api/telegram.ts';
 import { defaults } from '../src/renderer/features/matches/review.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -122,8 +123,15 @@ test('global unread count survives filters and late polls cannot undo acknowledg
     batches.push(ids);
     return batches.length === 1 ? firstWrite.promise : Promise.resolve({ count: '92' });
   };
-  const marking = store.markVisible(['11', '13', '999']);
-  await store.markVisible(['11', '12', '12']);
+  await store.setRead('13', true);
+  await store.setRead('999', true);
+  const marking = store.setRead('11', true);
+  await store.setRead('11', true);
+  await store.setRead('12', true);
+  await store.setRead('12', true);
+  assert.equal(store.isMarking('11'), true);
+  assert.equal(store.isMarking('12'), true);
+  assert.equal(store.items[0].viewed, false);
   assert.deepEqual(batches, [['11']]);
   firstWrite.resolve({ count: '93' });
   await marking;
@@ -133,6 +141,7 @@ test('global unread count survives filters and late polls cannot undo acknowledg
   await Promise.all([countRead, listRead]);
   assert.equal(store.unreadCount, '92');
   assert.ok(store.items.every(item => item.viewed));
+  assert.equal(store.readBusy, false);
 });
 
 test('a previous endpoint cannot mark rows or overwrite counts on the current endpoint', async t => {
@@ -144,7 +153,7 @@ test('a previous endpoint cannot mark rows or overwrite counts on the current en
   api.markMatchesViewed = () => oldWrite.promise;
   const counting = store.readUnreadCount();
   await store.readPage();
-  const marking = store.markVisible(['7']);
+  const marking = store.setRead('7', true);
   store.reset();
   assert.equal(store.unreadCount, null);
   api.getMatchUnreadCount = async () => ({ count: '4' });
@@ -156,14 +165,17 @@ test('a previous endpoint cannot mark rows or overwrite counts on the current en
   assert.equal(store.unreadCount, '4');
   assert.equal(store.items[0].viewed, false);
   api.markMatchesViewed = async () => { throw Error('UNIMPLEMENTED'); };
-  await store.markVisible(['7']);
+  await store.setRead('7', true);
   assert.equal(store.items[0].viewed, false);
+  assert.ok(store.readError);
+  assert.equal(store.isMarking('7'), false);
   api.markMatchesViewed = async () => ({ count: '3' });
-  await store.markVisible(['7']);
+  await store.setRead('7', true);
+  assert.equal(store.readError, '');
   assert.equal(store.unreadCount, '3');
 });
 
-test('marks visible rows accumulated across feed pages in batches of at most 100 IDs', async t => {
+test('batches explicit clicks across feed pages in groups of at most 100 IDs', async t => {
   const ids = Array.from({ length: 102 }, (_, i) => String(102 - i));
   const store = setup(t, async ({ beforeId, limit }) => {
     const start = beforeId ? ids.indexOf(beforeId) + 1 : 0;
@@ -178,11 +190,11 @@ test('marks visible rows accumulated across feed pages in batches of at most 100
     return batches.length === 1 ? firstWrite.promise : Promise.resolve({ count: '0' });
   };
   await store.readPage();
-  const marking = store.markVisible([ids[0]]);
-  await store.markVisible(store.items.map(item => item.id));
+  const marking = store.setRead(ids[0], true);
+  for (const item of store.items) await store.setRead(item.id, true);
   while (store.nextBeforeId) {
     await store.readPage('next');
-    await store.markVisible(store.items.map(item => item.id));
+    for (const item of store.items) await store.setRead(item.id, true);
   }
   firstWrite.resolve({ count: '101' });
   await marking;
@@ -190,7 +202,7 @@ test('marks visible rows accumulated across feed pages in batches of at most 100
   assert.ok(store.items.every(item => item.viewed));
 });
 
-test('changing filters discards queued rows and merges the active acknowledgement into the new page', async t => {
+test('changing filters keeps explicit clicks and merges their acknowledgements into the new page', async t => {
   const rows = ['1', '2'].map(id => ({ id, viewed: false }));
   const filteredPage = Promise.withResolvers();
   const store = setup(t, ({ kind }) => kind ? filteredPage.promise : { ...page('1'), items: rows });
@@ -198,20 +210,142 @@ test('changing filters discards queued rows and merges the active acknowledgemen
   const batches = [];
   window.spektrTelegram.markMatchesViewed = ({ ids }) => {
     batches.push(ids);
-    return firstWrite.promise;
+    return batches.length === 1 ? firstWrite.promise : Promise.resolve({ count: '0' });
   };
   await store.readPage();
-  const marking = store.markVisible(['1']);
-  await store.markVisible(['2']);
+  const marking = store.setRead('1', true);
+  await store.setRead('2', true);
   store.setFilters({ kind: 'comment' });
   const reading = store.readPage();
   firstWrite.resolve({ count: '1' });
   await marking;
   filteredPage.resolve({ ...page('1'), items: rows });
   await reading;
+  assert.equal(store.unreadCount, '0');
+  assert.deepEqual(batches, [['1'], ['2']]);
+  assert.deepEqual(store.items.map(item => item.viewed), [true, true]);
+});
+
+test('marking one match removes only that ID from unread tabs and updates overlapping tabs', async t => {
+  const rows = ['10', '11'].map(id => ({ id, viewed: false }));
+  const store = setup(t, async () => ({ ...page('10'), items: rows }));
+  const writes = [];
+  window.spektrTelegram.markMatchesViewed = async ({ ids }) => { writes.push(ids); return { count: '1' }; };
+  const first = store.active;
+  await store.readPage();
+  store.add();
+  store.setFilters({ unreadOnly: true });
+  await store.readPage();
+  assert.deepEqual(writes, []);
+  await store.setRead('10', true);
+  assert.deepEqual(writes, [['10']]);
+  assert.deepEqual(store.items.map(row => row.id), ['11']);
+  assert.deepEqual(first.items.map(row => row.viewed), [true, false]);
+});
+
+test('restoring a match reloads unread tabs and wins over an outstanding page read', async t => {
+  const stale = { ...page('7'), items: [{ id: '7', viewed: true }] };
+  const late = Promise.withResolvers();
+  let restored = false;
+  const store = setup(t, async ({ unreadOnly }) => unreadOnly
+    ? { ...page('7'), items: restored ? [{ id: '7', viewed: false }] : [] }
+    : stale);
+  const first = store.active;
+  await store.readPage();
+  store.add();
+  const filtered = store.active;
+  store.setFilters({ unreadOnly: true });
+  await store.readPage();
+  assert.deepEqual(filtered.items, []);
+  store.select(first.id);
+  const api = window.spektrTelegram;
+  api.markMatchesUnread = async ({ ids }) => {
+    assert.deepEqual(ids, ['7']);
+    restored = true;
+    return { count: '1' };
+  };
+  const list = api.listMatches;
+  api.listMatches = request => request.unreadOnly ? list(request) : late.promise;
+  const poll = store.readPage();
+  await store.setRead('7', false);
+  late.resolve(stale);
+  await poll;
   assert.equal(store.unreadCount, '1');
-  assert.deepEqual(batches, [['1']]);
-  assert.deepEqual(store.items.map(item => item.viewed), [true, false]);
+  assert.equal(first.items[0].viewed, false);
+  assert.deepEqual(filtered.items, first.items);
+});
+
+test('mixed clicks serialize both states, suppress duplicates and preserve failed marks', async t => {
+  const items = [{ id: '1', viewed: false }, { id: '2', viewed: true }, { id: '3', viewed: false }];
+  const store = setup(t, async () => ({ ...page('1'), items }));
+  const api = window.spektrTelegram;
+  const pending = Promise.withResolvers();
+  const calls = [];
+  api.markMatchesViewed = ({ ids }) => {
+    calls.push(['read', ...ids]);
+    return ids.includes('1') ? pending.promise : { count: '0' };
+  };
+  api.markMatchesUnread = async ({ ids }) => {
+    calls.push(['unread', ...ids]);
+    throw new DesktopError('unknown method', 'UNIMPLEMENTED');
+  };
+  await store.readPage();
+  const write = store.setRead('1', true);
+  await store.setRead('2', false);
+  await store.setRead('2', false);
+  await store.setRead('3', true);
+  assert.equal(store.isMarking('2'), true);
+  assert.equal(calls.length, 1);
+  pending.resolve({ count: '1' });
+  await write;
+  assert.deepEqual(calls, [['read', '1'], ['unread', '2'], ['read', '3']]);
+  assert.match(store.readError, /обновить Spektr Server/);
+  assert.ok(store.items.every(item => item.viewed));
+  assert.equal(store.readBusy, false);
+});
+
+test('bulk read uses the current selection across pages without a cursor and blocks duplicate writes', async t => {
+  const store = setup(t, async () => ({ ...page('10', '9'), items: [{ id: '10', viewed: false }] }));
+  const api = window.spektrTelegram;
+  const writes = [];
+  const bulk = Promise.withResolvers();
+  api.markFilteredMatchesViewed = query => { writes.push(query); return bulk.promise; };
+  api.getMatchUnreadCount = async () => ({ count: '3' });
+  const first = store.active;
+  store.add();
+  const filters = { kind: 'comment', collection: 'News', search: 'abc', minPriority: '7',
+    review: { ...defaults, favorites: true, source: 'chat' } };
+  store.setFilters(filters);
+  await store.readPage();
+  await store.readPage('next');
+  assert.equal(store.pageNumber, 2);
+  const marking = store.markAllViewed();
+  assert.ok(store.isMarking('10'));
+  await store.markAllViewed();
+  await store.setRead('10', true);
+  bulk.resolve({});
+  await marking;
+  assert.deepEqual(writes, [{ ...filters, unreadOnly: true }]);
+  assert.equal(first.loaded, true);
+  assert.equal(store.unreadCount, '3');
+  assert.equal(store.filters.unreadOnly, undefined);
+  assert.equal(store.readBusy, false);
+});
+
+test('an unsuccessful bulk read can be retried and a server switch invalidates its response', async t => {
+  const store = setup(t, async () => page('7'));
+  const api = window.spektrTelegram;
+  api.markFilteredMatchesViewed = async () => { throw Error('Нет связи'); };
+  await assert.rejects(store.markAllViewed(), /Нет связи/);
+  assert.equal(store.readBusy, false);
+  const old = Promise.withResolvers();
+  api.markFilteredMatchesViewed = () => old.promise;
+  const marking = store.markAllViewed();
+  store.reset();
+  old.resolve({});
+  await marking;
+  assert.equal(store.active.loaded, false);
+  assert.equal(store.unreadCount, null);
 });
 
 test('unchanged rows share references, while updated text and reasons refresh the row', async t => {
@@ -406,24 +540,21 @@ test('inactive tabs count distinct filter sets across all pages and discard stal
   assert.equal(store.tabCount(second.filters), null);
 });
 
-test('bulk read uses the active filter without a cursor and reloads overlapping tabs', async t => {
-  const store = setup(t, async () => page('10', '9'));
-  const api = window.spektrTelegram;
-  const writes = [];
-  api.markFilteredMatchesViewed = async query => { writes.push(query); };
-  api.getMatchUnreadCount = async () => ({ count: '0' });
-  const stop = store.startTabCounts();
-  t.after(stop);
-  const background = store.active;
-  store.add();
-  const filters = { kind: 'comment', collection: 'News', search: 'abc', minPriority: '7',
-    review: { ...defaults, favorites: true, source: 'chat' } };
-  store.setFilters(filters);
+test('unchanged nested metadata reuses rows and updates to author or notes refresh them', async t => {
+  const row = { id: '10', reasons: [], author: { username: 'name' },
+    review: { entry: { note: '' }, previousMatch: false } };
+  const store = setup(t, async () => ({ ...page('10'), items: [structuredClone(row)] }));
   await store.readPage();
-  await store.readPage('next');
-  assert.equal(store.pageNumber, 2);
-  await store.markAllViewed();
-  assert.deepEqual(writes, [{ ...filters, unreadOnly: true }]);
-  assert.equal(background.loaded, true);
-  assert.equal(store.filters.unreadOnly, undefined);
+  const original = store.items[0];
+  await store.readPage();
+  assert.equal(store.items[0], original);
+  row.review.entry.note = 'новое';
+  await store.readPage();
+  assert.equal(store.items[0].review.entry.note, 'новое');
+  row.author.username = 'edited';
+  await store.readPage();
+  assert.equal(store.items[0].author.username, 'edited');
+  row.review.previousMatch = true;
+  await store.readPage();
+  assert.equal(store.items[0].review.previousMatch, true);
 });

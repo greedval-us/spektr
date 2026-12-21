@@ -4,6 +4,7 @@ import ActionIcon from '../../../shared/ActionIcon.vue';
 import { matchesText } from '../../../resources/matches.js';
 import { useMatchesStore } from '../stores/matches.ts';
 import { useBackgroundMatchPages } from '../useMatchPages.ts';
+import MatchReadActions from './MatchReadActions.vue';
 
 const store = useMatchesStore();
 const badges = computed(() => store.tabs.map(tab => ({ tab, count: store.tabCount(tab.filters) })));
@@ -39,6 +40,7 @@ function rename() {
     </div>
     <button class="ui-button action-button" aria-label="Новая вкладка" title="Новая вкладка с текущими настройками"
       @click="store.add"><ActionIcon name="add" /></button>
+    <MatchReadActions :key="store.active.id" />
   </nav>
 </template>
 

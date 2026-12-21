@@ -2,7 +2,6 @@
 import { ref } from 'vue';
 import type { Observation, ReviewInput } from '../../../api/types.ts';
 import { useMatchesApi } from '../../../api/desktop.ts';
-import { statuses, statusLabel } from '../review.ts';
 
 const props = defineProps<{ item: Observation }>();
 const emit = defineEmits<{ saved: []; thread: [key: string] }>();
@@ -31,14 +30,15 @@ async function save() {
     <span v-if="item.review.copies > 1">Наблюдений {{ item.review.copies }} · {{ item.review.accounts }}</span>
     <button v-if="item.review.thread && (item.kind === 'comment' || item.review.copies > 1)"
       class="ui-button match-action" type="button" @click="emit('thread', item.review.thread)">Показать ветку</button>
-    <button v-if="!draft" class="ui-button match-action" type="button" @click="draft = { ...item.review.entry }">
-      {{ item.review.entry.favorite ? '★ ' : '' }}{{ statusLabel(item.review.entry.status) }}
-      {{ item.review.entry.tag }} · Изменить
-    </button>
+    <template v-if="!draft">
+      <span v-if="item.review.entry.favorite">★ В избранном</span>
+      <strong v-if="item.review.entry.tag">{{ item.review.entry.tag }}</strong>
+      <p v-if="item.review.entry.note" dir="auto">{{ item.review.entry.note }}</p>
+      <button class="ui-button match-action" type="button" @click="draft = { ...item.review.entry }">
+        {{ item.review.entry.favorite || item.review.entry.tag || item.review.entry.note ? 'Изменить' : 'Избранное и заметки' }}
+      </button>
+    </template>
     <form v-else @submit.prevent="save">
-      <select v-model="draft.status" class="ui-select" aria-label="Статус">
-        <option v-for="(label, key) in statuses" :key="key" :value="key">{{ label }}</option>
-      </select>
       <label><input v-model="draft.favorite" type="checkbox" /> В избранное</label>
       <input v-model="draft.tag" class="server-input" maxlength="80" placeholder="Метка" aria-label="Метка" />
       <textarea v-model="draft.note" aria-label="Заметка" class="server-input" maxlength="2000" placeholder="Личная заметка" />
@@ -51,7 +51,8 @@ async function save() {
 
 <style scoped>
 .review, form { display: grid; gap: 6px; margin-top: 6px; justify-items: start; }
-form, form > :is(select, textarea, input) { width: 100%; min-width: 0; }
+form, form > :is(textarea, input) { width: 100%; min-width: 0; }
+p { margin: 0; white-space: pre-wrap; }
 textarea { min-height: 5em; resize: vertical; }
 summary { cursor: pointer; }
 </style>

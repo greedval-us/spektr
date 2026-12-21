@@ -4,12 +4,17 @@
 .match-toolbar .action-button { padding-inline: 8px; }
 .match-toolbar .action-button svg { flex: none; }
 .match-toolbar .match-order { margin-inline-start: auto; }
-.match-toolbar .session-search { flex: 1 1 10rem; }
+.match-toolbar .session-search { flex: 1 1 8rem; }
 .match-toolbar .queue-refresh, .match-order button { flex: none; padding-inline: 8px; }
 .match-order { flex: 0 1 14rem; }
 .match-size { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .match-size select { width: auto; }
-.time-label { display: none; }
+.match-toolbar .queue-refresh { margin-inline-start: 0; }
+.unread-toggle { gap: 6px; }
+.unread-toggle[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+@container telegram-panel (max-width: 63rem) {
+  .unread-toggle span { display: none; }
+}
 
 .match-action { min-height: 26px; padding: 1px 3px; color: var(--accent); text-align: start; }
 .match-results { scroll-padding-top: 42px; }
@@ -21,18 +26,19 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
 }
-.match-col-found { width: 8em; }
-.match-col-time { width: 9.5em; }
-.match-found { font-weight: 600; white-space: nowrap; }
-.match-time { color: var(--muted); }
-.match-col-source { width: 18%; }
-.match-col-rule { width: 16%; }
+.match-col-source { width: 19%; }
+.match-col-rule { width: 13%; }
 .match-col-rank { width: 8em; }
-.match-col-state { width: 9em; }
-.match-col-toggle { width: 3em; }
+.match-col-time { width: 9.5em; }
+.match-col-found { width: 7em; }
+.match-col-toggle { width: 110px; }
+.time-label { display: none; }
+.match-time time { font-weight: 600; }
+.match-time small { font-weight: 400; }
+.match-found { color: var(--muted); }
 .match-table th, .match-table td {
   text-align: start;
-  padding: 8px;
+  padding: 11px 10px;
   border-block-end: 1px solid var(--line);
 }
 .match-table th {
@@ -46,16 +52,20 @@
 }
 .match-table th button { color: inherit; gap: 5px; padding: 4px 0; text-align: start; }
 .match-table th[aria-sort], .match-table th button:hover { color: var(--accent); }
-.match-table th:not([aria-sort]) button span { opacity: .65; }
+.match-table th:first-child { border-start-start-radius: 9px; }
+.match-table th:last-child { border-start-end-radius: 9px; }
 .match-table :is(.match-rank, .match-toggle) { text-align: center; padding-inline: 4px; }
 .match-table td { user-select: text; overflow-wrap: anywhere; }
 .match-row { cursor: pointer; }
-.match-row.match-colored { background: color-mix(in srgb, var(--priority-color) 12%, var(--surface)); }
+.match-row.match-colored { background: color-mix(in srgb, var(--priority-color) 5%, var(--surface)); }
 .match-row:is(:hover, :focus-within) { background: var(--row-hover); }
 .match-row.match-open { background: var(--accent-soft); }
-.match-unread .match-found { box-shadow: inset 3px 0 var(--accent); color: var(--accent); }
+.match-unread .match-source { box-shadow: inset 3px 0 var(--accent); }
+.match-unread .match-body { font-weight: 550; }
+.match-star { color: var(--accent); }
+.match-row .match-kind { margin: 0 0 2px; font-size: .85em; }
 .match-row small { display: block; color: var(--muted); font-size: .9em; margin-block-start: 2px; }
-.match-row :is(strong, small, bdi, .match-state > span) {
+.match-row :is(strong, small, bdi) {
   display: block;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -77,7 +87,6 @@
 .match-avatar[data-tone="3"] { background: #239e83; }
 .match-avatar[data-tone="4"] { background: #d95990; }
 .match-avatar[data-tone="5"] { background: #5d78cf; }
-.match-time { white-space: nowrap; }
 .match-body { margin: 0; white-space: pre-wrap; }
 .match-preview {
   display: -webkit-box;
@@ -112,7 +121,12 @@
   background: var(--priority-color, var(--muted));
 }
 .priority-marker { margin-inline-end: 4px; }
-.match-toggle button { width: 30px; height: 30px; color: var(--muted); }
+.match-toggle button { width: 32px; height: 32px; color: var(--muted); border-radius: 8px; }
+.match-unread .match-read:enabled { color: var(--accent); background: var(--accent-soft); }
+.match-toggle .match-read[aria-busy="true"] { cursor: progress; }
+.match-toggle .match-chat { color: var(--accent); }
+.match-toggle button:enabled:is(:hover, :focus-visible) { background: var(--accent-soft); color: var(--accent); }
+.match-toggle .match-read:enabled:hover { background: var(--accent); color: var(--on-accent); }
 .match-details .match-body { background: var(--canvas); padding: 14px; border-radius: 10px; font-size: var(--type-label); }
 .match-details section { min-width: 0; }
 @media (max-width: 700px) {
@@ -139,41 +153,53 @@
 .match-details .review { border-block-start: 1px solid var(--line); margin-block-start: 10px; padding-block-start: 8px; }
 
 @container telegram-panel (max-width: 65rem) {
-  .match-table :is(.match-col-state, .match-state) { display: none; }
-  .match-table :is(.match-time, .match-source, .match-rule, .match-content) { padding-inline: 6px; }
+  .match-table :is(.match-source, .match-rule, .match-content, .match-time, .match-found) { padding-inline: 7px; }
 }
-@container telegram-panel (max-width: 51rem) {
+@container telegram-panel (max-width: 55rem) {
   .match-table, .match-table tbody { display: block; }
   .match-table colgroup, .match-table thead { display: none; }
   .match-table .match-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-areas: 'source source toggle' 'found time time' 'body body body' 'rule rank rank';
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'source toggle' 'body body' 'time found' 'rule rank';
+    gap: 8px 12px;
     align-items: center;
-    padding: 10px 6px;
+    padding: 12px;
     border-block-end: 1px solid var(--line);
   }
   .match-row.match-unread { box-shadow: inset 3px 0 var(--accent); }
   .match-table .match-row td { display: block; min-width: 0; border: 0; padding: 0; }
-  .match-table .match-row .match-state { display: none; }
-  .time-label { display: block; color: var(--muted); font-size: .9em; }
-  .match-found { grid-area: found; }
-  .match-row time small { display: inline; margin-inline-start: 5px; }
-  .match-time { grid-area: time; text-align: end; box-shadow: none; }
-  .match-unread .match-found { box-shadow: none; }
+  .time-label { display: block; color: var(--muted); font-size: .88em; }
+  .match-time { grid-area: time; }
+  .match-found { grid-area: found; text-align: end; }
+  .match-row time small { display: inline; margin-inline-start: 4px; }
+  .match-unread .match-source { box-shadow: none; }
   .match-source { grid-area: source; }
-  .match-content { grid-area: body; }
+  .match-content { grid-area: body; line-height: 1.5; }
   .match-rule { grid-area: rule; }
   .match-rank { grid-area: rank; justify-self: end; }
-  .match-toggle { grid-area: toggle; }
+  .match-toggle { grid-area: toggle; justify-self: end; }
+  .match-toggle button { width: 36px; height: 36px; }
 }
-@container telegram-panel (max-width: 20rem) {
+@container telegram-panel (min-width: 38rem) and (max-width: 55rem) {
+  .match-table .match-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) auto auto;
+    grid-template-areas: 'source body time found' 'source rule rank toggle';
+    column-gap: 14px;
+  }
+  .match-row time small { display: block; margin-inline-start: 0; }
+  .match-rank { justify-self: start; }
+  .match-table .match-row .match-rule { display: flex; gap: 8px; align-items: baseline; }
+  .match-rule > div { min-width: 0; }
+  .match-rule small { flex-shrink: 2; }
+}
+@container telegram-panel (max-width: 44rem) {
+  .match-toolbar .session-search { flex-basis: calc(100% - 6rem); }
+  .match-order { flex: 1 1 8rem; }
+}
+@container telegram-panel (max-width: 26rem) {
   .match-order { flex: 1 1 100%; }
   .match-toolbar .queue-pages .target-page-button { width: 25px; }
-  .match-table .match-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'source toggle' 'found found' 'time time' 'body body' 'rule rank';
-  }
-  .match-time { text-align: start; }
+  .match-toolbar .queue-refresh { margin-inline-start: auto; }
+  .match-table .match-row { padding: 10px 6px; gap: 6px; }
 }

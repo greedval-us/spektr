@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { provide } from 'vue';
+import { AvatarCache, avatarCacheKey } from '../avatarCache.ts';
+import { useMatchesApi } from '../../../api/desktop.ts';
 import ConnectionPrompt from '../../../layout/ConnectionPrompt.vue';
 import { pages } from '../../../resources/navigation.ts';
 import { queueText } from '../../../resources/targets.js';
@@ -8,6 +11,7 @@ import MatchesPanel from './MatchesPanel.vue';
 import type { Access } from '../../../api/types.ts';
 
 const store = useMatchesStore();
+provide(avatarCacheKey, new AvatarCache(useMatchesApi()));
 defineProps<{ access: Access | null; restoring: boolean }>();
 defineEmits<{ 'open-connection': [] }>();
 </script>

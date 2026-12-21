@@ -1,7 +1,7 @@
 import { watch } from 'vue';
 import { parseMatchPage } from '../../../shared/contracts/matches.js';
 import { matchFeed } from '../../config/workspace.js';
-import { validPreset } from './presets.ts';
+import { restoreFilters, validPreset } from './presets.ts';
 import type { MatchTabSettings } from './stores/matchPage.ts';
 import type { useMatchesStore } from './stores/matches.ts';
 
@@ -11,10 +11,10 @@ function readTab(value: unknown): MatchTabSettings | undefined {
   if (!validPreset(value)) return;
   const { name, filters } = value;
   const { history, pageSize } = value as MatchTabSettings;
-  const validHistory = Array.isArray(history) && history[0] === '' &&
+  const validHistory = !filters.review?.status && Array.isArray(history) && history[0] === '' &&
     history.every((beforeId, index) => !index || (typeof beforeId === 'string' && beforeId &&
       parseMatchPage({ sortBy: filters.sortBy ?? '', beforeId }).value));
-  return { name, filters, history: validHistory ? history : [''],
+  return { name, filters: restoreFilters(filters), history: validHistory ? history : [''],
     pageSize: matchFeed.sizes.includes(pageSize) ? pageSize : matchFeed.pageSize };
 }
 

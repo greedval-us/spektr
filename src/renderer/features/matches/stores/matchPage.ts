@@ -9,13 +9,24 @@ export type MatchFilters = Pick<MatchPageQuery, 'review' | 'sortBy' | 'ascending
   Required<Pick<MatchPageQuery, 'search' | 'kind' | 'collection' | 'minPriority'>>;
 const initialFilters: MatchFilters = Object.freeze({ search: '', kind: '', collection: '', minPriority: '' });
 
-function applyViews(rows: Observation[], acknowledged: ReadonlySet<string>, unreadOnly = false) {
-  if (unreadOnly) return rows.filter(item => !item.viewed && !acknowledged.has(item.id));
-  return rows.map(item => acknowledged.has(item.id) ? { ...item, viewed: true } : item);
+function applyViews(rows: Observation[], changes: ReadonlyMap<string, boolean>, unreadOnly = false) {
+  const updated = changes.size ? rows.map(item => {
+    const viewed = changes.get(item.id);
+    return viewed === undefined || viewed === item.viewed ? item : { ...item, viewed };
+  }) : rows;
+  return unreadOnly ? updated.filter(item => !item.viewed) : updated;
+}
+
+function sameOptionalFields<T extends object>(left: T | null, right: T | null, except?: keyof T) {
+  return left === right || !!left && !!right && sameFields(left, right, except);
 }
 
 function sameObservation(item: Observation, old: Observation) {
-  if (!sameFields(item, old, 'reasons')) return false;
+  const { author, review, ...fields } = item;
+  const { author: oldAuthor, review: oldReview, ...previous } = old;
+  if (!sameFields(fields, previous, 'reasons') || !sameOptionalFields(author, oldAuthor) ||
+      !sameOptionalFields(review, oldReview, 'entry') ||
+      !sameOptionalFields(review?.entry ?? null, oldReview?.entry ?? null)) return false;
   if (item.reasons === old.reasons) return true;
   return item.reasons?.length === old.reasons?.length && item.reasons.every((reason, index) => {
     const prior = old.reasons[index];
@@ -40,10 +51,15 @@ export function createMatchPage(api: Pick<MatchesApi, 'listMatches'>, id: number
   const pageNumber = computed(() => cursors.value.length);
   let requestId = 0;
   let activeRead: ReturnType<MatchesApi['listMatches']> | undefined;
-  let viewedDuringRead: Set<string> | undefined;
-  function acknowledge(acknowledged: ReadonlySet<string>) {
-    for (const id of acknowledged) viewedDuringRead?.add(id);
-    items.value = applyViews(items.value, acknowledged, filters.value.unreadOnly);
+  let viewedDuringRead: Map<string, boolean> | undefined;
+  function acknowledge(ids: ReadonlySet<string>, viewed: boolean) {
+    const changes = new Map<string, boolean>();
+    for (const id of ids) {
+      viewedDuringRead?.set(id, viewed);
+      changes.set(id, viewed);
+    }
+    if (!items.value.some(item => item.viewed !== viewed && ids.has(item.id))) return;
+    items.value = applyViews(items.value, changes, filters.value.unreadOnly);
   }
 
   function clearPage() {
@@ -73,7 +89,7 @@ export function createMatchPage(api: Pick<MatchesApi, 'listMatches'>, id: number
     if (activeRead) await activeRead.catch(() => {});
     if (id !== requestId) return;
     // A list response can arrive after a newer successful view acknowledgement.
-    const acknowledged = new Set<string>();
+    const acknowledged = new Map<string, boolean>();
     viewedDuringRead = acknowledged;
     const path: string[] = pageCursors(cursors.value, direction, nextBeforeId.value);
     let reading: typeof activeRead;

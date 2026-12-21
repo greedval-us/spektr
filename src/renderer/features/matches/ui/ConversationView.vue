@@ -5,13 +5,13 @@ import { useConversation } from '../useConversation.ts';
 import ConversationBubble from './ConversationBubble.vue';
 
 const props = defineProps<{ capture: string; account: string }>();
+defineEmits<{ details: [] }>();
 const api = useMatchesApi();
 const feed = useTemplateRef<HTMLElement>('feed');
-const { items, post, anchor, discussion, wholeChat, busy, failed, older, newer, load, scroll, toggle } =
+const { items, post, anchor, discussion, wholeChat, busy, failed, notice, older, newer, load, scroll } =
   useConversation(api, props.capture, feed);
 const rows = computed(() => post.value ? [post.value, ...items.value] : items.value);
 const replies = computed(() => new Map(rows.value.map(m => [m.id, m])));
-const missing = computed(() => anchor.value && !replies.value.has(anchor.value));
 const date = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', year: 'numeric' });
 const days = computed(() => rows.value.map(m => date.format(m.date * 1000)));
 function jump(id: number) {
@@ -31,16 +31,18 @@ onMounted(() => load());
       <span>Сессия · <bdi>{{ account }}</bdi></span>
     </div>
     <span role="status">{{ busy ? 'Загрузка…' : '' }}</span>
-    <button v-if="discussion" class="ui-button match-action" :disabled="busy" @click="toggle">
+    <button v-if="discussion" class="ui-button match-action" :disabled="busy" @click="load('switch')">
       {{ wholeChat ? 'Комментарии к посту' : 'Вся группа' }}
     </button>
   </div>
-  <div v-if="failed" role="alert">
-    Не удалось загрузить переписку. Проверьте подключение сессии и доступ к группе.
-    <button class="ui-button match-action" @click="load(failed)">Повторить</button>
+  <div v-if="failed" class="notice" role="alert">
+    <p>{{ notice }}</p>
+    <button type="button" class="ui-button action-button action-primary" @click="$emit('details')">
+      Показать сохранённое сообщение
+    </button>
+    <button type="button" class="ui-button action-button" @click="load(failed)">Повторить</button>
   </div>
-  <p v-if="missing">Исходное сообщение недоступно.</p>
-  <section ref="feed" aria-label="Переписка" @scroll="scroll">
+  <section v-show="rows.length" ref="feed" aria-label="Переписка" @scroll="scroll">
     <template v-for="(message, index) in rows" :key="message.id">
       <button v-if="message === items[0] && older" class="edge" :disabled="busy"
         @click="load('older')">Предыдущие сообщения</button>
@@ -50,7 +52,7 @@ onMounted(() => load());
     </template>
     <button v-if="newer" class="edge" :disabled="busy" @click="load('newer')">Следующие сообщения</button>
   </section>
-  <button v-if="anchor && !missing" class="return" @click="jump(anchor)">
+  <button v-if="anchor" class="return" @click="jump(anchor)">
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
       <circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>
     </svg>
@@ -59,6 +61,9 @@ onMounted(() => load());
 </template>
 
 <style scoped>
+.notice { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 16px; }
+.notice p { width: 100%; margin: 0 0 6px; }
+.notice button { white-space: normal; height: auto; }
 .bar { display: flex; align-items: center; gap: 10px; margin: -8px 0 12px; flex-wrap: wrap; }
 .bar div { margin-right: auto; }
 .bar span { display: block; color: var(--muted); font-size: .9em; }

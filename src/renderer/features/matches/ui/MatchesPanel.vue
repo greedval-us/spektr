@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { matchSortFields } from '../../../../shared/contracts/matches.js';
 import { matchFeed } from '../../../config/workspace.js';
@@ -8,41 +8,30 @@ import { actions } from '../../../resources/workspace.js';
 import { useMatchesStore } from '../stores/matches.ts';
 import GroupPagination from '../../../shared/GroupPagination.vue';
 import ActionIcon from '../../../shared/ActionIcon.vue';
-import MatchReadActions from './MatchReadActions.vue';
 import ReviewFilters from './ReviewFilters.vue';
 import { defaults } from '../review.ts';
 import MatchRow from './MatchRow.vue';
-import { observeVisibleMatches } from '../observeVisibleMatches.ts';
 import { useMatchPages } from '../useMatchPages.ts';
 import { provideMatchHighlighter } from '../useMatchBody.ts';
 
-import { AvatarCache, avatarCacheKey } from '../avatarCache.ts';
-import { useMatchesApi } from '../../../api/desktop.ts';
-
-provide(avatarCacheKey, new AvatarCache(useMatchesApi()));
 provideMatchHighlighter();
 const store = useMatchesStore();
 const preferences = usePreferencesStore();
 if (!store.filters.review) store.setFilters({ ...preferences.settings?.matchOrder, review: { ...defaults } });
 const body = ref<HTMLTableSectionElement | null>(null);
-watch([body, () => store.items], ([element, items], _, onCleanup) => {
-  if (store.filters.unreadOnly) return;
-  onCleanup(observeVisibleMatches(element, items, store.markVisible));
-}, { flush: 'post' });
 const { error, filter, refresh, apply } = useMatchPages(store);
 const sortLabels = {
-  '': 'Порядок регистрации', sentAt: 'Дата сообщения', detectedAt: 'Дата обнаружения',
+  '': 'Порядок регистрации', sentAt: 'Дата публикации', detectedAt: 'Дата обнаружения',
   priority: 'Приоритет', senderId: 'ID автора', sender: 'Имя автора', chatTitle: 'Название чата',
-  kind: 'Тип записи', count: 'Число правил', viewed: 'Просмотрено',
+  kind: 'Тип записи', count: 'Число правил', viewed: 'Прочитано',
 };
 const columns = [
-  { label: 'Найдено', field: 'detectedAt', name: 'found' },
-  { label: 'Отправлено', field: 'sentAt', name: 'time' },
   { label: 'Чат и автор', field: 'chatTitle', name: 'source' },
   { label: 'Сообщение', field: null, name: 'content' },
   { label: 'Правила', field: 'count', name: 'rule' },
   { label: 'Приоритет', field: 'priority', name: 'rank' },
-  { label: 'Статус', field: null, name: 'state' },
+  { label: 'Опубликовано', field: 'sentAt', name: 'time' },
+  { label: 'Найдено', field: 'detectedAt', name: 'found' },
   { label: '', field: null, name: 'toggle' },
 ] as const;
 
@@ -56,7 +45,7 @@ function sortInput(event: Event) {
 }
 watch(() => store.pageNumber, () => body.value?.closest('.match-results')?.scrollTo({ top: 0 }), { flush: 'post' });
 const direction = computed(() => store.filters.sortBy === 'viewed'
-  ? store.filters.ascending ? 'Сначала непросмотренные' : 'Сначала просмотренные'
+  ? store.filters.ascending ? 'Сначала непрочитанные' : 'Сначала прочитанные'
   : store.filters.ascending ? 'По возрастанию' : 'По убыванию');
 const filterCount = computed(() => {
   const { kind, collection, minPriority, review } = store.filters;
@@ -66,11 +55,10 @@ const search = computed({
   get: () => store.filters.search,
   set: value => filter('search', value, matchFeed.searchDelayMs),
 });
-async function closeDetails(id: string) {
+async function setRead(id: string, viewed: boolean) {
   const tab = store.active;
-  if (!tab.filters.unreadOnly) return;
-  await store.markVisible([id]);
-  if (tab === store.active) await refresh();
+  const changed = await store.setRead(id, viewed);
+  if (changed && tab === store.active && tab.filters.unreadOnly) await refresh();
 }
 function resize(event: Event) {
   store.active.resize(Number((event.target as HTMLSelectElement).value));
@@ -85,7 +73,10 @@ function resize(event: Event) {
       <input id="matches-search" v-model="search" class="server-input" type="search" :aria-label="text.search" :placeholder="text.searchHint" />
     </label>
     <ReviewFilters :count="filterCount" @apply="apply($event)" />
-    <MatchReadActions @toggle="filter('unreadOnly', !store.filters.unreadOnly)" @marked="refresh()" />
+    <button type="button" class="ui-button action-button unread-toggle" :aria-pressed="!!store.filters.unreadOnly"
+      aria-label="Только непрочитанные" title="Только непрочитанные" @click="filter('unreadOnly', !store.filters.unreadOnly)">
+      <ActionIcon name="unread" /><span>Непрочитанные</span>
+    </button>
     <div class="match-order">
       <select id="matches-order" class="ui-select" aria-label="Сортировка" :value="store.filters.sortBy ?? ''" @change="sortInput">
         <option v-for="field in matchSortFields" :key="field" :value="field">{{ sortLabels[field] }}</option>
@@ -117,6 +108,10 @@ function resize(event: Event) {
   <button v-if="store.filters.review?.thread" class="ui-button action-button"
     @click="filter('review', { ...store.filters.review, thread: '' })">Снять фильтр ветки</button>
   <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>
+  <p v-if="store.readError" class="field-hint server-error" role="alert">
+    {{ store.readError }}
+    <button type="button" class="ui-button match-action" @click="store.readError = ''">Закрыть</button>
+  </p>
   <div v-if="store.items.length" class="result-pane match-results" role="region" aria-labelledby="matches-heading" tabindex="0">
     <table class="match-table" aria-labelledby="matches-heading">
       <colgroup><col v-for="column in columns" :key="column.name" :class="'match-col-' + column.name" /></colgroup>
@@ -127,17 +122,17 @@ function resize(event: Event) {
             <button v-if="column.field" type="button" class="ui-button" :data-sort="column.field"
               :title="'Сортировать · ' + sortLabels[column.field]" @click="sortColumn(column.field)">
               {{ column.label }}
-              <span aria-hidden="true">{{ column.field === store.filters.sortBy ? (store.filters.ascending ? '↑' : '↓') : '↕' }}</span>
+              <span v-if="column.field === store.filters.sortBy" aria-hidden="true">{{ store.filters.ascending ? '↑' : '↓' }}</span>
             </button>
             <template v-else>{{ column.label }}</template>
           </th>
         </tr>
       </thead>
       <tbody ref="body"><MatchRow v-for="item in store.items" :key="item.id" :item="item"
-        @closed="closeDetails" @saved="store.invalidateTabCounts(); refresh()"
+        :reading="store.isMarking(item.id)" @read="setRead" @saved="store.invalidateTabCounts(); refresh()"
         @thread="filter('review', { ...defaults, ...store.filters.review, thread: $event, grouping: '' })" /></tbody>
     </table>
   </div>
-  <p v-else-if="store.loaded && !error" class="field-hint" role="status">{{ store.filters.unreadOnly ? 'Нет непросмотренных совпадений.' : filterCount || search ? text.filteredEmpty : text.empty }}</p>
+  <p v-else-if="store.loaded && !error" class="field-hint" role="status">{{ store.filters.unreadOnly ? 'Нет непрочитанных совпадений.' : filterCount || search ? text.filteredEmpty : text.empty }}</p>
   <p v-else-if="!error" class="field-hint" role="status">{{ text.loading }}</p>
 </template>

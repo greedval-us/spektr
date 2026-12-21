@@ -1,6 +1,6 @@
 export const matchesText = {
   search: 'Поиск',
-  searchHint: 'Найти совпадения…',
+  searchHint: 'Поиск…',
   kind: 'Тип',
   allKinds: 'Все типы',
   message: 'Сообщение',
@@ -23,7 +23,7 @@ export const matchesText = {
   openFailed: 'Не удалось открыть ссылку Telegram.',
   navigation: 'Страницы совпадений',
   /** @param {string} count */
-  unreadCount: count => 'Непросмотренных совпадений: ' + count,
+  unreadCount: count => 'Непрочитанных совпадений: ' + count,
   post: 'Открыть пост',
   openComment: 'Открыть комментарий',
   expand: 'Показать полностью',

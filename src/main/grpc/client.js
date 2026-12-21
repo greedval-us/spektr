@@ -64,6 +64,7 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
     getFilteredMatchUnreadCount: input => unary('getFilteredMatchUnreadCount', matchPage(input)),
     markFilteredMatchesViewed: input => unary('markFilteredMatchesViewed', matchPage(input)),
     markMatchesViewed: input => unary('markMatchesViewed', matchViewRequest(input)),
+    markMatchesUnread: input => unary('markMatchesUnread', matchViewRequest(input)),
     probe: transport.probe,
     startLogin(input) {
       const current = activeChannel();
