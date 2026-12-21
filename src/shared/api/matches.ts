@@ -20,6 +20,7 @@ export type MatchPageQuery = Cursor & {
   search?: string; kind?: '' | Observation['kind']; collection?: string; minPriority?: string;
   sortBy?: typeof matchSortFields[number];
   ascending?: boolean;
+  unreadOnly?: boolean;
   review?: ReviewFilter;
   knownCollectionsVersion?: string;
 };
@@ -36,6 +37,8 @@ export interface MatchesApi {
   requestBackup(): Promise<EmptyReply>;
   listMatches(input?: MatchPageQuery): Promise<MatchPage>;
   getMatchUnreadCount(): Promise<{ count: string }>;
+  getFilteredMatchUnreadCount(input: MatchPageQuery): Promise<{ count: string }>;
+  markFilteredMatchesViewed(input: MatchPageQuery): Promise<EmptyReply>;
   markMatchesViewed(input: { ids: string[] }): Promise<{ count: string }>;
   openTelegramLink(url: string): Promise<void>;
 }

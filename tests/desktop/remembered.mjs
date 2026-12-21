@@ -95,6 +95,15 @@ export async function checkRememberedConnection({ click, evaluate, settle }, pha
     await click('#app-sidebar [aria-label="Совпадения"]');
     await settle(() => document.querySelector('#matches-order')?.value === 'priority' &&
       document.querySelector('[data-match-id]')?.dataset.matchId === '41');
+    assert.deepEqual(await evaluate(() => [
+      document.querySelectorAll('.match-tabs .tab-name').length,
+      document.querySelector('.match-tabs .selected .tab-name').textContent,
+      document.querySelector('.match-size select').value,
+      document.querySelector('#matches-search').value,
+    ]), [2, 'Новости', '50', 'библиотеке']);
+    await click('.match-tabs .tab-name');
+    await settle(() => document.querySelector('.match-size select')?.value === '25' &&
+      document.querySelector('#matches-search')?.value === '' && !!document.querySelector('[data-match-id="55"]'));
     assert.deepEqual(await evaluate(async () => (await window.spektrSettings.read()).priorityAlerts), { 8: 'both' });
     await openSettings();
     await settle(() => document.querySelector('#server-connected')?.checkVisibility());

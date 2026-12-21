@@ -23,7 +23,8 @@ const matches = useMatchesStore();
 const workspaceKey = useWorkspaceScope(() => connection.access);
 watch([workspaceKey, () => connection.access?.configured], ([, configured], _, onCleanup) => {
   if (!configured) return;
-  const polling = createPagePolling(matches.readUnreadCount, () => {}, workspacePolling.unreadIntervalMs);
+  onCleanup(matches.startTabCounts());
+  const polling = createPagePolling(matches.refreshCounts, () => {}, workspacePolling.unreadIntervalMs);
   onCleanup(polling.stop);
   void polling.refresh();
 }, { immediate: true, flush: 'sync' });

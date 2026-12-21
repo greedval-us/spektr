@@ -42,6 +42,8 @@ export function telegramApi(bridge: TelegramApi & { results?: ResultCalls }): Te
     cancelLogin: unwrap(results.cancelLogin),
     listCaptureScenarios: unwrap(results.listCaptureScenarios),
     getMatchUnreadCount: unwrap(results.getMatchUnreadCount),
+    getFilteredMatchUnreadCount: unwrap(results.getFilteredMatchUnreadCount),
+    markFilteredMatchesViewed: unwrap(results.markFilteredMatchesViewed),
     listSessionErrors: unwrap(results.listSessionErrors),
     connectSession: unwrap(results.connectSession),
     deleteSession: unwrap(results.deleteSession),

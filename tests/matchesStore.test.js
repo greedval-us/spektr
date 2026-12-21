@@ -1,3 +1,4 @@
+import { defaults } from '../src/renderer/features/matches/review.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia, setActivePinia } from 'pinia';
@@ -250,4 +251,160 @@ test('sorting restarts the feed and polls retain the order and compound cursor',
   await store.readPage();
   assert.equal(calls.at(-1).beforeId, '');
   assert.equal(calls.at(-1).ascending, false);
+});
+
+test('tabs isolate filters, sizes and cursors while background reads update only their owner', async t => {
+  const pending = Promise.withResolvers();
+  const queries = [];
+  const store = setup(t, async query => {
+    queries.push(query);
+    if (query.search === 'second') return pending.promise;
+    return query.beforeId ? page('8') : page('10', '9');
+  });
+  const first = store.active;
+  store.setFilters({ search: 'first' });
+  await store.readPage();
+  await store.readPage('next');
+  store.add();
+  const second = store.active;
+  assert.equal(store.filters.search, 'first');
+  assert.equal(store.pageNumber, 1);
+  store.setFilters({ search: 'second' });
+  second.resize(100);
+  const read = store.readPage();
+  store.select(first.id);
+  pending.resolve(page('20'));
+  await read;
+  assert.equal(store.pageNumber, 2);
+  assert.equal(store.items[0].id, '8');
+  assert.equal(second.items[0].id, '20');
+  assert.equal(store.filters.search, 'first');
+  first.resize(50);
+  await store.readPage();
+  assert.deepEqual(queries.map(q => [q.limit, q.beforeId]), [[25, ''], [25, '9'], [100, ''], [50, '']]);
+  first.resize(101);
+  assert.equal(first.pageSize, 50);
+  store.close(first.id);
+  assert.equal(store.active.id, second.id);
+  store.reset();
+  assert.equal(store.tabs.length, 1);
+  assert.equal(store.active.pageSize, 25);
+  assert.deepEqual(store.items, []);
+});
+
+test('match tabs restore the active query and cursor per connection without storing results', async t => {
+  const requests = [];
+  const store = setup(t, async query => {
+    requests.push(query);
+    return { ...page('1', '41'), items: [{ id: '1', text: 'private body' }] };
+  });
+  const records = new Map();
+  let writes = 0;
+  window.localStorage = {
+    getItem: key => records.get(key) ?? null,
+    setItem(key, value) { records.set(key, value); writes++; },
+  };
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const server = { ip: 'server', port: 111, healthPort: 80, tls: false, configured: true, approvalCode: 'hidden' };
+  const access = shallowRef(server);
+  scope.run(() => useWorkspaceScope(() => access.value));
+  store.setFilters({ review: { ...defaults }, search: 'first' });
+  store.add();
+  store.active.title = 'Comments';
+  store.active.resize(100);
+  const filters = { unreadOnly: true, review: { ...defaults, favorites: true, tag: 'news' }, search: 'second',
+    sortBy: '', ascending: false, kind: 'comment', collection: 'News', minPriority: '0' };
+  store.setFilters(filters);
+  await store.readPage();
+  await store.readPage('next');
+  const before = writes;
+  await store.readPage();
+  assert.equal(writes, before);
+  store.select(store.tabs[0].id);
+  store.select(store.tabs[1].id);
+  access.value = { ...server, port: 222 };
+  assert.equal(store.tabs.length, 1);
+  assert.equal(store.filters.search, '');
+  store.setFilters({ review: { ...defaults }, search: 'other endpoint' });
+  access.value = { ...server, configured: false };
+  access.value = server;
+  assert.equal(records.size, 2);
+  assert.doesNotMatch(JSON.stringify([...records]), /private body|hidden/);
+  assert.equal(store.tabs.length, 2);
+  assert.equal(store.active.title, 'Comments');
+  assert.equal(store.active.pageSize, 100);
+  assert.equal(store.pageNumber, 2);
+  assert.deepEqual(store.filters, filters);
+  assert.deepEqual(store.items, []);
+  await store.readPage();
+  assert.equal(requests.at(-1).beforeId, '41');
+  store.close(store.active.id);
+  access.value = { ...server, port: 222 };
+  assert.equal(store.filters.search, 'other endpoint');
+  access.value = server;
+  assert.equal(store.tabs.length, 1);
+  assert.equal(store.filters.search, 'first');
+});
+
+test('inactive tabs count distinct filter sets across all pages and discard stale results', async t => {
+  const store = setup(t, async () => page('1', '2'));
+  const api = window.spektrTelegram;
+  api.getMatchUnreadCount = async () => ({ count: '9007199254740993' });
+  const calls = [];
+  api.getFilteredMatchUnreadCount = async query => {
+    calls.push(query);
+    return { count: query.kind ? '130' : '0' };
+  };
+  const stop = store.startTabCounts();
+  t.after(stop);
+  const first = store.active;
+  store.add();
+  store.setFilters({ kind: 'comment', review: { ...defaults, favorites: true } });
+  const second = store.active;
+  store.add();
+  store.setFilters({ sortBy: 'sentAt', ascending: true });
+  store.active.resize(100);
+  await store.refreshCounts();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].review.favorites, true);
+  assert.equal(calls[0].limit, undefined);
+  assert.equal(store.tabCount(first.filters), '9007199254740993');
+  assert.equal(store.tabCount(second.filters), '130');
+  assert.equal(store.tabCount(store.filters), '130');
+  const stale = Promise.withResolvers();
+  api.getFilteredMatchUnreadCount = () => stale.promise;
+  const pending = store.refreshCounts();
+  store.invalidateTabCounts();
+  stale.resolve({ count: '99' });
+  await pending;
+  assert.equal(store.tabCount(second.filters), '130');
+  api.getFilteredMatchUnreadCount = async () => ({ count: '129' });
+  store.select(first.id);
+  await store.refreshCounts();
+  assert.equal(store.tabCount(second.filters), '129');
+  stop();
+  assert.equal(store.tabCount(second.filters), null);
+});
+
+test('bulk read uses the active filter without a cursor and reloads overlapping tabs', async t => {
+  const store = setup(t, async () => page('10', '9'));
+  const api = window.spektrTelegram;
+  const writes = [];
+  api.markFilteredMatchesViewed = async query => { writes.push(query); };
+  api.getMatchUnreadCount = async () => ({ count: '0' });
+  const stop = store.startTabCounts();
+  t.after(stop);
+  const background = store.active;
+  store.add();
+  const filters = { kind: 'comment', collection: 'News', search: 'abc', minPriority: '7',
+    review: { ...defaults, favorites: true, source: 'chat' } };
+  store.setFilters(filters);
+  await store.readPage();
+  await store.readPage('next');
+  assert.equal(store.pageNumber, 2);
+  await store.markAllViewed();
+  assert.deepEqual(writes, [{ ...filters, unreadOnly: true }]);
+  assert.equal(background.loaded, true);
+  assert.equal(store.filters.unreadOnly, undefined);
 });

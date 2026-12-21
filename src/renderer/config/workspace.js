@@ -15,7 +15,8 @@ export const groupPages = Object.freeze({
 });
 
 export const matchFeed = Object.freeze({
-  pageSize: 8,
+  pageSize: 25,
+  sizes: Object.freeze([25, 50, 100]),
   searchDelayMs: workspacePolling.searchDelayMs,
 });
 

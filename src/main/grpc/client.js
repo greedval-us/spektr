@@ -11,7 +11,7 @@ import { createLogin } from './login.js';
 import { createSessionActions } from './sessions.js';
 import { workspaceActions } from './workspace.ts';
 import { dictionaryActions } from './dictionary.ts';
-import { createMatchReader, matchViewRequest } from './matches.js';
+import { createMatchReader, matchPage, matchViewRequest } from './matches.js';
 import { createTargetActions } from './targets.js';
 import { createCatalogActions } from './rule-catalog.js';
 import { createCaptureActions } from './capture.js';
@@ -61,6 +61,8 @@ export function createTelegramClient(store, { loginIdleMs = REQUEST_TIMEOUT.logi
     ...dictionaryActions(transport),
     listMatches: createMatchReader(transport),
     getMatchUnreadCount: () => unary('getMatchUnreadCount', {}),
+    getFilteredMatchUnreadCount: input => unary('getFilteredMatchUnreadCount', matchPage(input)),
+    markFilteredMatchesViewed: input => unary('markFilteredMatchesViewed', matchPage(input)),
     markMatchesViewed: input => unary('markMatchesViewed', matchViewRequest(input)),
     probe: transport.probe,
     startLogin(input) {
