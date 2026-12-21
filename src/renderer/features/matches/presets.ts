@@ -1,3 +1,4 @@
+import { isNegativeId, isPositiveId } from '../../../shared/contracts/validation.js';
 import { parseMatchPage } from '../../../shared/contracts/matches.js';
 import type { MatchFilters } from './stores/matches.ts';
 import { defaults, statuses } from './review.ts';
@@ -12,7 +13,10 @@ export function validPreset(value: unknown): value is Preset {
   if (Object.keys(query).some(key => !['search','collection','kind','minPriority','sortBy','ascending','unreadOnly'].includes(key)) ||
       ![query.search, query.collection, query.kind, query.minPriority].every(field => typeof field === 'string') ||
       !parseMatchPage(query).value || !review || typeof review !== 'object') return false;
-  return Object.entries(defaults).every(([key, initial]) => typeof review[key as keyof typeof defaults] === typeof initial)
+  // Tabs saved before sender filtering have no senderId.
+  const sender = review.senderId;
+  if (sender !== undefined && sender !== '' && !isPositiveId(sender) && !isNegativeId(sender)) return false;
+  return Object.entries(defaults).every(([key, initial]) => key === 'senderId' || typeof review[key as keyof typeof defaults] === typeof initial)
     && Object.keys(review).every(key => Object.hasOwn(defaults, key))
     && (!review.status || Object.hasOwn(statuses, review.status)) && ['', 'copies', 'post'].includes(review.grouping);
 }

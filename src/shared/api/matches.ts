@@ -1,3 +1,4 @@
+import type { ConversationPage__Output as ConversationPage } from '../../../.cache/grpc/spektr/v1/ConversationPage.js';
 import type { ReviewFilter__Output as ReviewFilter } from '../../../.cache/grpc/spektr/v1/ReviewFilter.js';
 import type { ReviewInput__Output as ReviewInput } from '../../../.cache/grpc/spektr/v1/ReviewInput.js';
 import type { ActivityPage__Output as ActivityPage } from '../../../.cache/grpc/spektr/v1/ActivityPage.js';
@@ -29,7 +30,13 @@ export type MatchPage = { items: Observation[]; nextBeforeId: string } & Directo
 
 export type { ReviewFilter, ReviewInput, WorkspaceSettings, ActivityPage };
 
+export type { ConversationPage };
+export type ConversationMessage = ConversationPage['items'][number];
+
 export interface MatchesApi {
+  readConversation(input: { id: string; cursor: number; newer: boolean; wholeChat: boolean }): Promise<ConversationPage>;
+  readAvatar(input: { id: string; key: string }): Promise<{ base64: string; avatarKey?: string }>;
+  readAttachment(input: { id: string; messageId: number; photo: boolean }): Promise<{ base64: string }>;
   saveReview(input: ReviewInput): Promise<EmptyReply>;
   previewRules(input: RulePreview): Promise<RulePreviewResult>;
   getActivity(): Promise<ActivityPage>;

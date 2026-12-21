@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, provide, ref, watch } from 'vue';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { matchSortFields } from '../../../../shared/contracts/matches.js';
 import { matchFeed } from '../../../config/workspace.js';
@@ -16,6 +16,10 @@ import { observeVisibleMatches } from '../observeVisibleMatches.ts';
 import { useMatchPages } from '../useMatchPages.ts';
 import { provideMatchHighlighter } from '../useMatchBody.ts';
 
+import { AvatarCache, avatarCacheKey } from '../avatarCache.ts';
+import { useMatchesApi } from '../../../api/desktop.ts';
+
+provide(avatarCacheKey, new AvatarCache(useMatchesApi()));
 provideMatchHighlighter();
 const store = useMatchesStore();
 const preferences = usePreferencesStore();
@@ -106,6 +110,10 @@ function resize(event: Event) {
       <ActionIcon name="refresh" />
     </button>
   </div>
+  <button v-if="store.filters.review?.senderId" class="ui-button action-button"
+    @click="filter('review', { ...store.filters.review, senderId: '' })">
+    Отправитель · ID {{ store.filters.review.senderId }} · Снять фильтр
+  </button>
   <button v-if="store.filters.review?.thread" class="ui-button action-button"
     @click="filter('review', { ...store.filters.review, thread: '' })">Снять фильтр ветки</button>
   <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>

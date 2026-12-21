@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { computed, shallowRef } from 'vue';
 import { createMatchPage, type MatchTabSettings } from './matchPage.ts';
 import { useTabUnread } from './tabUnread.ts';
+import { defaults } from '../review.ts';
 import { useMatchViews } from './matchViews.ts';
 
 export type { MatchFilters } from './matchPage.ts';
@@ -36,6 +37,15 @@ export const useMatchesStore = defineStore('matches', () => {
     let number = tabs.value.length + 1;
     while (tabs.value.some(page => page.title === 'Вкладка ' + number)) number++;
     tab.title = 'Вкладка ' + number;
+    tabs.value = [...tabs.value, tab];
+    active.value = tab;
+  }
+
+  function openSender(senderId: string, name: string) {
+    const tab = createMatchPage(api, ++serial);
+    tab.resize(active.value.pageSize);
+    tab.setFilters({ review: { ...defaults, senderId } });
+    tab.title = Array.from(name || senderId).slice(0, 40).join('');
     tabs.value = [...tabs.value, tab];
     active.value = tab;
   }
@@ -85,7 +95,7 @@ export const useMatchesStore = defineStore('matches', () => {
     return views.mark(unread.map(item => item.id));
   }
 
-  return { storageError, active, tabs, select, add, close, reset, restore, markVisible, markAllViewed,
+  return { storageError, active, tabs, select, add, openSender, close, reset, restore, markVisible, markAllViewed,
     tabCount: unread.count, startTabCounts: unread.start, refreshCounts, invalidateTabCounts: unread.invalidate,
     unreadCount: views.unreadCount, readUnreadCount: views.readUnreadCount,
     filters: computed(() => active.value.filters), items: computed(() => active.value.items),

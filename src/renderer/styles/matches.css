@@ -62,6 +62,21 @@
   overflow: hidden;
 }
 .match-source strong { font-weight: 600; }
+.match-author {
+  display: flex; align-items: center; gap: 7px; margin-block: 4px 2px; max-width: 100%;
+  padding: 0; background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer;
+}
+.match-author:is(:hover, :focus-visible) small { color: var(--accent); text-decoration: underline; }
+.match-author small { min-width: 0; margin: 0; }
+.match-avatar {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; background: #2588cf;
+  color: white; font-size: 11px; font-weight: 650; user-select: none;
+}
+.match-avatar[data-tone="1"] { background: #df774e; }
+.match-avatar[data-tone="2"] { background: #9271d9; }
+.match-avatar[data-tone="3"] { background: #239e83; }
+.match-avatar[data-tone="4"] { background: #d95990; }
+.match-avatar[data-tone="5"] { background: #5d78cf; }
 .match-time { white-space: nowrap; }
 .match-body { margin: 0; white-space: pre-wrap; }
 .match-preview {

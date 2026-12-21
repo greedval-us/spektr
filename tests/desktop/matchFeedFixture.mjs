@@ -5,7 +5,8 @@ export function matchFeedHandlers(token) {
     text: 'Встреча в библиотеке', detectedAt: '2026-12-09T12:34:56Z', sentAt: '2026-12-08T16:00:00Z', kind: 'message', priority: 2,
     postUrl: 'https://t.me/c/721/41', reasons: [{ kind: 'phrase', value: 'встреча', matchedText: 'Встреча',
       priority: 2, collection: 'Афиша' }] };
-  const comment = { ...post, id: '55', kind: 'comment', sender: 'Ольга', text: 'Запишите меня на встречу. До встречи!',
+  const comment = { ...post, id: '55', avatarSession: '99', avatarSender: '90555',
+    author: { senderId: '90555', username: 'olga_city', senderKind: 'user', messageId: '77' }, kind: 'comment', sender: 'Ольга', text: 'Запишите меня на встречу. До встречи!',
     priority: 8, commentUrl: post.postUrl + '?comment=55', reasons: [
       { kind: 'phrase', value: 'встреча', matchedText: 'встречу', priority: 2, collection: 'Афиша' },
       { kind: 'sender', value: '90555', matchedText: '90555', priority: 8, collection: 'Контакты' },
@@ -19,6 +20,18 @@ export function matchFeedHandlers(token) {
     .filter(row => !viewed.has(row.id)).length) });
   const authorize = call => assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
   return {
+    readAvatar(call, done) {
+      authorize(call);
+      assert.equal(call.request.key, '90555/0');
+      done(null, { avatarKey: '90555/111', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' });
+    },
+    readConversation(call, done) {
+      authorize(call);
+      assert.equal(call.request.id, '55');
+      const item = { id: 77, avatarKey: '90555/111', senderId: '90555', username: 'olga_city', senderKind: 'user', text: comment.text, sender: comment.sender, date: 1700000000 };
+      done(null, { anchor: 77, discussion: true, items: [item],
+        ...(!call.request.wholeChat && { post: { ...item, id: 70, avatarKey: '', sender: post.sender, senderId: '-100721', username: '', text: post.text } }) });
+    },
     previewRules(call, done) {
       authorize(call);
       assert.equal(call.request.text, 'Встреча');
@@ -73,13 +86,16 @@ export function matchFeedHandlers(token) {
     listMatches(call, done) {
       authorize(call);
       const { request } = call;
+      const senderId = request.review?.senderId;
       const matches = row =>
+      (!senderId || senderId === row.author?.senderId) &&
       (!request.unreadOnly || !viewed.has(row.id)) &&
       (!request.kind || row.kind === request.kind) &&
       (!request.search || row.text.toLowerCase().includes(request.search.toLowerCase())) &&
       row.reasons.some(reason => (!request.collection || request.collection === reason.collection) &&
         reason.priority >= Number(request.minPriority || 0));
-      const candidates = request.beforeId ? [older] : published ? [comment, post] : [post];
+      const otherGroup = { ...comment, id: '54', account: 'another', chatTitle: 'Другая группа', avatarSender: '' };
+      const candidates = senderId ? [comment, otherGroup, post] : request.beforeId ? [older] : published ? [comment, post] : [post];
       const items = candidates.filter(matches).map(row => ({ ...row, viewed: viewed.has(row.id) }));
       if (request.sortBy === 'priority' && request.ascending) items.sort((a, b) => a.priority - b.priority);
       if (request.review) for (const row of items) row.review = {

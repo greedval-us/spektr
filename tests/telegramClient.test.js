@@ -404,6 +404,8 @@ test('match history crosses the preload bridge with exact IDs, filters, reasons 
   const id = '9007199254740993';
   const url = 'https://t.me/c/123456/45';
   const item = {
+    avatarSender: id, avatarSession: '123',
+    author: { senderId: id, username: 'speaker', senderKind: 'user', signature: '', verified: false, messageId: '91' },
     id, senderId: id, detectedAt: '2026-12-08T15:00:00Z', account: 'reader', chatTitle: 'Группа', sender: '@speaker', text: 'Куплю дом',
     sentAt: '2026-12-08T14:00:00Z', kind: 'comment', postUrl: url, commentUrl: url + '?comment=91', priority: 0,
     viewed: true, reasons: [{ kind: 'phrase', value: 'дом', matchedText: 'дом', priority: 0, collection: 'Жильё', comment: 'Продажа' }],

@@ -1,6 +1,6 @@
 import type { MatchesApi, ReviewFilter } from '../../shared/desktop.ts';
 import type { UnaryTransport } from './wire.ts';
-import { isPositiveId } from '../../shared/config/telegram.js';
+import { isNegativeId, isPositiveId } from '../../shared/config/telegram.js';
 import { TelegramError } from './errors.js';
 
 function valid(value: string, length: number) {
@@ -10,16 +10,34 @@ function valid(value: string, length: number) {
 function revision(value: string) { return value === '0' || isPositiveId(value); }
 
 export function readReviewFilter(filter: ReviewFilter) {
-  const { account, source, start, end, status, tag, favorites, grouping, thread } = filter;
+  const { account, source, start, end, status, tag, favorites, grouping, thread, senderId = '' } = filter;
+  if (senderId !== '' && !isPositiveId(senderId) && !isNegativeId(senderId)) throw TelegramError.invalidInput();
   if (![account, source, start, end, status, tag, grouping, thread].every(field => valid(field, 120)) ||
     typeof favorites !== 'boolean') throw TelegramError.invalidInput();
-  return { account, source, start, end, status, tag, favorites, grouping, thread };
+  return { account, source, start, end, status, tag, favorites, grouping, thread, senderId };
 }
 
-type Actions = Pick<MatchesApi, 'saveReview' | 'previewRules' | 'getActivity' | 'setPreferences' | 'requestBackup'>;
+type Actions = Pick<MatchesApi, 'readConversation' | 'readAvatar' | 'readAttachment' | 'saveReview' | 'previewRules' | 'getActivity' | 'setPreferences' | 'requestBackup'>;
 
 export function workspaceActions({ unary }: UnaryTransport): Actions {
   return {
+    readConversation(input) {
+      if (!input || !isPositiveId(input.id) || !Number.isInteger(input.cursor) || input.cursor < 0 ||
+          input.cursor > 2147483647 || typeof input.newer !== 'boolean' || typeof input.wholeChat !== 'boolean') {
+        throw TelegramError.invalidInput();
+      }
+      return unary('readConversation', input, undefined, 30000);
+    },
+    readAvatar(input) {
+      if (!input || !isPositiveId(input.id) || typeof input.key !== 'string' ||
+          !/^-?\d{1,20}\/-?\d{1,20}$/.test(input.key)) throw TelegramError.invalidInput();
+      return unary('readAvatar', { id: input.id, key: input.key }, undefined, 30000);
+    },
+    readAttachment(input) {
+      if (!input || !isPositiveId(input.id) || !Number.isInteger(input.messageId) || input.messageId <= 0 ||
+          input.messageId > 2147483647 || typeof input.photo !== 'boolean') throw TelegramError.invalidInput();
+      return unary('readAttachment', input, undefined, 60000);
+    },
     saveReview(input) {
       if (!input || !isPositiveId(input.id) || !revision(input.revision) || typeof input.favorite !== 'boolean' ||
           !valid(input.note, 2000) || !valid(input.tag, 80) ||
