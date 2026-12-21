@@ -40,7 +40,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => !!document.querySelector('.author-card:modal'));
   assert.equal(await evaluate(() => document.querySelectorAll('.author-card dd button').length), 0);
   await click('.author-card .dialog-dismiss');
-  await click('[data-match-id="55"] .match-source .match-action');
+  await click('[data-match-id="55"] .match-chat');
   await settle(() => document.querySelector('dialog:modal article[aria-current]')?.textContent.includes('Запишите'));
   assert.equal(await evaluate(() => document.querySelectorAll('dialog:modal article').length), 2);
   await settle(() => document.querySelector('article[aria-current] .portrait img.ready')?.naturalWidth === 1);
@@ -60,16 +60,27 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   assert.deepEqual(await evaluate(() => [...document.querySelectorAll('[data-match-id]')].map(row => row.dataset.matchId)), ['55', '54']);
   await click('.match-tabs [aria-label="Закрыть @olga_city"]');
   await settle(() => !!document.querySelector('[data-match-id="41"]'));
-  if (process.env.SPEKTR_TEST_CONVERSATION) return;
-  const toggle = '[data-match-id="55"] .match-toggle button';
+  await click('[data-match-id="41"] .match-chat');
+  await settle(() => document.querySelector('dialog:modal .notice')?.textContent.includes('Сообщение не найдено'));
+  assert.equal(await evaluate(() => document.querySelector('dialog:modal').textContent.includes('Соседнее сообщение')), false);
+  await click('dialog:modal .notice button:last-child');
+  await settle(() => document.querySelector('dialog:modal .notice')?.textContent.includes('Чат недоступен'));
+  await click('dialog:modal .notice .action-primary');
+  await settle(() => document.querySelector('#match-details-41:modal')?.innerText.includes('Встреча в библиотеке'));
+  await click('#match-details-41 .dialog-dismiss');
+  await badge('3');
+  const toggle = '[data-match-id="55"] .match-toggle button:last-child';
   assert.equal(await evaluate(() => !!document.querySelector('#match-details-55:modal')), false);
   assert.equal(await evaluate(() => document.querySelector('[data-match-id="55"] .match-extra').textContent), '+1');
   await click('[data-match-id="55"] .match-body');
   await settle(() => document.querySelector('#match-details-55')?.matches(':modal'));
+  await checkTelegramLinks({ click, settle, evaluate });
+  if (process.env.SPEKTR_TEST_CONVERSATION) return;
   await click('#match-details-55 .review button');
+  assert.equal(await evaluate(() => !!document.querySelector('#match-details-55 .review select')), false);
   await click('#match-details-55 .review input[type="checkbox"]');
   await click('#match-details-55 .dialog-dismiss');
-  await click('[data-match-id="41"] .match-toggle button');
+  await click('[data-match-id="41"] .match-toggle button:last-child');
   await settle(() => document.querySelector('#match-details-41')?.matches(':modal'));
   await click('#match-details-41 .dialog-dismiss');
   assert.equal(await evaluate(() => document.querySelector('#match-details-55').checkVisibility()), false);
@@ -87,21 +98,30 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => document.querySelectorAll('[data-match-id="55"] .match-body mark').length === 2);
   assert.deepEqual(await evaluate(() => [...document.querySelectorAll('[data-match-id="55"] .match-body mark')]
     .map(mark => mark.textContent)), ['встречу', 'встречи']);
-  await badge('1');
+  // Focus, page polling, conversation and details have not submitted any read receipts.
+  assert.equal(await evaluate(() => document.querySelectorAll('.match-unread .match-read:enabled').length), 2);
   assert.ok(row.reasons.some(text => text.includes('встреча') && text.includes('Афиша') && text.includes('2')));
   assert.ok(row.reasons.some(text => text.includes('90555') && text.includes('Контакты') && text.includes('8')));
   assert.deepEqual(row.links, ['comment', 'post']);
-  const opened = [];
-  const external = mock.method(shell, 'openExternal', async url => opened.push(url));
-  try {
-    for (const kind of ['post', 'comment']) await click('#match-details-55 [data-match-link="' + kind + '"]');
-    await settle();
-    assert.deepEqual(opened, ['https://t.me/c/721/41', 'https://t.me/c/721/41?comment=55']);
-  } finally {
-    external.mock.restore();
-  }
-
   await click('#match-details-55 .dialog-dismiss');
+  await settle(() => !document.querySelector('dialog:modal'));
+  await click('[data-match-id="55"] .match-read');
+  await badge('2');
+  await settle(() => document.querySelector('[data-match-id="55"] .match-read')?.title === 'Отметить непрочитанным');
+  assert.equal(await evaluate(() => !!document.querySelector('dialog:modal')), false);
+  await click('[data-match-id="55"] .match-read');
+  await badge('3');
+  await settle(() => document.querySelector('[data-match-id="55"].match-unread .match-read')?.title === 'Прочитать');
+  await click('[data-match-id="55"] .match-read');
+  await badge('2');
+  assert.ok(await evaluate(() => document.querySelector('[data-match-id="41"]').classList.contains('match-unread')));
+  await click('.unread-toggle');
+  await settle(() => !!document.querySelector('[data-match-id="41"]') && !document.querySelector('[data-match-id="55"]'));
+  await click('[data-match-id="41"] .match-read');
+  await badge('1');
+  await settle(() => !document.querySelector('[data-match-id="41"]'));
+  await click('.unread-toggle');
+  await settle(() => !!document.querySelector('[data-match-id="55"]'));
   async function fill(selector, value) {
     await evaluate(([selector, value]) => {
       const input = document.querySelector(selector);
@@ -205,6 +225,8 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   assert.equal(await evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await badge('1');
   assert.equal(await evaluate(() => document.querySelector('.match-found time').dateTime), '2026-12-09T12:34:56Z');
+  assert.equal(await evaluate(() => document.querySelector('.match-time time').dateTime), '2026-12-08T16:00:00Z');
+  assert.ok(await evaluate(() => document.querySelector('.match-time time').checkVisibility()));
   await click('.match-tabs > .action-button');
   await fill('.match-size select', '100');
   await fill('#matches-search', 'другое');
@@ -226,12 +248,22 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => document.querySelector('.match-tabs .selected .tab-unread')?.textContent === '1');
   await click('.unread-toggle');
   await settle(() => document.querySelector('.unread-toggle').getAttribute('aria-pressed') === 'true');
+  assert.equal(await evaluate(() => !!document.querySelector('.match-state, .advanced [aria-label="Статус"]')), false);
+  await settle(() => !!document.querySelector('[data-match-id="22"]'));
+  await click('[data-match-id="22"] .match-body');
+  await settle(() => document.querySelector('#match-details-22')?.matches(':modal'));
+  await badge('1');
+  await click('#match-details-22 .dialog-dismiss');
+  await settle(() => !document.querySelector('dialog:modal'));
   await click('.mark-all');
-  await click('.read-actions .dialog-dismiss');
+  await click('.confirm-actions button:first-child');
+  await settle(() => !document.querySelector('dialog:modal'));
+  assert.ok(await evaluate(() => document.querySelector('[data-match-id="22"] .match-read:enabled')?.checkVisibility()));
   await badge('1');
   await click('.mark-all');
-  await click('.read-actions .action-primary');
+  await click('.confirm-actions .action-primary');
   await badge('0');
+  await settle(() => !document.querySelector('[data-match-id="22"]'));
   await settle(() => document.querySelector('.match-tabs .selected .tab-unread')?.textContent === '0');
   await click('.match-tabs .tab-name');
   assert.equal(await evaluate(() => document.querySelector('.unread-toggle').getAttribute('aria-pressed')), 'false');
@@ -246,7 +278,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
     const preview = document.querySelector('[data-match-id="22"] .match-preview');
     return preview.clientHeight <= Math.ceil(parseFloat(getComputedStyle(preview).lineHeight) * 2);
   }));
-  await click('[data-match-id="22"] .match-toggle button');
+  await click('[data-match-id="22"] .match-toggle button:last-child');
   assert.ok(await evaluate(() => document.querySelector('#match-details-22 .match-body').textContent.endsWith('Конец сообщения.')));
   assert.equal(await evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   const countReasons = () => evaluate(() => document.querySelectorAll('#match-details-22 .match-reason').length);
@@ -270,4 +302,26 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
     document.querySelector('[data-match-id]')?.dataset.matchId === '41');
   for (let i = 0; i < 70 && received.length < 2; i++) await new Promise(resolve => setTimeout(resolve, 100));
   assert.deepEqual(received, ['sound', { body: 'Сработок: 2 · Максимальный приоритет: 8', silent: true }]);
+}
+
+async function checkTelegramLinks({ click, settle, evaluate }) {
+  const opened = [];
+  const external = mock.method(shell, 'openExternal', async url => opened.push(url));
+  try {
+    const openLink = async kind => {
+      await click('#match-details-55 [data-match-link="' + kind + '"]');
+      await settle(() => document.querySelectorAll('#match-details-55 [data-match-link]:enabled').length === 2);
+    };
+    await openLink('post');
+    await settle(() => document.querySelector('#match-details-55 [role="alert"]')?.innerText.includes('Пост не найден'));
+    await openLink('comment');
+    await settle(() => document.querySelector('#match-details-55 [role="alert"]')?.innerText.includes('Чат недоступен'));
+    assert.deepEqual(opened, []);
+    await openLink('post');
+    await openLink('comment');
+    assert.deepEqual(opened, ['https://t.me/city_news/41', 'https://t.me/city_news/41?comment=77']);
+    assert.equal(await evaluate(() => !!document.querySelector('#match-details-55 [role="alert"]')), false);
+  } finally {
+    external.mock.restore();
+  }
 }

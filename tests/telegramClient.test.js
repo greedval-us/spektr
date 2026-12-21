@@ -165,6 +165,7 @@ test('local validation consistently reports invalid arguments across the IPC bou
     ['listSessionTargets', { accountName: 'reader', category: 'invalid' }],
     ['markMatchesViewed', { ids: 'bad' }],
     ['markMatchesViewed', { ids: ['bad'] }],
+    ['markMatchesUnread', { ids: ['bad'] }],
     ['saveRule', { kind: 'phrase', value: '', priority: 1 }],
   ];
   for (const [name, input] of requests) {
@@ -427,6 +428,16 @@ test('match history crosses the preload bridge with exact IDs, filters, reasons 
       assert.deepEqual(call.request.ids, [id]);
       reply(null, { count: '1' });
     },
+    markMatchesUnread(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      assert.deepEqual(call.request.ids, [id]);
+      reply(null, { count: '2' });
+    },
+    resolveMatchLink(call, reply) {
+      assert.deepEqual(call.metadata.get('authorization'), ['Bearer ' + token]);
+      assert.deepEqual(call.request, { id, kind: 'comment' });
+      reply(null, { url: item.commentUrl });
+    },
   });
   await telegram.configure({ port, token });
   const opened = [];
@@ -437,6 +448,11 @@ test('match history crosses the preload bridge with exact IDs, filters, reasons 
   assert.deepEqual(await bridge.getMatchUnreadCount(), { count: '2' });
   assert.deepEqual(await bridge.markMatchesViewed({ ids: [id, id] }), { count: '1' });
   await assert.rejects(bridge.markMatchesViewed({ ids: [Number(id)] }));
+  assert.deepEqual(await bridge.markMatchesUnread({ ids: [id, id] }), { count: '2' });
+  await assert.rejects(bridge.markMatchesUnread({ ids: [Number(id)] }));
+  await assert.rejects(bridge.resolveMatchLink({ id: Number(id), kind: 'comment' }));
+  await assert.rejects(bridge.resolveMatchLink({ id, kind: 'other' }));
+  assert.deepEqual(await bridge.resolveMatchLink({ id, kind: 'comment' }), { url: item.commentUrl });
   const query = { search: 'Куплю', kind: 'comment', collection: 'Жильё', minPriority: '0', beforeId: '9223372036854775807', limit: 25 };
   assert.deepEqual(await bridge.listMatches(query), page);
   await bridge.listMatches();

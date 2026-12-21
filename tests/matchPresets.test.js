@@ -3,6 +3,16 @@ import test from 'node:test';
 import { readPresets } from '../src/renderer/features/matches/presets.ts';
 import { defaults } from '../src/renderer/features/matches/review.ts';
 
+test('old status filters are cleared without dropping the remaining criteria', () => {
+  const filters = { search: 'город', kind: '', collection: '', minPriority: '',
+    review: { ...defaults, favorites: true, status: 'working' } };
+  const getItem = () => JSON.stringify([{ name: 'Новости', filters }]);
+  const [preset] = readPresets({ getItem }, 'key');
+  assert.equal(preset.filters.review.status, '');
+  assert.equal(preset.filters.review.favorites, true);
+  assert.equal(preset.filters.search, 'город');
+});
+
 test('invalid or damaged saved filters cannot replace a valid query', () => {
   const filters = { search: '', kind: '', collection: '', minPriority: '', review: defaults };
   const valid = { name: 'Inbox', filters };

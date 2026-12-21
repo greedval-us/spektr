@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import grpc from '@grpc/grpc-js';
 
 export function matchFeedHandlers(token) {
   const post = { id: '41', account: 'reader', chatTitle: 'Городской канал', sender: 'Редактор',
@@ -14,6 +15,8 @@ export function matchFeedHandlers(token) {
   const older = { ...post, id: '22', text: 'Встреча в мае. ' + 'Длинное сообщение. '.repeat(25) + 'Конец сообщения.',
     reasons: Array.from({ length: 7 }, (_, index) => ({ ...post.reasons[0], comment: String(index) })) };
   let published = false;
+  let missingMessageReturned = false;
+  const linkFailures = [grpc.status.NOT_FOUND, grpc.status.PERMISSION_DENIED];
   let favorite = false;
   const viewed = new Set();
   const unread = () => ({ count: String((published ? [comment, post, older] : [post, older])
@@ -25,8 +28,21 @@ export function matchFeedHandlers(token) {
       assert.equal(call.request.key, '90555/0');
       done(null, { avatarKey: '90555/111', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' });
     },
+    resolveMatchLink(call, done) {
+      authorize(call);
+      assert.equal(call.request.id, '55');
+      const code = linkFailures.shift();
+      if (code) return done({ code, details: 'private peer details' });
+      const url = 'https://t.me/city_news/41';
+      done(null, { url: call.request.kind === 'post' ? url : url + '?comment=77' });
+    },
     readConversation(call, done) {
       authorize(call);
+      if (call.request.id === '41') {
+        if (missingMessageReturned) return done({ code: grpc.status.PERMISSION_DENIED, details: 'private' });
+        missingMessageReturned = true;
+        return done(null, { anchor: 41, items: [{ id: 42, text: 'Соседнее сообщение' }] });
+      }
       assert.equal(call.request.id, '55');
       const item = { id: 77, avatarKey: '90555/111', senderId: '90555', username: 'olga_city', senderKind: 'user', text: comment.text, sender: comment.sender, date: 1700000000 };
       done(null, { anchor: 77, discussion: true, items: [item],
@@ -75,11 +91,20 @@ export function matchFeedHandlers(token) {
       assert.equal(call.request.unreadOnly, true);
       assert.equal(call.request.beforeId || '', '');
       assert.equal(call.request.limit || 0, 0);
+      assert.ok(call.request.review);
       viewed.add(older.id);
       done(null, {});
     },
+    markMatchesUnread(call, done) {
+      authorize(call);
+      assert.deepEqual(call.request.ids, ['55']);
+      viewed.delete('55');
+      done(null, unread());
+    },
     markMatchesViewed(call, done) {
       authorize(call);
+      assert.equal(call.request.ids.length, 1);
+      assert.ok(['55', '41'].includes(call.request.ids[0]));
       for (const id of call.request.ids) viewed.add(id);
       done(null, unread());
     },
@@ -95,13 +120,13 @@ export function matchFeedHandlers(token) {
       row.reasons.some(reason => (!request.collection || request.collection === reason.collection) &&
         reason.priority >= Number(request.minPriority || 0));
       const otherGroup = { ...comment, id: '54', account: 'another', chatTitle: 'Другая группа', avatarSender: '' };
-      const candidates = senderId ? [comment, otherGroup, post] : request.beforeId ? [older] : published ? [comment, post] : [post];
+      const candidates = request.unreadOnly ? [comment, post, older] : senderId ? [comment, otherGroup, post] : request.beforeId ? [older] : published ? [comment, post] : [post];
       const items = candidates.filter(matches).map(row => ({ ...row, viewed: viewed.has(row.id) }));
       if (request.sortBy === 'priority' && request.ascending) items.sort((a, b) => a.priority - b.priority);
       if (request.review) for (const row of items) row.review = {
         entry: { id: row.id, status: 'new', favorite: row.id === '55' && favorite, revision: '0' },
       };
-      const nextBeforeId = !request.beforeId && matches(older) ? '41' : '';
+      const nextBeforeId = !request.unreadOnly && !request.beforeId && matches(older) ? '41' : '';
       published = true;
       done(null, { collections: ['Афиша', 'Контакты'], items, nextBeforeId });
     },

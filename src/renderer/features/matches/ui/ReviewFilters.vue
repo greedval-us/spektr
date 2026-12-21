@@ -10,7 +10,6 @@ import { computed, shallowRef, ref } from 'vue';
 import { useMatchesApi } from '../../../api/desktop.ts';
 import { useMatchesStore, type MatchFilters } from '../stores/matches.ts';
 import { MatchFilterDraft } from '../MatchFilterDraft.ts';
-import { statuses } from '../review.ts';
 import { useConnectionStore } from '../../../stores/connection.ts';
 import { serverAddress } from '../../../../shared/serverAddress.js';
 import { readPresets } from '../presets.ts';
@@ -62,7 +61,7 @@ function save(remove = false) {
   <div class="advanced">
     <button class="ui-button action-button filter-trigger" type="button" aria-haspopup="dialog"
       aria-label="Фильтры и экспорт" title="Фильтры и экспорт" @click="open">
-      <ActionIcon name="adjust" /> <strong v-if="count">{{ count }}</strong>
+      <ActionIcon name="adjust" /><span>Фильтры</span><strong v-if="count">{{ count }}</strong>
     </button>
     <DetailDialog v-model="visible" title="Фильтры и экспорт" wide>
       <form @submit.prevent="apply()">
@@ -84,8 +83,6 @@ function save(remove = false) {
         <label>Чат, @имя или ID<input v-model="draft.review.source" class="server-input" maxlength="120" /></label>
         <label>Отправлено с, UTC<input v-model="draft.review.start" type="date" class="server-input" /></label>
         <label>По дату включительно, UTC<input v-model="draft.review.end" type="date" class="server-input" /></label>
-        <label>Статус<select v-model="draft.review.status" class="ui-select"><option value="">Все статусы</option>
-          <option v-for="(label, id) in statuses" :key="id" :value="id">{{ label }}</option></select></label>
         <label>Метка<input v-model="draft.review.tag" class="server-input" maxlength="80" /></label>
         <label>Группировка<select v-model="draft.review.grouping" class="ui-select"><option value="">Все наблюдения</option>
           <option value="copies">Объединить дубли</option><option value="post">По публикации</option></select></label>
@@ -115,7 +112,10 @@ function save(remove = false) {
 </template>
 
 <style scoped>
-.filter-trigger { color: var(--accent); }
+.filter-trigger { gap: 6px; }
+@container telegram-panel (max-width: 55rem) {
+  .filter-trigger span { display: none; }
+}
 strong { color: var(--on-accent); background: var(--accent); padding: 0 6px; border-radius: 10px; }
 form { border-top: 1px solid var(--line); padding-top: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 8px; align-items: end; }
 form, .tools { margin-top: 16px; }

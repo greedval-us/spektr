@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import ActionIcon from '../../../shared/ActionIcon.vue';
 import DetailDialog from '../../../shared/DetailDialog.vue';
-import { computed, provide, ref, watch } from 'vue';
+import { computed, provide, ref } from 'vue';
 import type { Observation } from '../../../api/types.ts';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { matchTimestamp, matchesText as text } from '../../../resources/matches.js';
-import { statusLabel } from '../review.ts';
 import { avatarInitials, avatarOriginKey, avatarTone } from '../avatarCache.ts';
 import { matchAuthor } from '../authorProfile.ts';
 import AuthorCard from './AuthorCard.vue';
@@ -14,16 +13,17 @@ import ConversationView from './ConversationView.vue';
 import MatchDetails from './MatchDetails.vue';
 import MatchMessage from './MatchMessage.vue';
 
-const props = defineProps<{ item: Observation }>();
+const props = defineProps<{ item: Observation; reading: boolean }>();
 provide(avatarOriginKey, () => props.item);
 const profile = ref(false);
 const author = computed(() => matchAuthor(props.item));
-const emit = defineEmits<{ closed: [id: string]; saved: []; thread: [key: string] }>();
+const emit = defineEmits<{ read: [id: string, viewed: boolean]; saved: []; thread: [key: string] }>();
+const readLabel = computed(() => props.reading ? 'Сохраняем…' : props.item.viewed ? 'Отметить непрочитанным' : 'Прочитать');
 const preferences = usePreferencesStore();
 const color = computed(() => preferences.settings?.priorityColors?.[props.item.priority]);
 const timestamps = computed(() => [
+  { key: 'time', label: 'Опубликовано', value: props.item.sentAt },
   { key: 'found', label: 'Найдено', value: props.item.detectedAt },
-  { key: 'time', label: 'Отправлено', value: props.item.sentAt },
 ].map(time => ({ ...time, ...matchTimestamp(time.value) })));
 const entry = computed(() => props.item.review?.entry);
 const primary = computed(() => props.item.reasons.find(reason => reason.priority === props.item.priority)
@@ -32,10 +32,8 @@ const primary = computed(() => props.item.reasons.find(reason => reason.priority
 const conversation = ref(false);
 const opened = ref(false);
 const visited = ref(false);
-watch(opened, value => {
-  if (!value) emit('closed', props.item.id);
-});
 function showDetails() {
+  conversation.value = false;
   visited.value = true;
   opened.value = true;
 }
@@ -48,15 +46,8 @@ function selectRow() {
   <tr :data-match-id="item.id" class="match-row" :class="{ 'match-unread': item.viewed === false, 'match-open': opened, 'match-colored': !!color }"
     :style="color ? { '--priority-color': color } : undefined"
     @click="selectRow">
-    <td v-for="timestamp in timestamps" :key="timestamp.key" :class="'match-' + timestamp.key">
-      <time :datetime="timestamp.value">
-        <span class="time-label">{{ timestamp.label }}</span>
-        <span>{{ timestamp.clock }}</span>
-        <small>{{ timestamp.date }}</small>
-      </time>
-    </td>
     <td class="match-source">
-      <strong dir="auto" :title="item.chatTitle">{{ item.chatTitle || '—' }}</strong>
+      <strong dir="auto" :title="item.chatTitle"><span v-if="entry?.favorite" class="match-star" aria-label="Избранное">★ </span>{{ item.chatTitle || '—' }}</strong>
       <button type="button" class="match-author" aria-haspopup="dialog"
         :aria-label="'Об авторе · ' + author.sender" @click.stop="profile = true">
         <span class="match-avatar" :data-tone="avatarTone(author.senderId || author.sender)">
@@ -64,10 +55,11 @@ function selectRow() {
         </span>
         <small dir="auto" :title="author.sender">{{ author.sender }}</small>
       </button>
-      <button type="button" class="ui-button match-action" aria-haspopup="dialog"
-        @click.stop="conversation = true">К сообщению</button>
     </td>
     <td class="match-content">
+      <small v-if="item.review?.previousMatch || item.kind === 'comment'" class="match-kind">
+        {{ item.review?.previousMatch ? 'До правки' : text.comment }}
+      </small>
       <MatchMessage :item="item" :full="false" />
     </td>
     <td class="match-rule">
@@ -80,11 +72,23 @@ function selectRow() {
     <td class="match-rank">
       <span class="match-score" :aria-label="'Приоритет ' + item.priority">{{ item.priority }}</span>
     </td>
-    <td class="match-state">
-      <span v-if="entry" :title="entry.tag"><span v-if="entry.favorite" aria-label="Избранное">★ </span>{{ statusLabel(entry.status) }}</span>
-      <small>{{ item.review?.previousMatch ? 'До правки' : text[item.kind] }}</small>
+    <td v-for="timestamp in timestamps" :key="timestamp.key" :class="'match-' + timestamp.key">
+      <span class="time-label">{{ timestamp.label }}</span>
+      <time :datetime="timestamp.value">
+        <span>{{ timestamp.clock }}</span>
+        <small>{{ timestamp.date }}</small>
+      </time>
     </td>
     <td class="match-toggle">
+      <button type="button" class="ui-button match-read" :title="readLabel"
+        :aria-label="readLabel + ' · ' + (item.chatTitle || item.id)" :aria-busy="reading"
+        :disabled="reading" @click.stop="emit('read', item.id, !item.viewed)">
+        <ActionIcon :name="item.viewed ? 'readAll' : 'read'" />
+      </button>
+      <button type="button" class="ui-button match-chat" aria-haspopup="dialog" title="Открыть переписку"
+        :aria-label="'Открыть переписку · ' + item.chatTitle" @click.stop="conversation = true">
+        <ActionIcon name="chat" />
+      </button>
       <button type="button" class="ui-button" aria-haspopup="dialog" title="Подробнее"
         :aria-label="'Подробнее · ' + (item.chatTitle || item.id)" @click.stop="showDetails">
         <ActionIcon name="expand" />
@@ -94,11 +98,11 @@ function selectRow() {
   <Teleport to="body">
     <AuthorCard v-if="profile" v-model="profile" :message="author" />
     <DetailDialog v-if="conversation" v-model="conversation" wide :title="item.chatTitle || 'Переписка'">
-      <ConversationView :capture="item.id" :account="item.account" />
+      <ConversationView :capture="item.id" :account="item.account" @details="showDetails" />
     </DetailDialog>
     <DetailDialog v-if="visited" :id="'match-details-' + item.id" v-model="opened" wide
       :title="item.chatTitle || 'Совпадение №' + item.id">
-      <MatchDetails :item="item" @saved="emit('saved')" @thread="opened = false; emit('thread', $event)" />
+      <MatchDetails :item="item" :active="opened" @saved="emit('saved')" @thread="opened = false; emit('thread', $event)" />
     </DetailDialog>
   </Teleport>
 </template>

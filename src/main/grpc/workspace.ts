@@ -17,10 +17,20 @@ export function readReviewFilter(filter: ReviewFilter) {
   return { account, source, start, end, status, tag, favorites, grouping, thread, senderId };
 }
 
-type Actions = Pick<MatchesApi, 'readConversation' | 'readAvatar' | 'readAttachment' | 'saveReview' | 'previewRules' | 'getActivity' | 'setPreferences' | 'requestBackup'>;
+type Actions = Pick<MatchesApi, 'readConversation' | 'resolveMatchLink' | 'readAvatar' | 'readAttachment' |
+  'saveReview' | 'previewRules' | 'getActivity' | 'setPreferences' | 'requestBackup'>;
 
 export function workspaceActions({ unary }: UnaryTransport): Actions {
   return {
+    async resolveMatchLink(input) {
+      if (!input || !isPositiveId(input.id) || (input.kind !== 'post' && input.kind !== 'comment')) {
+        throw TelegramError.invalidInput();
+      }
+      const { id, kind } = input;
+      const { url } = await unary('resolveMatchLink', { id, kind }, undefined, 30000);
+      if (!url || url.includes('?comment=') !== (kind === 'comment')) throw TelegramError.invalidResponse();
+      return { url };
+    },
     readConversation(input) {
       if (!input || !isPositiveId(input.id) || !Number.isInteger(input.cursor) || input.cursor < 0 ||
           input.cursor > 2147483647 || typeof input.newer !== 'boolean' || typeof input.wholeChat !== 'boolean') {

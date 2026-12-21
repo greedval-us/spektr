@@ -1,7 +1,9 @@
 import { nextTick, ref, shallowRef, type Ref } from 'vue';
+import { DesktopError } from '../../api/telegram.ts';
 import type { ConversationMessage, MatchesApi } from '../../api/types.ts';
+import { conversationNotice } from './conversationNotice.ts';
 
-type Direction = 'initial' | 'older' | 'newer';
+type Direction = 'initial' | 'switch' | 'older' | 'newer';
 
 export function useConversation(api: Pick<MatchesApi, 'readConversation'>, id: string, feed: Ref<HTMLElement | null>) {
   const items = shallowRef<ConversationMessage[]>([]);
@@ -11,23 +13,31 @@ export function useConversation(api: Pick<MatchesApi, 'readConversation'>, id: s
   const wholeChat = ref(false);
   const busy = ref(false);
   const failed = ref<Direction>();
+  const notice = ref('');
   const older = ref(0);
   const newer = ref(0);
 
   async function load(direction: Direction = 'initial') {
-    const initial = direction === 'initial';
+    const initial = direction === 'initial' || direction === 'switch';
+    const requestedChat = direction === 'switch' ? !wholeChat.value : wholeChat.value;
     const before = direction === 'older';
     const edge = before ? older : newer;
     if (busy.value || (!initial && !edge.value)) return;
     busy.value = true;
     failed.value = undefined;
+    notice.value = '';
     try {
       const page = await api.readConversation({
-        id, cursor: initial ? 0 : edge.value, newer: direction === 'newer', wholeChat: wholeChat.value,
+        id, cursor: initial ? 0 : edge.value, newer: direction === 'newer', wholeChat: requestedChat,
       });
       const element = feed.value;
       const height = element?.scrollHeight ?? 0;
       if (initial) {
+        // Older servers may return only neighbours for a deleted message.
+        if (!page.anchor || !page.items.some(message => message.id === page.anchor)) {
+          throw new DesktopError('Missing conversation anchor', 'NOT_FOUND');
+        }
+        wholeChat.value = requestedChat;
         anchor.value = page.anchor;
         discussion.value = page.discussion;
         post.value = page.post;
@@ -46,9 +56,11 @@ export function useConversation(api: Pick<MatchesApi, 'readConversation'>, id: s
       if (initial) {
         const target = element.querySelector<HTMLElement>('[aria-current]');
         if (target) target.scrollIntoView({ block: 'center' });
+        else element.scrollTop = 0;
       } else if (before) element.scrollTop += element.scrollHeight - height;
-    } catch {
+    } catch (error) {
       failed.value = direction;
+      notice.value = conversationNotice(error);
     } finally {
       busy.value = false;
     }
@@ -61,14 +73,5 @@ export function useConversation(api: Pick<MatchesApi, 'readConversation'>, id: s
     else if (el.scrollHeight - el.clientHeight - el.scrollTop < 100 && newer.value) void load('newer');
   }
 
-  function toggle() {
-    if (busy.value) return;
-    wholeChat.value = !wholeChat.value;
-    items.value = [];
-    post.value = null;
-    anchor.value = older.value = newer.value = 0;
-    void load();
-  }
-
-  return { items, post, anchor, discussion, wholeChat, busy, failed, older, newer, load, scroll, toggle };
+  return { items, post, anchor, discussion, wholeChat, busy, failed, notice, older, newer, load, scroll };
 }

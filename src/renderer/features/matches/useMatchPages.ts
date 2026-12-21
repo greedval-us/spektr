@@ -21,10 +21,12 @@ export function useMatchPages(store: ReturnType<typeof useMatchesStore>) {
     polling?.stop();
     const { sortBy, ascending, review, search } = store.filters;
     const heavy = sortBy || ascending || review?.grouping || search;
-    polling = createPagePolling(() => read(), cause => { error.value = cause.message || text.loadFailed; },
+    // New arrivals can push the open row off this page and unmount its dialog.
+    const poll = () => document.querySelector('dialog:modal') ? undefined : read();
+    polling = createPagePolling(poll, cause => { error.value = cause.message || text.loadFailed; },
       heavy ? workspacePolling.unreadIntervalMs : workspacePolling.intervalMs);
-    if (delay) debounce = setTimeout(() => polling.refresh(), delay);
-    else void polling.refresh();
+    if (delay) debounce = setTimeout(() => refresh(), delay);
+    else void refresh();
   }
 
   function apply(changes: Parameters<typeof store.setFilters>[0], delay = 0) {
@@ -54,7 +56,7 @@ export function useMatchPages(store: ReturnType<typeof useMatchesStore>) {
 export function useBackgroundMatchPages(store: ReturnType<typeof useMatchesStore>) {
   let stopped = false;
 
-  // Only the mounted table observes read receipts. Poll other pages sequentially.
+  // Poll other pages sequentially to avoid a burst of requests.
   const background = createPagePolling(async () => {
     for (const tab of store.tabs) {
       if (stopped) break;

@@ -32,8 +32,10 @@ export type { ReviewFilter, ReviewInput, WorkspaceSettings, ActivityPage };
 
 export type { ConversationPage };
 export type ConversationMessage = ConversationPage['items'][number];
+export type MatchLinkKind = 'post' | 'comment';
 
 export interface MatchesApi {
+  resolveMatchLink(input: { id: string; kind: MatchLinkKind }): Promise<{ url: string }>;
   readConversation(input: { id: string; cursor: number; newer: boolean; wholeChat: boolean }): Promise<ConversationPage>;
   readAvatar(input: { id: string; key: string }): Promise<{ base64: string; avatarKey?: string }>;
   readAttachment(input: { id: string; messageId: number; photo: boolean }): Promise<{ base64: string }>;
@@ -47,5 +49,6 @@ export interface MatchesApi {
   getFilteredMatchUnreadCount(input: MatchPageQuery): Promise<{ count: string }>;
   markFilteredMatchesViewed(input: MatchPageQuery): Promise<EmptyReply>;
   markMatchesViewed(input: { ids: string[] }): Promise<{ count: string }>;
+  markMatchesUnread(input: { ids: string[] }): Promise<{ count: string }>;
   openTelegramLink(url: string): Promise<void>;
 }

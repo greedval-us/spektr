@@ -52,7 +52,7 @@ try {
   } finally {
     await server.close();
   }
-  if (conversationOnly) console.log('Electron проверил переход к сообщению и переключение на группу.');
+  if (conversationOnly) console.log('Electron проверил переход к сообщению, переключение на группу и проверку ссылок Telegram.');
   else console.log('Electron проверил настройки, автоподключение, сессии, группы, правила и ленту совпадений.');
 } finally {
   rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
