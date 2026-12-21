@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 export function matchFeedHandlers(token) {
   const post = { id: '41', account: 'reader', chatTitle: 'Городской канал', sender: 'Редактор',
-    text: 'Встреча в библиотеке', sentAt: '2026-12-08T16:00:00Z', kind: 'message', priority: 2,
+    text: 'Встреча в библиотеке', detectedAt: '2026-12-09T12:34:56Z', sentAt: '2026-12-08T16:00:00Z', kind: 'message', priority: 2,
     postUrl: 'https://t.me/c/721/41', reasons: [{ kind: 'phrase', value: 'встреча', matchedText: 'Встреча',
       priority: 2, collection: 'Афиша' }] };
   const comment = { ...post, id: '55', kind: 'comment', sender: 'Ольга', text: 'Запишите меня на встречу. До встречи!',
@@ -43,9 +43,27 @@ export function matchFeedHandlers(token) {
       authorize(call);
       done(null, { settings: { alerts: true, errors: true, revision: '0' }, backupState: 'idle' });
     },
+    getFilteredMatchUnreadCount(call, done) {
+      authorize(call);
+      const { search, kind, collection, minPriority } = call.request;
+      const rows = [comment, post, older].filter(row => !viewed.has(row.id) &&
+        (!kind || row.kind === kind) && row.text.toLowerCase().includes(search.toLowerCase()) &&
+        row.reasons.some(reason => (!collection || reason.collection === collection) &&
+          reason.priority >= Number(minPriority || 0)));
+      done(null, { count: String(rows.length) });
+    },
     getMatchUnreadCount(call, done) {
       authorize(call);
       done(null, unread());
+    },
+    markFilteredMatchesViewed(call, done) {
+      authorize(call);
+      assert.equal(call.request.search, 'длинное');
+      assert.equal(call.request.unreadOnly, true);
+      assert.equal(call.request.beforeId || '', '');
+      assert.equal(call.request.limit || 0, 0);
+      viewed.add(older.id);
+      done(null, {});
     },
     markMatchesViewed(call, done) {
       authorize(call);
@@ -56,6 +74,7 @@ export function matchFeedHandlers(token) {
       authorize(call);
       const { request } = call;
       const matches = row =>
+      (!request.unreadOnly || !viewed.has(row.id)) &&
       (!request.kind || row.kind === request.kind) &&
       (!request.search || row.text.toLowerCase().includes(request.search.toLowerCase())) &&
       row.reasons.some(reason => (!request.collection || request.collection === reason.collection) &&

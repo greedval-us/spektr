@@ -1,111 +1,101 @@
 import { useMatchesApi } from '../../../api/desktop.ts';
 import { defineStore } from 'pinia';
 import { computed, shallowRef } from 'vue';
-import type { MatchesApi, MatchPageQuery, Observation } from '../../../api/types.ts';
-import { matchFeed } from '../../../config/workspace.js';
-import { useCollectionDirectory } from '../../../shared/collectionDirectory.ts';
-import { reconcileRows, sameFields } from '../../../shared/reconcileRows.ts';
-import { pageCursors, type PageDirection } from '../../../shared/cursorPagination.ts';
+import { createMatchPage, type MatchTabSettings } from './matchPage.ts';
+import { useTabUnread } from './tabUnread.ts';
 import { useMatchViews } from './matchViews.ts';
 
-export type MatchFilters = Pick<MatchPageQuery, 'review' | 'sortBy' | 'ascending'> &
-  Required<Omit<MatchPageQuery, 'review' | 'sortBy' | 'ascending' | 'beforeId' | 'limit' | 'knownCollectionsVersion'>>;
-const initialFilters: MatchFilters = Object.freeze({ search: '', kind: '', collection: '', minPriority: '' });
-
-function applyViews(rows: Observation[], acknowledged: ReadonlySet<string>) {
-  return rows.map(item => acknowledged.has(item.id) ? { ...item, viewed: true } : item);
-}
-
-function sameObservation(item: Observation, old: Observation) {
-  if (!sameFields(item, old, 'reasons')) return false;
-  if (item.reasons === old.reasons) return true;
-  return item.reasons?.length === old.reasons?.length && item.reasons.every((reason, index) => {
-    const prior = old.reasons[index];
-    return prior && sameFields(reason, prior);
-  });
-}
+export type { MatchFilters } from './matchPage.ts';
 
 export const useMatchesStore = defineStore('matches', () => {
   const api = useMatchesApi();
-  const filters = shallowRef(initialFilters);
-  const items = shallowRef<Observation[]>([]);
-  const directory = useCollectionDirectory<string>();
-  const cursors = shallowRef(['']);
-  const nextBeforeId = shallowRef('');
-  const loaded = shallowRef(false);
-  const loading = shallowRef(false);
-  const pageNumber = computed(() => cursors.value.length);
-  let requestId = 0;
-  let activeRead: ReturnType<MatchesApi['listMatches']> | undefined;
-  let viewedDuringRead: Set<string> | undefined;
-  const views = useMatchViews(acknowledged => {
-    for (const id of acknowledged) viewedDuringRead?.add(id);
-    items.value = applyViews(items.value, acknowledged);
+  const storageError = shallowRef('');
+  let serial = 1;
+  const active = shallowRef(createMatchPage(api, serial));
+  const tabs = shallowRef([active.value]);
+  const views = useMatchViews(ids => {
+    for (const tab of tabs.value) tab.acknowledge(ids);
+    unread.invalidate();
   });
 
-  function clearPage() {
-    ++requestId;
-    viewedDuringRead = undefined;
-    items.value = [];
-    cursors.value = [''];
-    nextBeforeId.value = '';
-    loaded.value = loading.value = false;
+  const unread = useTabUnread(api, () => tabs.value, () => views.unreadCount.value);
+
+  async function refreshCounts() {
+    await Promise.all([views.readUnreadCount(), unread.refresh()]);
   }
 
-  function setFilters(changes: Partial<MatchFilters>) {
-    views.clearQueued();
-    filters.value = { ...filters.value, ...changes };
-    clearPage();
+  function select(id: number) {
+    const tab = tabs.value.find(page => page.id === id);
+    if (tab) active.value = tab;
+  }
+
+  function add() {
+    const source = active.value;
+    const tab = createMatchPage(api, ++serial, { ...source.filters });
+    tab.resize(source.pageSize);
+    let number = tabs.value.length + 1;
+    while (tabs.value.some(page => page.title === 'Вкладка ' + number)) number++;
+    tab.title = 'Вкладка ' + number;
+    tabs.value = [...tabs.value, tab];
+    active.value = tab;
+  }
+
+  function close(id: number) {
+    const index = tabs.value.findIndex(page => page.id === id);
+    if (index < 0 || tabs.value.length === 1) return;
+    tabs.value[index]?.dispose();
+    tabs.value = tabs.value.filter(page => page.id !== id);
+    if (active.value.id === id) active.value = tabs.value[Math.min(index, tabs.value.length - 1)]!;
   }
 
   function reset() {
+    storageError.value = '';
     views.reset();
-    activeRead = undefined;
-    filters.value = initialFilters;
-    directory.reset();
-    clearPage();
+    for (const tab of tabs.value) tab.dispose();
+    active.value = createMatchPage(api, ++serial);
+    active.value.title = 'Вкладка 1';
+    tabs.value = [active.value];
+  }
+
+  function restore(settings: MatchTabSettings[], selected: number) {
+    const pages = settings.map(tab => createMatchPage(api, ++serial, tab.filters, tab));
+    const current = pages[selected] ?? pages[0];
+    if (!current) return;
+    for (const tab of tabs.value) tab.dispose();
+    tabs.value = pages;
+    active.value = current;
+  }
+
+  async function markAllViewed() {
+    const source = active.value;
+    const filters = source.filters;
+    await api.markFilteredMatchesViewed({ ...filters, unreadOnly: true });
+    if (!tabs.value.includes(source)) return;
+    unread.invalidate();
+    void views.readUnreadCount().catch(() => {});
+    // Refresh overlapping tabs from the server, without guessing which of their rows matched.
+    for (const page of tabs.value) {
+      if (page !== active.value) void page.readPage().catch(() => {});
+    }
   }
 
   function markVisible(ids: string[]) {
     const visible = new Set(ids);
-    const unread = items.value.filter(item => item.viewed === false && visible.has(item.id));
+    const unread = active.value.items.filter(item => item.viewed === false && visible.has(item.id));
     return views.mark(unread.map(item => item.id));
   }
 
-  async function readPage(direction: PageDirection = 'current') {
-    const id = ++requestId;
-    loading.value = true;
-    // Only the latest filter can start a request after the active RPC settles.
-    if (activeRead) await activeRead.catch(() => {});
-    if (id !== requestId) return;
-    // A list response can arrive after a newer successful view acknowledgement.
-    const acknowledged = new Set<string>();
-    viewedDuringRead = acknowledged;
-    const path: string[] = pageCursors(cursors.value, direction, nextBeforeId.value);
-    let reading: typeof activeRead;
-    try {
-      reading = activeRead = Promise.resolve(api.listMatches({
-        ...filters.value, beforeId: path.at(-1) ?? '', limit: matchFeed.pageSize,
-        ...directory.query(),
-      }));
-      const result = await reading;
-      if (id !== requestId) return;
-      items.value = reconcileRows(applyViews(result.items, acknowledged), items.value, item => item.id, sameObservation);
-      directory.apply(result);
-      nextBeforeId.value = result.nextBeforeId;
-      cursors.value = path;
-      loaded.value = true;
-    } catch (error) {
-      if (id === requestId) throw error;
-    } finally {
-      if (activeRead === reading) activeRead = undefined;
-      if (id === requestId) {
-        viewedDuringRead = undefined;
-        loading.value = false;
-      }
-    }
-  }
-
-  return { filters, items, collections: directory.collections, nextBeforeId, pageNumber, loaded, loading,
-    unreadCount: views.unreadCount, readUnreadCount: views.readUnreadCount, readPage, markVisible, setFilters, reset };
+  return { storageError, active, tabs, select, add, close, reset, restore, markVisible, markAllViewed,
+    tabCount: unread.count, startTabCounts: unread.start, refreshCounts, invalidateTabCounts: unread.invalidate,
+    unreadCount: views.unreadCount, readUnreadCount: views.readUnreadCount,
+    filters: computed(() => active.value.filters), items: computed(() => active.value.items),
+    collections: computed(() => active.value.collections), pageNumber: computed(() => active.value.pageNumber),
+    nextBeforeId: computed(() => active.value.nextBeforeId), loading: computed(() => active.value.loading),
+    loaded: computed(() => active.value.loaded),
+    readPage: (direction?: Parameters<typeof active.value.readPage>[0]) => active.value.readPage(direction),
+    setFilters: (changes: Parameters<typeof active.value.setFilters>[0]) => {
+      views.clearQueued();
+      active.value.setFilters(changes);
+    },
+  };
 });

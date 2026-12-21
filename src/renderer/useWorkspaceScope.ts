@@ -1,6 +1,7 @@
 import type { Access } from './api/types.ts';
 import { computed, watch } from 'vue';
 import { serverAddress } from '../shared/serverAddress.js';
+import { bindMatchTabs } from './features/matches/matchTabStorage.ts';
 import { useMatchesStore } from './features/matches/stores/matches.ts';
 import { useRulesStore } from './features/rules/stores/rules.ts';
 import { useSessionsStore } from './features/sessions/stores/sessions.ts';
@@ -19,15 +20,16 @@ export function useWorkspaceScope(readAccess: () => Access | null) {
     const access = readAccess();
     return access?.ip ? JSON.stringify(serverAddress(access)) : '';
   });
-  watch([endpoint, () => Boolean(readAccess()?.configured)], ([key, authorized], [oldKey]) => {
-    if (key !== oldKey) targetImport.reset();
-    if (key !== oldKey || !authorized) {
+  watch([endpoint, () => Boolean(readAccess()?.configured)], ([key, authorized], [oldKey], onCleanup) => {
+    if (oldKey !== undefined && key !== oldKey) targetImport.reset();
+    if (oldKey !== undefined && (key !== oldKey || !authorized)) {
       matches.reset();
       sessions.reset();
       rules.reset(key === oldKey);
       sessionTargets.reset();
       queue.reset();
     }
-  }, { flush: 'sync' });
+    if (authorized && key) onCleanup(bindMatchTabs(matches, key));
+  }, { immediate: true, flush: 'sync' });
   return endpoint;
 }

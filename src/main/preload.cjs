@@ -16,7 +16,8 @@ const actions = {
   getDictionary: 'none', saveDictionaryEntry: 'input', dictionarySnapshot: 'input',
   deleteRule: 'input', saveCollection: 'input', deleteCollection: 'input',
   saveReview: 'input', previewRules: 'input', getActivity: 'none', setPreferences: 'input', requestBackup: 'none',
-  listMatches: 'input', openTelegramLink: 'input', markMatchesViewed: 'input',
+  listMatches: 'input', getFilteredMatchUnreadCount: 'input', markFilteredMatchesViewed: 'input',
+  openTelegramLink: 'input', markMatchesViewed: 'input',
   previewSessionCleanup: 'input', cleanSession: 'input', getSessionCleanup: 'input',
 };
 /** @param {string} action */

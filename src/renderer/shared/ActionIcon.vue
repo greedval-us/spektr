@@ -1,5 +1,9 @@
 <script setup lang="ts">
 const paths = {
+  unread: 'M13 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6M3 7l9 6 5-3.3M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  readAll: 'M2 12l5 5L17 6M11 15l2 2L23 6',
+  add: 'M12 5v14M5 12h14',
+  edit: 'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5ZM14 6l4 4',
   close: 'M6 6l12 12M18 6 6 18',
   refresh: 'M20 10a8 8 0 1 0-1 6M20 4v6h-6',
   chart: 'M3 3v17h18M8 15v-4m5 4V6m5 9V9',

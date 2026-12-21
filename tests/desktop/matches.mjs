@@ -126,14 +126,19 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
       document.body.dataset.exportResult), format);
   }
   assert.equal(await evaluate(() => document.querySelector('#matches-kind').checkVisibility()), true);
+  const applyFilters = () => click('.advanced form .action-primary');
   await fill('#matches-kind', 'comment');
-  await settle(() => document.querySelector('.filter-trigger strong')?.textContent === '1');
   await click('.advanced .dialog-dismiss');
+  await click('.filter-trigger');
+  assert.equal(await evaluate(() => document.querySelector('#matches-kind').value), '');
+  await fill('#matches-kind', 'comment');
+  await applyFilters();
+  await settle(() => document.querySelector('.filter-trigger strong')?.textContent === '1');
   assert.equal(await evaluate(() => document.querySelector('#matches-kind').checkVisibility()), false);
   await click('.filter-trigger');
   await settle(() => !!document.querySelector('[data-match-id="55"]') && !document.querySelector('[data-match-id="41"]'));
   await fill('#matches-collection', 'Контакты');
-  await click('.advanced .dialog-dismiss');
+  await applyFilters();
   await fill('#matches-search', 'библиотеке');
   const empty = () => settle(() => [...document.querySelectorAll('main [role="status"]')].some(el =>
     el.textContent.includes('По выбранным условиям совпадений нет.')));
@@ -142,24 +147,53 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
   await click('.filter-trigger');
   await fill('#matches-priority', '9');
+  await applyFilters();
   await empty();
+  await click('.filter-trigger');
   await fill('#matches-priority', '8');
-  await click('.advanced .dialog-dismiss');
+  await applyFilters();
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
   await resizeTo(480, 640);
   assert.equal(await evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await badge('1');
+  assert.equal(await evaluate(() => document.querySelector('.match-found time').dateTime), '2026-12-09T12:34:56Z');
+  await click('.match-tabs > .action-button');
+  await fill('.match-size select', '100');
+  await fill('#matches-search', 'другое');
+  await empty();
+  await click('.match-tabs .tab-name');
+  await settle(() => document.querySelector('#matches-search').value === 'запишите' &&
+    document.querySelector('.match-size select').value === '25' && !!document.querySelector('[data-match-id="55"]'));
+  await click('.match-tabs div:nth-child(2) .tab-name');
+  await settle(() => document.querySelector('.match-size select').value === '100');
+  await click('.match-tabs .selected button:last-child');
   await fill('#matches-search', '');
   await click('.filter-trigger');
   await click('.advanced form button[type="button"]');
   await settle(() => !document.querySelector('.filter-trigger strong') && !document.querySelector('#matches-kind').value &&
     !document.querySelector('#matches-collection').value && !document.querySelector('#matches-priority').value);
   if (await evaluate(() => !!document.querySelector('.advanced dialog[open]'))) await click('.advanced .dialog-dismiss');
+  await click('.match-tabs > .action-button');
+  await fill('#matches-search', 'длинное');
+  await settle(() => document.querySelector('.match-tabs .selected .tab-unread')?.textContent === '1');
+  await click('.unread-toggle');
+  await settle(() => document.querySelector('.unread-toggle').getAttribute('aria-pressed') === 'true');
+  await click('.mark-all');
+  await click('.read-actions .dialog-dismiss');
+  await badge('1');
+  await click('.mark-all');
+  await click('.read-actions .action-primary');
+  await badge('0');
+  await settle(() => document.querySelector('.match-tabs .selected .tab-unread')?.textContent === '0');
+  await click('.match-tabs .tab-name');
+  assert.equal(await evaluate(() => document.querySelector('.unread-toggle').getAttribute('aria-pressed')), 'false');
   await settle(() => document.querySelector('[data-matches-page="next"]')?.disabled === false);
   await click('[data-matches-page="next"]');
   await settle(() => !!document.querySelector('[data-match-id="22"]'));
   await evaluate(() => document.querySelector('[data-match-id="22"]').scrollIntoView({ block: 'center' }));
   await badge('0');
+  await settle(() => document.querySelector('.match-tabs div:not(.selected) .tab-unread')?.textContent === '0');
+  await click('.match-tabs div:not(.selected) button:last-child');
   assert.ok(await evaluate(() => {
     const preview = document.querySelector('[data-match-id="22"] .match-preview');
     return preview.clientHeight <= Math.ceil(parseFloat(getComputedStyle(preview).lineHeight) * 2);
@@ -178,6 +212,14 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
   await click('.match-order button');
   await settle(() => document.querySelector('[data-match-id]')?.dataset.matchId === '41');
+  await click('.match-tabs > .action-button');
+  await click('.match-tabs [aria-label="Переименовать вкладку"]');
+  await fill('.match-tabs input', 'Новости');
+  await evaluate(() => document.querySelector('.match-tabs input').blur());
+  await fill('.match-size select', '50');
+  await fill('#matches-search', 'библиотеке');
+  await settle(() => document.querySelector('.match-tabs .selected .tab-name')?.textContent === 'Новости' &&
+    document.querySelector('[data-match-id]')?.dataset.matchId === '41');
   for (let i = 0; i < 70 && received.length < 2; i++) await new Promise(resolve => setTimeout(resolve, 100));
   assert.deepEqual(received, ['sound', { body: 'Сработок: 2 · Максимальный приоритет: 8', silent: true }]);
 }

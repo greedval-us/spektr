@@ -50,3 +50,19 @@ export function useMatchPages(store: ReturnType<typeof useMatchesStore>) {
 
   return { error, filter, refresh, apply };
 }
+
+export function useBackgroundMatchPages(store: ReturnType<typeof useMatchesStore>) {
+  let stopped = false;
+
+  // Only the mounted table observes read receipts. Poll other pages sequentially.
+  const background = createPagePolling(async () => {
+    for (const tab of store.tabs) {
+      if (stopped) break;
+      if (tab === store.active || tab.loading || !store.tabs.includes(tab)) continue;
+      // Activation retries failed reads with foreground error reporting.
+      await tab.readPage().catch(() => {});
+    }
+  }, () => {}, workspacePolling.unreadIntervalMs);
+  onMounted(() => void background.refresh());
+  onBeforeUnmount(() => { stopped = true; background.stop(); });
+}
