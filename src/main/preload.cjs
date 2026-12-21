@@ -16,6 +16,7 @@ const actions = {
   getDictionary: 'none', saveDictionaryEntry: 'input', dictionarySnapshot: 'input',
   deleteRule: 'input', saveCollection: 'input', deleteCollection: 'input',
   saveReview: 'input', previewRules: 'input', getActivity: 'none', setPreferences: 'input', requestBackup: 'none',
+  readConversation: 'input', readAttachment: 'input', readAvatar: 'input',
   listMatches: 'input', getFilteredMatchUnreadCount: 'input', markFilteredMatchesViewed: 'input',
   openTelegramLink: 'input', markMatchesViewed: 'input',
   previewSessionCleanup: 'input', cleanSession: 'input', getSessionCleanup: 'input',

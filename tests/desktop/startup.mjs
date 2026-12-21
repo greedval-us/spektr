@@ -21,10 +21,15 @@ async function launch(phase, profile, extraEnv = {}) {
   assert.match(result.stdout, /SPEKTR_WINDOW_READY/, phase);
 }
 
+const conversationOnly = process.argv.includes('--conversation');
+if (conversationOnly) env.SPEKTR_TEST_CONVERSATION = '1';
+
 try {
-  await launch('initial', 'profile');
-  await launch('restart', 'profile');
-  await launch('telegram', 'telegram');
+  if (!conversationOnly) {
+    await launch('initial', 'profile');
+    await launch('restart', 'profile');
+    await launch('telegram', 'telegram');
+  }
 
   const server = await startRememberedServer();
   try {
@@ -36,16 +41,19 @@ try {
     assert.equal(savedSettings.includes(server.token), false, 'В настройках не должно быть открытого токена.');
     const beforeRestore = server.accessRequests();
     await launch('matches', 'remember');
-    await launch('remember-restore', 'remember');
-    assert.equal(server.accessRequests(), beforeRestore, 'После перезапуска повторное подтверждение не требуется.');
-    const beforeRestart = server.calls();
-    await launch('remember-forgotten', 'remember');
-    assert.equal(server.calls(), beforeRestart, 'После отключения клиент не должен обращаться к прежнему серверу.');
-    assert.equal(server.accessRequests(), beforeRestore, 'После отключения автоматическая выдача доступа прекращается.');
+    if (!conversationOnly) {
+      await launch('remember-restore', 'remember');
+      assert.equal(server.accessRequests(), beforeRestore, 'После перезапуска повторное подтверждение не требуется.');
+      const beforeRestart = server.calls();
+      await launch('remember-forgotten', 'remember');
+      assert.equal(server.calls(), beforeRestart, 'После отключения клиент не должен обращаться к прежнему серверу.');
+      assert.equal(server.accessRequests(), beforeRestore, 'После отключения автоматическая выдача доступа прекращается.');
+    }
   } finally {
     await server.close();
   }
-  console.log('Electron проверил настройки, автоподключение, сессии, группы, правила и ленту совпадений.');
+  if (conversationOnly) console.log('Electron проверил переход к сообщению и переключение на группу.');
+  else console.log('Electron проверил настройки, автоподключение, сессии, группы, правила и ленту совпадений.');
 } finally {
   rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

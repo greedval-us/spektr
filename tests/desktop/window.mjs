@@ -173,7 +173,7 @@ async function checkWindow(window) {
   if (launch === 'join-to-feed') return checkJoinToFeed(ui);
   if (launch.startsWith('remember-')) {
     await checkRememberedConnection(ui, launch);
-    if (launch === 'remember-connect') await checkRules(ui);
+    if (launch === 'remember-connect' && !process.env.SPEKTR_TEST_CONVERSATION) await checkRules(ui);
     return;
   }
   await click('button[aria-label="Настройки"]');

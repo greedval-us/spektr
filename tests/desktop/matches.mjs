@@ -13,6 +13,54 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => !!document.querySelector('[data-match-id="41"]'), null, 12000);
   // The server exposes the comment on the next request without any user action.
   await settle(() => !!document.querySelector('[data-match-id="55"]'), null, 16000);
+  await settle(() => document.querySelector('[data-match-id="55"] .match-author img.ready')?.naturalWidth === 1);
+  assert.equal(await evaluate(() => document.querySelector('[data-match-id="41"] .match-author .portrait').textContent.trim()), 'Р');
+  // Inspect the exact clipboard payloads without replacing the desktop user's clipboard.
+  await evaluate(() => {
+    window.copiedValues = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: async value => window.copiedValues.push(value) },
+    });
+  });
+  try {
+    for (const target of ['.match-avatar', 'small']) {
+      await click('[data-match-id="55"] .match-author ' + target);
+      await settle(() => document.querySelector('.author-card:modal')?.textContent.includes('@olga_city'));
+      assert.equal(await evaluate(() => document.querySelectorAll('dialog:modal').length), 1);
+      await click('.author-card [aria-label="Копировать Telegram ID"]');
+      await click('.author-card [aria-label="Копировать имя пользователя"]');
+      await click('.author-card .dialog-dismiss');
+      await settle(() => !document.querySelector('dialog:modal'));
+    }
+    assert.deepEqual(await evaluate(() => window.copiedValues), ['90555', '@olga_city', '90555', '@olga_city']);
+  } finally {
+    await evaluate(() => { delete navigator.clipboard; delete window.copiedValues; });
+  }
+  await click('[data-match-id="41"] .match-author');
+  await settle(() => !!document.querySelector('.author-card:modal'));
+  assert.equal(await evaluate(() => document.querySelectorAll('.author-card dd button').length), 0);
+  await click('.author-card .dialog-dismiss');
+  await click('[data-match-id="55"] .match-source .match-action');
+  await settle(() => document.querySelector('dialog:modal article[aria-current]')?.textContent.includes('Запишите'));
+  assert.equal(await evaluate(() => document.querySelectorAll('dialog:modal article').length), 2);
+  await settle(() => document.querySelector('article[aria-current] .portrait img.ready')?.naturalWidth === 1);
+  assert.equal(await evaluate(() => document.querySelector('article .portrait').textContent.trim()), 'Р');
+  await click('article[aria-current] .author');
+  await settle(() => document.querySelector('.author-card .portrait img.ready')?.naturalWidth === 1);
+  await settle(() => document.querySelector('.author-card')?.textContent.includes('@olga_city'));
+  assert.ok(await evaluate(() => document.querySelector('.author-card').textContent.includes('90555')));
+  await click('.author-card .dialog-dismiss');
+  await click('dialog:modal .bar button');
+  await settle(() => document.querySelectorAll('dialog:modal article').length === 1);
+  await click('dialog:modal .dialog-dismiss');
+  await click('[data-match-id="55"] .match-author');
+  await click('.author-card .author-matches');
+  await settle(() => document.querySelector('.match-tabs .selected .tab-name')?.textContent === '@olga_city'
+    && !!document.querySelector('[data-match-id="54"]'));
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('[data-match-id]')].map(row => row.dataset.matchId)), ['55', '54']);
+  await click('.match-tabs [aria-label="Закрыть @olga_city"]');
+  await settle(() => !!document.querySelector('[data-match-id="41"]'));
+  if (process.env.SPEKTR_TEST_CONVERSATION) return;
   const toggle = '[data-match-id="55"] .match-toggle button';
   assert.equal(await evaluate(() => !!document.querySelector('#match-details-55:modal')), false);
   assert.equal(await evaluate(() => document.querySelector('[data-match-id="55"] .match-extra').textContent), '+1');

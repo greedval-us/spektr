@@ -15,6 +15,25 @@ function setup(t, listMatches) {
 
 const page = (id, nextBeforeId = '') => ({ items: [{ id }], nextBeforeId, collections: ['Новости'] });
 
+test('sender tab starts with only the exact sender ID and preserves the source tab', async t => {
+  const requests = [];
+  const store = setup(t, async request => { requests.push(request); return page('10'); });
+  store.setFilters({ search: 'abc', kind: 'comment', unreadOnly: true, collection: 'x', minPriority: '50',
+    review: { ...defaults, source: 'restricted', account: 'A', grouping: 'post', thread: 'x' } });
+  const source = store.active;
+  const original = source.settings();
+  const senderId = '9007199254740995';
+  store.openSender(senderId, '@name');
+  await store.readPage();
+  assert.equal(store.tabs.length, 2);
+  assert.equal(store.active.title, '@name');
+  assert.deepEqual(store.filters, { search: '', kind: '', collection: '', minPriority: '', review: { ...defaults, senderId } });
+  assert.equal(requests[0].review.senderId, senderId);
+  assert.equal(requests[0].beforeId, '');
+  store.close(store.active.id);
+  assert.deepEqual(store.active.settings(), original);
+});
+
 test('polls keep the history cursor while changing filters restarts the feed with all server filters', async t => {
   const requests = [];
   const store = setup(t, async request => {
