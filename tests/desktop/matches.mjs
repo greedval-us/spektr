@@ -185,7 +185,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
         HTMLAnchorElement.prototype.click = original;
         document.body.dataset.exportResult = this.download.endsWith(extension) && this.href.startsWith('blob:') ? extension : 'invalid';
       };
-      const buttons = document.querySelectorAll('.advanced .tools:last-of-type button');
+      const buttons = document.querySelectorAll('.advanced .detail-content > .tools button');
       buttons[extension === 'xlsx' ? 0 : 1].click();
     }, format);
     await settle(extension => document.body.dataset.exportResult === extension ||
@@ -205,7 +205,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   assert.equal(await evaluate(() => document.querySelector('#matches-kind').checkVisibility()), false);
   await click('.filter-trigger');
   await settle(() => !!document.querySelector('[data-match-id="55"]') && !document.querySelector('[data-match-id="41"]'));
-  await fill('#matches-collection', 'Контакты');
+  await click('#matches-collection input[value="Контакты"]');
   await applyFilters();
   await fill('#matches-search', 'библиотеке');
   const empty = () => settle(() => [...document.querySelectorAll('main [role="status"]')].some(el =>
@@ -214,11 +214,8 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await fill('#matches-search', 'запишите');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
   await click('.filter-trigger');
-  await fill('#matches-priority', '9');
-  await applyFilters();
-  await empty();
-  await click('.filter-trigger');
-  await fill('#matches-priority', '8');
+  await click('#matches-collection input[value="Афиша"]');
+  assert.equal(await evaluate(() => document.querySelectorAll("#matches-collection input:checked").length), 2);
   await applyFilters();
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
   await resizeTo(480, 640);
@@ -239,9 +236,9 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await click('.match-tabs .selected button:last-child');
   await fill('#matches-search', '');
   await click('.filter-trigger');
-  await click('.advanced form button[type="button"]');
+  await click('.advanced form > button[type="button"]');
   await settle(() => !document.querySelector('.filter-trigger strong') && !document.querySelector('#matches-kind').value &&
-    !document.querySelector('#matches-collection').value && !document.querySelector('#matches-priority').value);
+    !document.querySelector('#matches-collection input:checked') && !document.querySelector('#matches-priority'));
   if (await evaluate(() => !!document.querySelector('.advanced dialog[open]'))) await click('.advanced .dialog-dismiss');
   await click('.match-tabs > .action-button');
   await fill('#matches-search', 'длинное');

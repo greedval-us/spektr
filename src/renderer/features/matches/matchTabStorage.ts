@@ -11,7 +11,7 @@ function readTab(value: unknown): MatchTabSettings | undefined {
   if (!validPreset(value)) return;
   const { name, filters } = value;
   const { history, pageSize } = value as MatchTabSettings;
-  const validHistory = !filters.review?.status && Array.isArray(history) && history[0] === '' &&
+  const validHistory = !filters.minPriority && !filters.review?.status && Array.isArray(history) && history[0] === '' &&
     history.every((beforeId, index) => !index || (typeof beforeId === 'string' && beforeId &&
       parseMatchPage({ sortBy: filters.sortBy ?? '', beforeId }).value));
   return { name, filters: restoreFilters(filters), history: validHistory ? history : [''],

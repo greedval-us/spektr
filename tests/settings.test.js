@@ -11,7 +11,7 @@ import { DEFAULT_GRPC_PORT } from '../src/shared/config/network.js';
 
 const defaults = {
   priorityAlerts: {}, matchOrder: { sortBy: '', ascending: false },
-  theme: 'system', hidden: false, priorityColors: {}, fontFamily: 'system', fontSize: 'standard', palette: 'blue',
+  visualStyle: 'standard', theme: 'system', hidden: false, priorityColors: {}, fontFamily: 'system', fontSize: 'standard', palette: 'blue',
 };
 
 function profile(t) {
@@ -273,9 +273,10 @@ test('appearance choices persist independently and unknown values fall back per 
   store.set('fontFamily', 'georgia');
   store.set('fontSize', 'large');
   store.set('palette', 'teal');
-  const saved = { ...defaults, fontFamily: 'georgia', fontSize: 'large', palette: 'teal' };
+  store.set('visualStyle', 'witcher');
+  const saved = { ...defaults, visualStyle: 'witcher', fontFamily: 'georgia', fontSize: 'large', palette: 'teal' };
   assert.deepEqual(createSettingsStore(dir).read(), saved);
-  writeFileSync(file, JSON.stringify({ ...saved, palette: 'future-palette', fontSize: 16 }));
+  writeFileSync(file, JSON.stringify({ ...saved, visualStyle: 'unknown', palette: 'future-palette', fontSize: 16 }));
   assert.deepEqual(store.read(), { ...defaults, fontFamily: 'georgia' });
   store.set('fontFamily', 'arial');
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).palette, 'future-palette');
@@ -288,7 +289,7 @@ test('unsupported settings and invalid types cannot overwrite the file', t => {
   const previous = readFileSync(file, 'utf8');
   for (const [key, value] of [
     ['theme', 'blue'], ['theme', null], ['collapsed', true], ['hidden', 0], ['other', true],
-    ['fontSize', 32], ['fontFamily', 'external'], ['palette', '#000'], ['databasePath', 'file'],
+    ['visualStyle', 'unknown'], ['fontSize', 32], ['fontFamily', 'external'], ['palette', '#000'], ['databasePath', 'file'],
     ['constructor', 'blue'], ['__proto__', true],
   ]) {
     assert.throws(() => store.set(key, value));

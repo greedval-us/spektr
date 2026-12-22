@@ -1,16 +1,18 @@
 <script setup lang="ts">
+import StylePicker from './StylePicker.vue';
 import type { Settings } from '../api/types.ts';
 import { FONT_FAMILIES, FONT_SIZES, PALETTES } from '../../shared/config/preferences.js';
 import { appearanceText } from '../resources/settings.js';
 
+const visualStyle = defineModel<Settings['visualStyle']>('visualStyle', { required: true });
 const fontFamily = defineModel<Settings['fontFamily']>('fontFamily', { required: true });
 const fontSize = defineModel<Settings['fontSize']>('fontSize', { required: true });
 const paletteChoice = defineModel<Settings['palette']>('palette', { required: true });
 </script>
 
 <template>
-  <section class="surface-panel text-preferences" aria-labelledby="preferences-heading">
-    <h2 id="preferences-heading" class="appearance-title">{{ appearanceText.title }}</h2>
+  <section class="surface-panel text-preferences" :aria-label="appearanceText.title">
+    <StylePicker v-model="visualStyle" />
     <div class="preference-list">
       <div class="preference-row">
         <label for="font-family" class="preference-label">{{ appearanceText.font }}</label>
@@ -36,7 +38,7 @@ const paletteChoice = defineModel<Settings['palette']>('palette', { required: tr
           </option>
         </select>
       </div>
-      <div class="preference-row palette-row">
+      <div v-if="visualStyle === 'standard'" class="preference-row palette-row">
         <span id="palette-label" class="preference-label">{{ appearanceText.palette }}</span>
         <select
           id="palette-choice"

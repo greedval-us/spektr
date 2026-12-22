@@ -3,8 +3,8 @@ export const appearanceText = {
   font: 'Шрифт',
   fontSize: 'Размер текста',
   palette: 'Палитра',
-  theme: 'Тема',
-  systemThemeHint: 'Системная тема следует за Windows.',
+  theme: 'Режим экрана',
+  systemThemeHint: 'Системный режим следует за Windows.',
 };
 
 export const preferenceErrors = {

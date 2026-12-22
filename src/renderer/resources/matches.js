@@ -5,10 +5,7 @@ export const matchesText = {
   allKinds: 'Все типы',
   message: 'Сообщение',
   comment: 'Комментарий',
-  minPriority: 'Приоритет от',
-  anyPriority: 'Любой',
   /** @param {number} minimum @param {number} maximum */
-  priorityHint: (minimum, maximum) => 'Введите целое число от ' + minimum + ' до ' + maximum + '.',
   source: 'Время и источник',
   content: 'Событие',
   reasons: 'Сработавшие правила',

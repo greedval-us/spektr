@@ -1,0 +1,133 @@
+:root {
+  --frame: var(--line);
+  --panel-art: none;
+  --button-relief: linear-gradient(#fff1, #00000004);
+  --table-head: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  --table-rule: var(--line);
+  --stripe: color-mix(in srgb, var(--accent) 2.5%, var(--surface));
+  --modal-head: linear-gradient(110deg, var(--accent-soft), var(--surface) 72%);
+  --veil: light-dark(#14294159, #030913a8);
+  --modal-shadow: 0 20px 72px #040a1b40;
+}
+:root[data-visual-style="imperium"] {
+  --canvas: light-dark(#e7e1d5, #121316);
+  --surface: light-dark(#faf6ea, #202023);
+  --sidebar: light-dark(#f4eddb, #1a1719);
+  --field: light-dark(#fffdf6, #141416);
+  --text: light-dark(#302620, #f5ebd8);
+  --muted: light-dark(#655847, #c5b9a6);
+  --line: light-dark(#cfbfa2, #524634);
+  --accent: light-dark(#805016, #edc379);
+  --preview-filter: sepia(.95) saturate(1.6);
+  --display-font: Georgia, serif;
+  --radius-control: 2px;
+  --radius-panel: 4px;
+  --landscape: url('../assets/imperium.svg?no-inline');
+  --texture: radial-gradient(ellipse at 75% 100%, #ab52231c, transparent 65%);
+  --frame: light-dark(#ab8750, #937044);
+  --panel-art: linear-gradient(90deg, transparent, #c5974d91, transparent) top / 100% 2px no-repeat;
+  --button-relief: linear-gradient(#caa26224, transparent 50%, #4f2e1621);
+  --table-head: light-dark(#efe4ce, #332a23);
+  --table-rule: var(--frame);
+  --modal-head: linear-gradient(110deg, #5e1e29, #341d23);
+  --veil: #13090999;
+  --modal-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--frame), 0 24px 80px #13090980;
+}
+:root[data-visual-style="witcher"] {
+  --canvas: light-dark(#dddcd6, #101717);
+  --surface: light-dark(#faf9f3, #1b2425);
+  --sidebar: light-dark(#efeee7, #131d1f);
+  --field: light-dark(#fffffc, #10191b);
+  --text: light-dark(#202b2c, #ebefea);
+  --muted: light-dark(#505f60, #acbdbd);
+  --line: light-dark(#bdc5c1, #3a494a);
+  --accent: light-dark(#942d25, #ff9786);
+  --preview-filter: grayscale(.8) hue-rotate(-55deg);
+  --trim: light-dark(#607374, #c7d5d3);
+  --display-font: "Palatino Linotype", Georgia, serif;
+  --radius-control: 5px;
+  --radius-panel: 7px;
+  --landscape: url('../assets/witcher.svg?no-inline');
+  --texture: radial-gradient(ellipse at 70% 100%, #71979036, transparent 70%);
+  --frame: light-dark(#889891, #546764);
+  --panel-art: linear-gradient(90deg, transparent, var(--trim), transparent) top / 96% 1px no-repeat;
+  --button-relief: linear-gradient(#90aca914, transparent 55%, #15393114);
+  --table-head: light-dark(#e4ebe6, #263335);
+  --table-rule: var(--frame);
+  --stripe: color-mix(in srgb, var(--trim) 5%, var(--surface));
+  --modal-head: linear-gradient(105deg, var(--table-head), var(--surface));
+  --veil: #091515a3;
+  --modal-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 4px var(--line), 0 24px 80px #06151680;
+}
+:root[data-visual-style="cyberpunk"] {
+  --canvas: light-dark(#e2eef1, #080f1d);
+  --surface: light-dark(#f7fcff, #111d2d);
+  --sidebar: light-dark(#edf9fa, #0d1526);
+  --field: light-dark(#fff, #071423);
+  --text: light-dark(#091c30, #e3f8ff);
+  --muted: light-dark(#39596d, #9db7c9);
+  --line: light-dark(#adc9d3, #274659);
+  --accent: light-dark(#006879, #52f4ee);
+  --preview-filter: hue-rotate(-45deg) saturate(1.8);
+  --trim: light-dark(#8a5600, #ffeb44);
+  --display-font: Consolas, monospace;
+  --radius-control: 2px;
+  --radius-panel: 3px;
+  --landscape: url('../assets/cyberpunk.svg?no-inline');
+  --grid-line: color-mix(in srgb, var(--accent) 5%, transparent);
+  --texture: linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 44px 44px;
+  --frame: light-dark(#719fab, #286076);
+  --panel-art: repeating-linear-gradient(120deg, var(--trim) 0 3px, transparent 3px 6px) right 14px top / 40px 3px no-repeat,
+    linear-gradient(90deg, var(--accent) 52px, transparent 52px) top / 100% 2px no-repeat;
+  --button-relief: linear-gradient(135deg, #35e5ee11, transparent 70%);
+  --table-head: light-dark(#d4eef3, #102c40);
+  --table-rule: var(--frame);
+  --modal-head: linear-gradient(110deg, var(--table-head), var(--surface));
+  --veil: #020d21a6;
+  --modal-shadow: 0 0 30px #00d8ff21, 0 24px 80px #02081780;
+}
+:root[data-visual-style]:not([data-visual-style="standard"]) {
+  --selected: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --segment: var(--field);
+  --control-hover: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --shadow-panel: none;
+  --shadow-control: inset 0 0 0 1px var(--line);
+}
+.page-content {
+  background: var(--landscape, none) right bottom / min(100%, 100rem) auto no-repeat,
+    var(--texture, linear-gradient(155deg, var(--accent-soft), transparent 46%)) var(--canvas);
+}
+.brand-name, .page-title {
+  font-family: var(--display-font, var(--ui-font));
+  letter-spacing: normal;
+}
+.brand-mark { color: var(--accent); }
+.appearance-preview { filter: var(--preview-filter, none); }
+:root[data-visual-style]:not([data-visual-style='standard']) :is(.segmented-control, .segment-option) {
+  border-radius: var(--radius-control);
+}
+:root[data-visual-style="imperium"] {
+  .nav-button[aria-current] { background: #702433; color: #fff1ce; box-shadow: inset 3px 0 #eac274; }
+  .nav-button[aria-current] .nav-icon { color: #f5cd81; }
+  .brand-name { font-variant: small-caps; letter-spacing: .08em; }
+}
+:root[data-visual-style="witcher"] {
+  .nav-button[aria-current] { box-shadow: inset 3px 0 #b74338; }
+  .nav-button .nav-icon { color: var(--trim); }
+  .brand-mark { color: var(--trim); }
+  .page-title { font-weight: 600; }
+
+}
+:root[data-visual-style="cyberpunk"] {
+  .brand-name { color: var(--accent); font-style: italic; letter-spacing: .05em; }
+  .nav-button[aria-current] { box-shadow: inset 3px 0 var(--trim); }
+  .nav-button[aria-current] .nav-icon { color: var(--trim); }
+  .nav-icon, .ui-button svg { stroke-linecap: square; stroke-linejoin: bevel; }
+  .match-table :is(time, .match-score), .tab-unread { font-family: var(--display-font); }
+}
+:root:is([data-visual-style="imperium"], [data-visual-style="witcher"]) .ui-button svg {
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  stroke-miterlimit: 3;
+}

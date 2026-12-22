@@ -19,7 +19,7 @@ const page = (id, nextBeforeId = '') => ({ items: [{ id }], nextBeforeId, collec
 test('sender tab starts with only the exact sender ID and preserves the source tab', async t => {
   const requests = [];
   const store = setup(t, async request => { requests.push(request); return page('10'); });
-  store.setFilters({ search: 'abc', kind: 'comment', unreadOnly: true, collection: 'x', minPriority: '50',
+  store.setFilters({ search: 'abc', kind: 'comment', unreadOnly: true, collections: ['x', 'Other'],
     review: { ...defaults, source: 'restricted', account: 'A', grouping: 'post', thread: 'x' } });
   const source = store.active;
   const original = source.settings();
@@ -28,7 +28,7 @@ test('sender tab starts with only the exact sender ID and preserves the source t
   await store.readPage();
   assert.equal(store.tabs.length, 2);
   assert.equal(store.active.title, '@name');
-  assert.deepEqual(store.filters, { search: '', kind: '', collection: '', minPriority: '', review: { ...defaults, senderId } });
+  assert.deepEqual(store.filters, { search: '', kind: '', collections: [], review: { ...defaults, senderId } });
   assert.equal(requests[0].review.senderId, senderId);
   assert.equal(requests[0].beforeId, '');
   store.close(store.active.id);
@@ -50,7 +50,7 @@ test('polls keep the history cursor while changing filters restarts the feed wit
   await store.readPage('previous');
   assert.equal(store.pageNumber, 1);
   await store.readPage('next');
-  const filters = { search: 'доклад', kind: 'comment', collection: 'Новости', minPriority: '0' };
+  const filters = { search: 'доклад', kind: 'comment', collections: ['Новости', 'Other'] };
   store.setFilters(filters);
   assert.deepEqual(store.items, []);
   await store.readPage();
@@ -86,14 +86,14 @@ test('changing server during a read clears the filters, history and collections'
   const access = shallowRef({ ip: 'server-a', port: 1234, configured: true });
   scope.run(() => useWorkspaceScope(() => access.value));
   t.after(() => scope.stop());
-  store.setFilters({ collection: 'Новости' });
+  store.setFilters({ collections: ['Новости', 'Other'] });
   await store.readPage();
   reply = old.promise;
   const reading = store.readPage('next');
   access.value = { ...access.value, ip: 'server-b' };
   old.reject(new Error('Старый сервер'));
   await reading;
-  assert.equal(store.filters.collection, '');
+  assert.deepEqual(store.filters.collections, []);
   assert.deepEqual(store.collections, []);
   assert.deepEqual(store.items, []);
   assert.equal(store.pageNumber, 1);
@@ -313,7 +313,7 @@ test('bulk read uses the current selection across pages without a cursor and blo
   api.getMatchUnreadCount = async () => ({ count: '3' });
   const first = store.active;
   store.add();
-  const filters = { kind: 'comment', collection: 'News', search: 'abc', minPriority: '7',
+  const filters = { kind: 'comment', collections: ['News', 'Other'], search: 'abc',
     review: { ...defaults, favorites: true, source: 'chat' } };
   store.setFilters(filters);
   await store.readPage();
@@ -467,7 +467,7 @@ test('match tabs restore the active query and cursor per connection without stor
   store.active.title = 'Comments';
   store.active.resize(100);
   const filters = { unreadOnly: true, review: { ...defaults, favorites: true, tag: 'news' }, search: 'second',
-    sortBy: '', ascending: false, kind: 'comment', collection: 'News', minPriority: '0' };
+    sortBy: '', ascending: false, kind: 'comment', collections: ['News', 'Other'] };
   store.setFilters(filters);
   await store.readPage();
   await store.readPage('next');

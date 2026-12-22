@@ -34,6 +34,23 @@ export async function checkAppearance({ evaluate, settle, click, waitForPage }, 
     return;
   }
 
+  const icons = new Set();
+  const surfaces = new Set();
+  const backgrounds = new Set();
+  for (const value of ['imperium', 'witcher', 'cyberpunk', 'standard']) {
+    await evaluate(visibleChoice, { name: 'visualStyle', value });
+    await settle(style => document.documentElement.dataset.visualStyle === style, value);
+    icons.add(await evaluate(() => document.querySelector('[data-page="matches"] svg path').getAttribute('d')));
+    const background = await evaluate(() => getComputedStyle(document.querySelector('.page-content')).backgroundImage);
+    assert.equal(background.includes('url('), value !== 'standard');
+    backgrounds.add(background);
+    surfaces.add(await evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--surface')));
+    assert.equal(await evaluate(() => !!document.querySelector('.palette-row')), value === 'standard');
+  }
+  assert.equal(icons.size, 4);
+  assert.equal(surfaces.size, 4);
+  assert.equal(backgrounds.size, 4);
+
   async function select(id, value) {
     await evaluate(changeSelect, [id, value]);
     await settle();

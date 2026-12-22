@@ -6,8 +6,8 @@ import { reconcileRows, sameFields } from '../../../shared/reconcileRows.ts';
 import { pageCursors, type PageDirection } from '../../../shared/cursorPagination.ts';
 
 export type MatchFilters = Pick<MatchPageQuery, 'review' | 'sortBy' | 'ascending' | 'unreadOnly'> &
-  Required<Pick<MatchPageQuery, 'search' | 'kind' | 'collection' | 'minPriority'>>;
-const initialFilters: MatchFilters = Object.freeze({ search: '', kind: '', collection: '', minPriority: '' });
+  Required<Pick<MatchPageQuery, 'search' | 'kind' | 'collections'>>;
+const initialFilters: MatchFilters = Object.freeze({ search: '', kind: '', collections: [] });
 
 function applyViews(rows: Observation[], changes: ReadonlyMap<string, boolean>, unreadOnly = false) {
   const updated = changes.size ? rows.map(item => {

@@ -72,8 +72,8 @@ watch(() => connection.access, state => {
 
 watchEffect(() => {
   if (!preferences.settings) return;
-  const { theme, fontFamily, fontSize, palette } = preferences.settings;
-  Object.assign(document.documentElement.dataset, { theme, fontFamily, fontSize, palette });
+  const { theme, fontFamily, fontSize, palette, visualStyle } = preferences.settings;
+  Object.assign(document.documentElement.dataset, { theme, fontFamily, fontSize, palette, visualStyle });
 });
 onMounted(() => Promise.all([preferences.load(), connection.start()]));
 onBeforeUnmount(connection.stop);

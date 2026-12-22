@@ -4,20 +4,21 @@ import { MatchFilterDraft } from '../src/renderer/features/matches/MatchFilterDr
 import { defaults } from '../src/renderer/features/matches/review.ts';
 
 test('editing and resetting a filter leave the applied query and exported snapshots intact', () => {
-  const initial = { search: 'query', kind: 'comment', minPriority: '0', collection: 'Work',
+  const initial = { search: 'query', kind: 'comment', collections: ['Work'],
     sortBy: 'detectedAt', review: { ...defaults, source: 'original' } };
   const draft = new MatchFilterDraft(initial);
-  draft.basic.minPriority = '8';
+  draft.basic.collections.push('News');
   Object.assign(draft.review, { source: ' @news ', start: '2026-02-02', end: '2026-02-01' });
-  assert.equal(draft.invalid, true);
+  assert.equal(draft.invalidDates, true);
   draft.review.end = draft.review.start;
-  assert.equal(draft.invalid, false);
+  assert.equal(draft.invalidDates, false);
   const saved = draft.snapshot();
+  draft.basic.collections.pop();
   draft.reset();
   assert.equal(saved.review.source, '@news');
-  assert.equal(saved.minPriority, '8');
+  assert.deepEqual(saved.collections, ['Work', 'News']);
   assert.equal(initial.review.source, 'original');
-  assert.equal(initial.minPriority, '0');
-  assert.deepEqual(draft.snapshot(), { search: '', collection: '', kind: '', minPriority: '',
+  assert.deepEqual(initial.collections, ['Work']);
+  assert.deepEqual(draft.snapshot(), { search: '', collections: [], kind: '',
     sortBy: 'detectedAt', review: defaults });
 });

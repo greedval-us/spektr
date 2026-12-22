@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from 'vue';
-import mark from '../assets/spektr.svg?no-inline';
+import StyleMark from '../shared/StyleMark.vue';
+import { usePreferencesStore } from '../stores/preferences.ts';
 import AppSidebar from './AppSidebar.vue';
 import type { PageId } from '../resources/navigation.ts';
 
+const preferences = usePreferencesStore();
 const props = defineProps<{ page: PageId; collapsed: boolean }>();
 const emit = defineEmits<{ navigate: [page: PageId]; 'update:collapsed': [value: boolean]; server: [] }>();
 const content = useTemplateRef<HTMLElement>('content');
@@ -57,7 +59,7 @@ function navigate(page: PageId) {
         </svg>
       </button>
       <div class="toolbar-brand" role="img" aria-label="Spektr">
-        <img class="brand-mark" :src="mark" alt="" />
+        <StyleMark class="brand-mark" :variant="preferences.settings?.visualStyle ?? 'standard'" />
         <span class="brand-name" aria-hidden="true">Spektr</span>
       </div>
     </header>

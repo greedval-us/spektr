@@ -2,6 +2,7 @@
 import { computed, ref, watch, useTemplateRef } from 'vue';
 import ActionIcon from '../../../shared/ActionIcon.vue';
 import { matchesText } from '../../../resources/matches.js';
+import { countQuery } from '../stores/tabUnread.ts';
 import { useMatchesStore } from '../stores/matches.ts';
 import { useBackgroundMatchPages } from '../useMatchPages.ts';
 import MatchReadActions from './MatchReadActions.vue';
@@ -30,7 +31,7 @@ function rename() {
         @blur="rename" @keydown.enter.prevent="rename" @keydown.esc="editing = false" />
       <button v-else class="ui-button tab-name" :title="tab.title" :aria-pressed="tab === store.active"
         @click="store.select(tab.id)">{{ tab.title }}</button>
-      <span class="tab-unread" :class="{ muted: !count || count === '0' }"
+      <span v-if="badges.length > 1 || countQuery(tab.filters)" class="tab-unread" :class="{ muted: !count || count === '0' }"
         :title="matchesText.unreadCount(count ?? '—')"
         :aria-label="matchesText.unreadCount(count ?? '—')">{{ count ?? '—' }}</span>
       <button v-if="tab === store.active && !editing" class="ui-button" aria-label="Переименовать вкладку"
@@ -46,8 +47,8 @@ function rename() {
 
 <style scoped>
 nav, nav div { display: flex; align-items: center; gap: 4px; }
-nav { flex-wrap: wrap; margin-bottom: 10px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-nav div { max-width: 100%; border-radius: 7px; color: var(--muted); }
+nav { flex-wrap: wrap; margin-bottom: 4px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+nav div { max-width: 100%; border-radius: var(--radius-control); color: var(--muted); }
 .selected { background: var(--accent-soft); color: var(--accent); }
 div button svg { width: 15px; height: 15px; }
 div button { padding: 6px; color: inherit; }
