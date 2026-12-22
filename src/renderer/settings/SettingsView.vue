@@ -26,7 +26,9 @@ const activeTab = defineModel<SettingsTab>('tab', { default: settingsTabs.genera
       :id="panelId(pages.settings.id, settingsTabs.general.id)" class="settings-grid"
       role="tabpanel" :aria-labelledby="tabId(pages.settings.id, settingsTabs.general.id)">
       <ThemePreferences :theme="preferences.settings.theme" @update:theme="preferences.setPreference('theme', $event)" />
-      <AppearancePreferences :font-family="preferences.settings.fontFamily"
+      <AppearancePreferences :visual-style="preferences.settings.visualStyle"
+        @update:visual-style="preferences.setPreference('visualStyle', $event)"
+        :font-family="preferences.settings.fontFamily"
         :font-size="preferences.settings.fontSize" :palette="preferences.settings.palette"
         @update:font-family="preferences.setPreference('fontFamily', $event)"
         @update:font-size="preferences.setPreference('fontSize', $event)"

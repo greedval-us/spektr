@@ -73,7 +73,7 @@ function measureSettings(tab) {
       ['Шрифт', document.getElementById('font-family')],
       ['Размер текста', document.getElementById('font-size')],
     ]) targets.set(name, el);
-    for (const [name, values] of [['theme', ['system', 'light', 'dark']], ['palette', ['blue', 'violet', 'teal', 'amber']]]) {
+    for (const [name, values] of [['visualStyle', ['standard', 'imperium', 'witcher', 'cyberpunk']], ['theme', ['system', 'light', 'dark']], ['palette', ['blue', 'violet', 'teal', 'amber']]]) {
       const select = document.getElementById(name + '-choice');
       if (visible(select)) {
         targets.set(name, select);

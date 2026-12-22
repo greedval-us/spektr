@@ -458,15 +458,17 @@ test('match history crosses the preload bridge with exact IDs, filters, reasons 
   await bridge.listMatches();
   const sorted = { ...query, sortBy: 'senderId', ascending: true, beforeId: JSON.stringify([id, id]) };
   await bridge.listMatches(sorted);
+  const collections = ['Жильё', 'Новости'];
+  await bridge.listMatches({ ...query, collection: '', collections });
   assert.deepEqual(requests, [{ ...query, knownCollectionsVersion: '' },
     { search: '', kind: '', collection: '', minPriority: '', beforeId: '', limit: 0, knownCollectionsVersion: '' },
-    { ...sorted, knownCollectionsVersion: '' }]);
+    { ...sorted, knownCollectionsVersion: '' }, { ...query, collections, knownCollectionsVersion: '' }]);
   for (const invalid of [null, { sortBy: 'bad' }, { ascending: 1 }, { beforeId: 5 }, { beforeId: '9223372036854775808' }, { kind: 'all' },
-    { collection: [] }, { search: 'bad\0text' }, { search: '\ud800' }, { minPriority: 0 },
+    { collection: [] }, { collections: [''] }, { collections: [1] }, { search: 'bad\0text' }, { search: '\ud800' }, { minPriority: 0 },
     { minPriority: '00' }, { minPriority: '2147483648' }, { limit: 101 }]) {
     await assert.rejects(bridge.listMatches(invalid), /данные|страницы/);
   }
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 4);
   for (const invalid of [
     null, 'file:///message', 'tg://resolve?domain=group&post=1', 'http://t.me/news/9',
     'https://t.me.evil.test/news/9', 'https://t.me@evil.test/news/9', 'https://evil.test@t.me/news/9',

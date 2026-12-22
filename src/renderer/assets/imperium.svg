@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 360">
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#dfa65d" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#cf7a42" stop-opacity="0"/>
+    </radialGradient>
+    <g id="spire">
+      <path d="M-19 260V127l-5-5h6V76l5-26 3 24L0 0l10 74 3-24 5 26v46h6l-5 5v133Z"/>
+      <path fill="none" stroke="#e1bb78" stroke-width="2" d="M-8 113V91l8-13 8 13v22m-8-30v30m-13 26v48m26-48v48"/>
+    </g>
+    <g id="basilica">
+      <path d="M-135 256v-83l40-45 34 14 61-70 61 70 34-14 40 45v83Z"/>
+      <use xlink:href="#spire" transform="translate(-96 46) scale(.68)"/>
+      <use xlink:href="#spire" transform="translate(96 46) scale(.68)"/>
+      <use xlink:href="#spire" transform="translate(-48 16) scale(.8)"/>
+      <use xlink:href="#spire" transform="translate(48 16) scale(.8)"/>
+      <path d="M-31 120h62L17 102h-34Z"/>
+      <path d="M-16 110V65L0-34l16 99v45Z"/>
+      <g fill="none" stroke="#dcb678">
+        <circle cy="155" r="21" stroke-width="3"/>
+        <circle cy="155" r="15"/>
+        <path d="M0 133v44m-22-22h44m-37-15 30 30m-30 0 30-30M-18 235v-30L0 188l18 17v30" stroke-width="2"/>
+      </g>
+    </g>
+  </defs>
+  <ellipse cx="913" cy="221" rx="344" ry="211" fill="url(#halo)"/>
+  <g stroke="#b28a52" opacity=".38" fill="none">
+    <circle cx="913" cy="212" r="154"/>
+    <circle cx="913" cy="212" r="148" stroke-dasharray="1 6" stroke-width="5"/>
+    <path d="M913 26v28m-7-14h14M716 212h394M775 74l276 276M775 350l276-276"/>
+  </g>
+  <g fill="#886a55" opacity=".19">
+    <use xlink:href="#basilica" transform="translate(577 227) scale(.6)"/>
+    <use xlink:href="#spire" transform="translate(711 135) scale(.87)"/>
+    <use xlink:href="#basilica" transform="translate(1142 167) scale(.8)"/>
+    <path d="M0 360v-26h105v-25h24v-12h28v12h74v-29h36v14h71v-62l9-23 9 23v57h60v-28h74v60h710v39Z"/>
+  </g>
+  <g fill="#795448" opacity=".52">
+    <use xlink:href="#basilica" transform="translate(913 110)"/>
+    <use xlink:href="#spire" transform="translate(1068 163) scale(.86)"/>
+    <use xlink:href="#spire" transform="translate(759 189) scale(.75)"/>
+    <path d="M0 360h1200v-79h-46v-33h-29v44h-35v22H737v-20H622v27H470v17H251Z"/>
+  </g>
+  <path d="M0 360h1200v-55h-28v-60l-8-32-9 32v65h-37v14H992v-18h-16v24H823v-21h-26v21H566l-57 17H216Z" fill="#30282c" opacity=".42"/>
+</svg>

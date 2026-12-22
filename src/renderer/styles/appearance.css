@@ -278,7 +278,9 @@
   .page-header .section-tabs button { padding-inline: 4px; }
   .appearance-title { font-size: var(--type-label); }
   .settings-grid { --panel-padding: 6px; }
-  .appearance-panel { grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: 'preview title' 'modes modes'; }
+  .appearance-panel { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'modes'; }
+  .appearance-panel :is(.appearance-preview, .appearance-title) { display: none; }
+  .settings-grid > .appearance-panel { padding-block: 4px; }
   .preference-list { margin-block-start: 6px; }
 }
 

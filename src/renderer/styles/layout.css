@@ -111,6 +111,7 @@
 }
 
 .nav-icon { justify-self: center; }
+.nav-items hr { border: 0; border-top: 1px solid var(--line); margin: 6px 8px; }
 .nav-button:last-child { margin-block-start: auto; }
 .nav-button .nav-icon {
   color: var(--muted);

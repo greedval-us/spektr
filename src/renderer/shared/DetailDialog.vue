@@ -39,7 +39,7 @@ onBeforeUnmount(() => dialog.value?.close());
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--text);

@@ -18,7 +18,7 @@ export type Observation = Omit<ObservationWire, 'kind' | 'reasons'> & {
 };
 
 export type MatchPageQuery = Cursor & {
-  search?: string; kind?: '' | Observation['kind']; collection?: string; minPriority?: string;
+  search?: string; kind?: '' | Observation['kind']; collection?: string; collections?: string[]; minPriority?: string;
   sortBy?: typeof matchSortFields[number];
   ascending?: boolean;
   unreadOnly?: boolean;

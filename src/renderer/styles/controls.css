@@ -157,7 +157,7 @@
   content: '';
   inset: var(--inset) auto var(--inset) var(--inset);
   width: calc((100% - 2 * var(--inset)) / 3);
-  border-radius: 8px;
+  border-radius: min(8px, var(--radius-control));
   background: var(--selected);
   box-shadow: 0 1px 4px light-dark(#2734542b, #00000059), inset 0 0 0 1px light-dark(#ffffff94, #ffffff14);
   transform: translateX(calc(var(--selection) * 100%));

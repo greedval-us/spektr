@@ -74,10 +74,10 @@ export function matchFeedHandlers(token) {
     },
     getFilteredMatchUnreadCount(call, done) {
       authorize(call);
-      const { search, kind, collection, minPriority } = call.request;
+      const { search, kind, collections, minPriority } = call.request;
       const rows = [comment, post, older].filter(row => !viewed.has(row.id) &&
         (!kind || row.kind === kind) && row.text.toLowerCase().includes(search.toLowerCase()) &&
-        row.reasons.some(reason => (!collection || reason.collection === collection) &&
+        row.reasons.some(reason => (!collections?.length || collections.includes(reason.collection)) &&
           reason.priority >= Number(minPriority || 0)));
       done(null, { count: String(rows.length) });
     },
@@ -117,7 +117,7 @@ export function matchFeedHandlers(token) {
       (!request.unreadOnly || !viewed.has(row.id)) &&
       (!request.kind || row.kind === request.kind) &&
       (!request.search || row.text.toLowerCase().includes(request.search.toLowerCase())) &&
-      row.reasons.some(reason => (!request.collection || request.collection === reason.collection) &&
+      row.reasons.some(reason => (!request.collections?.length || request.collections.includes(reason.collection)) &&
         reason.priority >= Number(request.minPriority || 0));
       const otherGroup = { ...comment, id: '54', account: 'another', chatTitle: 'Другая группа', avatarSender: '' };
       const candidates = request.unreadOnly ? [comment, post, older] : senderId ? [comment, otherGroup, post] : request.beforeId ? [older] : published ? [comment, post] : [post];

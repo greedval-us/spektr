@@ -1,6 +1,13 @@
 import { matchSortFields } from '../contracts/matches.js';
 import { isRulePriority } from '../contracts/validation.js';
 
+export const VISUAL_STYLES = /** @type {const} */ ([
+  { value: 'standard', label: 'Стандартная' },
+  { value: 'imperium', label: 'Warhammer 40K' },
+  { value: 'witcher', label: 'Ведьмак' },
+  { value: 'cyberpunk', label: 'Киберпанк' },
+]);
+
 export const THEMES = /** @type {const} */ ([
   { value: 'system', label: 'Системная' },
   { value: 'light', label: 'Светлая' },
@@ -31,10 +38,10 @@ export const PALETTES = /** @type {const} */ ([
 export const DEFAULT_SETTINGS = Object.freeze({
   priorityColors: Object.freeze({}), priorityAlerts: Object.freeze({}),
   matchOrder: Object.freeze({ sortBy: '', ascending: false }),
-  theme: 'system', hidden: false, fontFamily: 'system', fontSize: 'standard', palette: 'blue',
+  visualStyle: 'standard', theme: 'system', hidden: false, fontFamily: 'system', fontSize: 'standard', palette: 'blue',
 });
 
-export const choices = { theme: THEMES, fontFamily: FONT_FAMILIES, fontSize: FONT_SIZES, palette: PALETTES };
+export const choices = { visualStyle: VISUAL_STYLES, theme: THEMES, fontFamily: FONT_FAMILIES, fontSize: FONT_SIZES, palette: PALETTES };
 
 /** @param {unknown} key @param {unknown} value */
 export function isValidSetting(key, value) {

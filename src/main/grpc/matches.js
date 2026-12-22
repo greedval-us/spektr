@@ -26,6 +26,8 @@ export function matchPage(input) {
   if (input?.knownCollectionsVersion !== undefined && typeof input.knownCollectionsVersion !== 'string') {
     throw TelegramError.invalidInput();
   }
+  // Older servers must never apply a bulk read to an unfiltered feed.
+  value.collection = value.collections?.[0] ?? value.collection;
   // Reserve space for the next int64 ID even if the first request omitted beforeId.
   if (!value.beforeId && (value.search || value.collection)) {
     encodeRequest('listMatches', { ...value, beforeId: String(MAX_TARGET_ID) });

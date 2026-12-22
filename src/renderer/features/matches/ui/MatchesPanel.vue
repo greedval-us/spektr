@@ -48,8 +48,8 @@ const direction = computed(() => store.filters.sortBy === 'viewed'
   ? store.filters.ascending ? 'Сначала непрочитанные' : 'Сначала прочитанные'
   : store.filters.ascending ? 'По возрастанию' : 'По убыванию');
 const filterCount = computed(() => {
-  const { kind, collection, minPriority, review } = store.filters;
-  return [kind, collection, minPriority, ...Object.values(review ?? {})].filter(Boolean).length;
+  const { kind, collections, review } = store.filters;
+  return [kind, collections.length, ...Object.values(review ?? {})].filter(Boolean).length;
 });
 const search = computed({
   get: () => store.filters.search,
@@ -89,13 +89,6 @@ function resize(event: Event) {
         </svg>
       </button>
     </div>
-    <label class="match-size" title="Строк на странице">
-      <select class="ui-select" aria-label="Строк на странице" :value="store.active.pageSize" @change="resize">
-        <option v-for="size in matchFeed.sizes" :key="size" :value="size">{{ size }}</option>
-      </select>
-    </label>
-    <GroupPagination scope="matches" :label="text.navigation" :page="store.pageNumber" :has-next="!!store.nextBeforeId"
-      :busy="store.loading" @navigate="refresh" />
     <button type="button" class="ui-button action-button queue-refresh" :disabled="store.loading"
       :title="actions.refresh" :aria-label="actions.refresh" @click="refresh(); store.refreshCounts().catch(() => {})">
       <ActionIcon name="refresh" />
@@ -135,4 +128,14 @@ function resize(event: Event) {
   </div>
   <p v-else-if="store.loaded && !error" class="field-hint" role="status">{{ store.filters.unreadOnly ? 'Нет непрочитанных совпадений.' : filterCount || search ? text.filteredEmpty : text.empty }}</p>
   <p v-else-if="!error" class="field-hint" role="status">{{ text.loading }}</p>
+  <footer class="match-paging">
+    <label class="match-size">
+      Строк на странице
+      <select class="ui-select" :value="store.active.pageSize" @change="resize">
+        <option v-for="size in matchFeed.sizes" :key="size" :value="size">{{ size }}</option>
+      </select>
+    </label>
+    <GroupPagination scope="matches" :label="text.navigation" :page="store.pageNumber" :has-next="!!store.nextBeforeId"
+      :busy="store.loading" @navigate="refresh" />
+  </footer>
 </template>

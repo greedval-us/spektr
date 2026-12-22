@@ -1,0 +1,137 @@
+/* Frames sit inside existing bounds so a style change never moves the controls. */
+:is(.workspace-panel, .settings-grid, .appearance-page > .surface-panel) {
+  background: var(--panel-art), var(--surface);
+  border-color: var(--frame);
+}
+
+.ui-button.action-button:not(.action-danger) {
+  background-image: var(--button-relief);
+}
+.ui-button.action-button:not(.action-danger, .action-primary):enabled:hover {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+.ui-button.action-button:not(.action-danger):enabled:active {
+  box-shadow: inset 0 2px 4px #0002;
+}
+
+:is(.match-table, .rule-preview-table) thead th {
+  background: var(--table-head);
+  border-block-end: 1px solid var(--table-rule);
+  color: var(--text);
+}
+.match-table thead th[aria-sort] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.match-table thead th:first-child { border-start-start-radius: var(--radius-control); }
+.match-table thead th:last-child { border-start-end-radius: var(--radius-control); }
+.match-table .match-score { border-radius: var(--radius-control); }
+:where(.match-table, .rule-preview-table) tbody tr:nth-child(even):where(:not(.match-colored, .match-open, :hover, :focus-within)),
+:where(.workspace-list > li, .session-row, .target-row):nth-child(even):where(:not(:hover, :focus-within, :has(input:checked))) {
+  background-color: var(--stripe);
+}
+.rule-preview-table tbody tr:hover { background-color: var(--row-hover); }
+
+/* Native dialogs share a frame even when a form supplies its own heading. */
+:root dialog[open] {
+  border-color: var(--frame);
+  box-shadow: var(--modal-shadow);
+}
+:root dialog[open]::backdrop { background-color: var(--veil); }
+:root dialog[open] h2 { font-family: var(--display-font, var(--ui-font)); letter-spacing: normal; }
+:root dialog[open] > :is(header, .membership-window-header) {
+  background: var(--modal-head);
+  border-bottom-color: var(--frame);
+}
+:root .session-confirm-dialog {
+  background: var(--panel-art), var(--surface);
+}
+
+:root[data-visual-style="imperium"] {
+  --stud: radial-gradient(circle, var(--frame) 1.5px, transparent 2px);
+  :is(.workspace-panel, .settings-grid, .session-confirm-dialog) {
+    background:
+      var(--stud) left 4px top 4px / 6px 6px no-repeat,
+      var(--stud) right 4px top 4px / 6px 6px no-repeat,
+      var(--stud) left 4px bottom 4px / 6px 6px no-repeat,
+      var(--stud) right 4px bottom 4px / 6px 6px no-repeat,
+      var(--panel-art), var(--surface);
+    outline: 1px solid var(--line);
+    outline-offset: -4px;
+  }
+  .action-button:not(.action-danger) {
+    border-color: var(--frame);
+    box-shadow: inset 0 1px 0 #ffeaba30, inset 0 -2px 0 #2e160d30;
+  }
+  .action-primary, .action-primary:enabled:is(:hover, :active) { background-color: #782633; color: #fff4dc; }
+  .match-table .match-score { outline: 1px solid var(--frame); outline-offset: -1px; }
+  .match-table .time-label, thead th, .match-tabs .selected { font-family: var(--display-font); }
+  .match-table thead th + th { border-inline-start: 1px solid var(--line); }
+  dialog[open] > :is(header, .membership-window-header) {
+    color: #ffe7b7;
+    box-shadow: inset 0 2px #c9a15f, inset 0 -3px #bf975459;
+  }
+  dialog[open] > :is(header, .membership-window-header) :is(.tool-icon, .field-hint) { color: inherit; }
+  dialog[open] > :is(header, .membership-window-header) .tool-icon:enabled:hover { background: #ffffff24; }
+}
+
+:root[data-visual-style="witcher"] {
+  .action-button:not(.action-danger, .action-primary) {
+    border-color: var(--frame);
+    box-shadow: inset 0 1px #b1bdbd30;
+  }
+  .action-primary, .action-primary:enabled:is(:hover, :active) {
+    background-color: #8d322b;
+    border-color: #b66554;
+    color: #fff8ed;
+    box-shadow: inset 0 0 0 2px #6d231b;
+  }
+  .match-table thead th, .rule-preview-table thead th { font-family: var(--display-font); }
+  .match-table .match-score { border-radius: 50px; }
+  .match-score::before { border-radius: 1px; transform: rotate(45deg); }
+  dialog[open] h2::before {
+    content: '';
+    display: inline-block;
+    width: .44em;
+    height: .44em;
+    margin: 0 .65em .12em .2em;
+    transform: rotate(45deg);
+    background: var(--accent);
+    outline: 1px solid var(--trim);
+    outline-offset: 2px;
+  }
+}
+
+:root[data-visual-style="cyberpunk"] {
+  .action-button:not(.action-danger, .action-primary) {
+    border-color: var(--frame);
+    box-shadow: inset 0 -2px #24d4ee14;
+  }
+  .action-button:not(.action-danger, .action-primary):enabled:hover {
+    box-shadow: inset 0 -2px var(--accent), 0 0 10px #00c2ff1a;
+  }
+  .action-primary, .action-primary:enabled:is(:hover, :active) {
+    color: #101727;
+    background-color: #ffe65b;
+    border-color: #d7af20;
+    box-shadow: inset -4px 0 #bb881b;
+  }
+  .match-table thead th, .rule-preview-table thead th, .time-label {
+    font-family: var(--display-font);
+    color: var(--accent);
+  }
+  .match-table th[aria-sort] { box-shadow: inset 0 -2px var(--trim); }
+  .match-score::before { border-radius: 0; }
+  dialog[open] { border-color: var(--accent); }
+  dialog[open] > :is(header, .membership-window-header) {
+    background: var(--panel-art), var(--modal-head);
+    color: var(--accent);
+  }
+}
+
+@media (forced-colors: active) {
+  .app-layout .page-content { background: Canvas; }
+  :root dialog[open] { border: 1px solid CanvasText; }
+}

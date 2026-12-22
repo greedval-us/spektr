@@ -4,11 +4,11 @@ import { matchFeed } from '../../../config/workspace.js';
 import { defaults } from '../review.ts';
 import type { MatchFilters } from './matchPage.ts';
 
-function countQuery(filters: MatchFilters) {
-  const { search, kind, collection, minPriority } = filters;
+export function countQuery(filters: MatchFilters) {
+  const { search, kind, collections } = filters;
   const review = { ...defaults, ...filters.review };
-  if (!search.trim() && !kind && !collection && !minPriority && !Object.values(review).some(Boolean)) return null;
-  return { search: search.trim(), kind, collection, minPriority, review };
+  if (!search.trim() && !kind && !collections.length && !Object.values(review).some(Boolean)) return null;
+  return { search: search.trim(), kind, collections, review };
 }
 
 export function useTabUnread(api: Pick<MatchesApi, 'getFilteredMatchUnreadCount'>,
