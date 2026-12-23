@@ -121,6 +121,8 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
         title: 'Проверка мониторинга ' + index, mode: sourceMode, state: 'lagging', revision: '0', pending: 1,
       }));
       Object.assign(sources[0], { exhausted: 13 - recovering, recovering, pending: 1 + recovering,
+        commentsState: 'lagging', discussion: { lagSeconds: 175339, checkedAt: '2026-12-23T12:42:44Z',
+          latestAt: '2026-12-23T12:42:44Z', cursorAt: '2026-12-21T12:00:25Z', pages: 17, behind: true },
         dueReplies: recovering ? 12 : 0, replyReasons: { transient: 1, unknown: 13 } });
       if (sourceMode === 'all') Object.assign(sources[1], { accessStatus: 'awaiting_approval',
         exhausted: 3, replyReasons: { unresolved: 4 } });
@@ -473,6 +475,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     targets.splice(0, targets.length, ...beforeBulk);
     await navigate('Мониторинг');
     await settle(() => document.querySelector('.monitor-row')?.innerText.includes('Есть отставание'));
+    await settle(() => document.querySelector('.discussion-lag')?.innerText.includes('2 дн. 0 ч'));
     assert.equal(await evaluate(() => document.querySelectorAll('.monitor-row').length), monitoringPageSize);
     assert.ok(await evaluate(() => {
       const list = document.querySelector('.monitor-results');
@@ -527,6 +530,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await settle(size => document.querySelectorAll('.monitor-row').length === size, monitoringPageSize);
     await click('.source-options');
     await settle(() => document.querySelector('.monitor-row dialog')?.matches(':modal'));
+    await settle(() => document.querySelector('.monitor-row dialog')?.innerText.includes('Страниц истории с подключения · 17'));
     await settle(() => document.querySelector('.reply-reasons dt')?.innerText === 'Временный сбой' && document.querySelector('.reply-reasons dd')?.innerText === '1');
     await settle(() => document.querySelector('.monitor-row dialog code')?.innerText === 'CHANNEL_PRIVATE');
     const details = await evaluate(() => document.querySelector('.monitor-row dialog li').innerText);
