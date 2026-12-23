@@ -152,6 +152,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await click('.priority .channels label:last-child input');
   await settle(() => document.querySelectorAll('.priority input:checked').length === 2);
   await click('.dialog-dismiss');
+  await settle(() => !document.querySelector('dialog:modal'));
   window.close();
   for (let i = 0; i < 50 && window.isVisible(); i++) await new Promise(resolve => setTimeout(resolve, 40));
   assert.equal(window.isDestroyed(), false);
@@ -177,7 +178,78 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await click('.match-order button');
   await settle(() => document.querySelector('[data-match-id]')?.dataset.matchId === '55');
   await fill('#matches-order', '');
+  const press = (keyCode, modifiers = []) => {
+    window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
+    window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
+  };
+  press('F', ['control']);
+  await settle(() => document.activeElement.id === 'matches-search');
   await click('.filter-trigger');
+  await settle(() => !!document.querySelector('.advanced dialog:modal'));
+  press('F', ['control']);
+  await settle(() => document.activeElement.matches('#matches-collection input[type="search"]'));
+  await fill('#matches-collection input[type="search"]', 'афиша');
+  press('Escape');
+  await settle(() => document.activeElement.matches('dialog:modal #matches-collection input[type="search"]') &&
+    !document.activeElement.value);
+  await click('.period-shortcuts [data-days="7"]');
+  assert.ok(await evaluate(() => {
+    const [start, end] = document.querySelectorAll('.period input');
+    return end.valueAsNumber - start.valueAsNumber === 6 * 86400000 &&
+      document.querySelector('[data-days="7"]').ariaPressed === 'true';
+  }));
+  await click('.period-shortcuts [data-days="7"]');
+  assert.ok(await evaluate(() => [...document.querySelectorAll('.period input')].every(input => !input.value)));
+  await resizeTo(620, 320);
+  assert.ok(await evaluate(() => {
+    const dialog = document.querySelector('.advanced dialog:modal');
+    const body = dialog.querySelector('.detail-content');
+    return dialog.scrollHeight === dialog.clientHeight && body.scrollWidth <= body.clientWidth &&
+      dialog.querySelector('.dialog-footer').getBoundingClientRect().bottom <= innerHeight;
+  }), 'В низком окне прокручивается только содержимое фильтров.');
+  await click('#matches-collection [data-directory-page="next"]');
+  await click('#matches-collection input[value="Проекты"]');
+  await click('#matches-collection .view:nth-child(2)');
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('#matches-collection .options bdi')].map(el => el.textContent)), ['Проекты']);
+  await click('#matches-collection .view:first-child');
+  await fill('#matches-collection input[type="search"]', 'проекты');
+  await resizeTo(360, 600);
+  await settle();
+  assert.ok(await evaluate(() => {
+    const dialog = document.querySelector('.advanced dialog');
+    const option = dialog.querySelector('input[value="Проекты"]');
+    const body = dialog.querySelector('.detail-content');
+    const apply = dialog.querySelector('.dialog-footer .action-primary');
+    return option.checked && option.checkVisibility() && body.scrollWidth <= body.clientWidth &&
+      dialog.scrollHeight <= dialog.clientHeight && apply.getBoundingClientRect().bottom <= innerHeight &&
+      apply.form === dialog.querySelector('form');
+  }), 'Коллекция без совпадений остаётся выбранной и доступной в узком окне.');
+  await click('#matches-collection summary');
+  await settle(() => !document.querySelector('#matches-collection .options').checkVisibility());
+  await click('#matches-collection summary');
+  assert.equal(await evaluate(() => document.querySelector('#matches-collection input[value="Проекты"]').checked), true);
+  await click('.advanced .dialog-dismiss');
+  await click('button[aria-controls="app-sidebar"]');
+  await settle(() => document.querySelector('button[aria-controls="app-sidebar"]').ariaExpanded === 'true');
+  assert.ok(await evaluate(() => {
+    const root = document.documentElement;
+    const { fontSize, fontFamily } = root.dataset;
+    try {
+      root.dataset.fontSize = 'extra-large';
+      root.dataset.fontFamily = 'verdana';
+      return ['main', '.workspace-panel', '.match-results'].every(selector => {
+        const pane = document.querySelector(selector);
+        return pane.scrollWidth <= pane.clientWidth;
+      });
+    } finally {
+      root.dataset.fontSize = fontSize;
+      root.dataset.fontFamily = fontFamily;
+    }
+  }), 'В узкой ленте с крупным текстом и раскрытым меню нет горизонтальной прокрутки.');
+  await resizeTo(1280, 800);
+  await click('.filter-trigger');
+  assert.equal(await evaluate(() => document.querySelector('#matches-collection input[type="search"]').value), '');
+  assert.ok(await evaluate(() => !!document.querySelector('#matches-collection input[value="Афиша"]')));
   for (const format of ['xlsx', 'csv']) {
     await evaluate(extension => {
       const original = HTMLAnchorElement.prototype.click;
@@ -185,7 +257,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
         HTMLAnchorElement.prototype.click = original;
         document.body.dataset.exportResult = this.download.endsWith(extension) && this.href.startsWith('blob:') ? extension : 'invalid';
       };
-      const buttons = document.querySelectorAll('.advanced .detail-content > .tools button');
+      const buttons = document.querySelectorAll('.advanced .filter-extras > .tools button');
       buttons[extension === 'xlsx' ? 0 : 1].click();
     }, format);
     await settle(extension => document.body.dataset.exportResult === extension ||
@@ -194,7 +266,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
       document.body.dataset.exportResult), format);
   }
   assert.equal(await evaluate(() => document.querySelector('#matches-kind').checkVisibility()), true);
-  const applyFilters = () => click('.advanced form .action-primary');
+  const applyFilters = () => click('.advanced .dialog-footer .action-primary');
   await fill('#matches-kind', 'comment');
   await click('.advanced .dialog-dismiss');
   await click('.filter-trigger');
@@ -213,7 +285,11 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await empty();
   await fill('#matches-search', 'запишите');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
+  await click('.criterion[aria-label*="Комментарий"]');
+  await settle(() => document.querySelectorAll('.criterion').length === 1);
+  assert.equal(await evaluate(() => document.querySelector('#matches-search').value), 'запишите');
   await click('.filter-trigger');
+  await fill('#matches-kind', 'comment');
   await click('#matches-collection input[value="Афиша"]');
   assert.equal(await evaluate(() => document.querySelectorAll("#matches-collection input:checked").length), 2);
   await applyFilters();
@@ -228,15 +304,23 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await fill('.match-size select', '100');
   await fill('#matches-search', 'другое');
   await empty();
-  await click('.match-tabs .tab-name');
+  const selectTab = async index => {
+    const selector = '.match-tabs .tab-picker';
+    assert.equal(await evaluate(sel => document.querySelector(sel).checkVisibility(), selector), true);
+    await fill(selector, await evaluate(i => document.querySelector('.tab-picker').options[i].value, index));
+  };
+  await selectTab(0);
   await settle(() => document.querySelector('#matches-search').value === 'запишите' &&
     document.querySelector('.match-size select').value === '25' && !!document.querySelector('[data-match-id="55"]'));
-  await click('.match-tabs div:nth-child(2) .tab-name');
+  await selectTab(1);
   await settle(() => document.querySelector('.match-size select').value === '100');
   await click('.match-tabs .selected button:last-child');
-  await fill('#matches-search', '');
+  await click('.active-filters .filter-reset');
+  await settle(() => !document.querySelector('.active-filters') && document.querySelector('#matches-search').value === 'запишите');
+  await click('.match-toolbar .clear-search');
+  await settle(() => document.activeElement.id === 'matches-search' && !document.activeElement.value);
   await click('.filter-trigger');
-  await click('.advanced form > button[type="button"]');
+  await click('.advanced .dialog-footer button[type="button"]');
   await settle(() => !document.querySelector('.filter-trigger strong') && !document.querySelector('#matches-kind').value &&
     !document.querySelector('#matches-collection input:checked') && !document.querySelector('#matches-priority'));
   if (await evaluate(() => !!document.querySelector('.advanced dialog[open]'))) await click('.advanced .dialog-dismiss');
@@ -253,15 +337,16 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await click('#match-details-22 .dialog-dismiss');
   await settle(() => !document.querySelector('dialog:modal'));
   await click('.mark-all');
-  await click('.confirm-actions button:first-child');
+  await click('dialog:modal .dialog-footer button:first-child');
   await settle(() => !document.querySelector('dialog:modal'));
   assert.ok(await evaluate(() => document.querySelector('[data-match-id="22"] .match-read:enabled')?.checkVisibility()));
   await badge('1');
   await click('.mark-all');
-  await click('.confirm-actions .action-primary');
+  await click('dialog:modal .dialog-footer .action-primary');
   await badge('0');
   await settle(() => !document.querySelector('[data-match-id="22"]'));
   await settle(() => document.querySelector('.match-tabs .selected .tab-unread')?.textContent === '0');
+  await resizeTo(1280, 800);
   await click('.match-tabs .tab-name');
   assert.equal(await evaluate(() => document.querySelector('.unread-toggle').getAttribute('aria-pressed')), 'false');
   await settle(() => document.querySelector('[data-matches-page="next"]')?.disabled === false);

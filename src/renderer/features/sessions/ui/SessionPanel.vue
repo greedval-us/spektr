@@ -63,9 +63,8 @@ const { pollError, refreshCounts, waitForList } = useSessionPolling(store, () =>
     <h1 id="workspace-heading" class="page-title">{{ pages.sessions.label }}</h1>
     <div v-if="!creating" class="server-actions session-toolbar">
       <button id="new-session" ref="newButton" type="button" class="ui-button action-button" :class="{ 'action-primary': authorized }"
-        :disabled="busy" @click="openForm">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        {{ sessionText.newSession }}
+        :disabled="busy" :title="sessionText.newSession" :aria-label="sessionText.newSession" @click="openForm">
+        <ActionIcon name="add" /><span>{{ sessionText.newSession }}</span>
       </button>
       <button v-if="authorized" type="button" class="ui-button tool-icon" :title="actions.refresh" :aria-label="actions.refresh"
         :disabled="busy" @click="store.refresh()">

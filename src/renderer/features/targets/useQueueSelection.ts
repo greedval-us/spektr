@@ -15,15 +15,29 @@ export function useQueueSelection() {
   const running = ref(false);
   const progress = ref('');
   let version = 0;
+  let anchor: string | undefined;
+
+  function selectRow(row: Target, range: boolean) {
+    const rows = page.value;
+    const start = range ? rows.findIndex(item => item.id === anchor) : -1;
+    const end = rows.findIndex(item => item.id === row.id);
+    if (end < 0 || running.value || queue.changing) return;
+    const selected = start < 0 ? [row] : rows.slice(Math.min(start, end), Math.max(start, end) + 1);
+    const origin = start < 0 ? row.id : anchor;
+    toggle(selected, !chosen.value.has(row.id));
+    anchor = origin;
+  }
 
   function clear() {
     version++;
+    anchor = undefined;
     chosen.value = new Map();
     confirming.value = running.value = false;
     progress.value = '';
   }
 
   function toggle(rows: Target[], select: boolean) {
+    anchor = undefined;
     const next = new Map(chosen.value);
     for (const row of rows) {
       if (select && canRequestRemoval(row.status)) next.set(row.id, row);
@@ -33,7 +47,11 @@ export function useQueueSelection() {
   }
 
   // Never transfer a selection to a different account or chat after polling.
-  watch(() => queue.targets, rows => {
+  watch(() => queue.targets, (rows, previous) => {
+    if (anchor && (rows.length !== previous.length || rows.some((row, i) => {
+      const old = previous[i];
+      return !old || old.id !== row.id || old.accountName !== row.accountName || old.chatId !== row.chatId;
+    }))) anchor = undefined;
     if (running.value || confirming.value || !chosen.value.size) return;
     const next = new Map(chosen.value);
     for (const row of rows) {
@@ -81,5 +99,5 @@ export function useQueueSelection() {
     }
   }
 
-  return { chosen, page, all, some, retryable, confirming, running, progress, clear, toggle, run };
+  return { chosen, page, all, some, retryable, confirming, running, progress, clear, toggle, selectRow, run };
 }

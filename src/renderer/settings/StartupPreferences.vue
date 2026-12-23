@@ -55,7 +55,7 @@ onUnmounted(() => window.removeEventListener('focus', refresh));
 </template>
 
 <style scoped>
-.startup-choice { display: flex; align-items: center; gap: 8px; margin-block: 10px 6px; cursor: pointer; }
+.startup-choice { display: flex; align-items: center; gap: 8px; margin-block: 6px 4px; font-size: var(--type-control); overflow-wrap: anywhere; cursor: pointer; }
 @container settings (max-width: 16rem) {
   .field-hint { display: none; }
 }

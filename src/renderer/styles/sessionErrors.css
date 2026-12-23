@@ -1,7 +1,7 @@
-.journal-dialog { inline-size: min(50rem, calc(100% - 24px)); }
+.journal-dialog { inline-size: 50rem; }
 .journal-header { flex-wrap: wrap; align-items: center; }
 .journal-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.journal-dialog .journal-status { margin: 0; padding: 10px var(--dialog-inset); }
+.journal-dialog .journal-status { margin: 0; padding: 6px var(--dialog-inset); }
 .journal-body {
   min-block-size: 0;
   overflow: auto;
@@ -15,18 +15,23 @@
   column-gap: clamp(10px, 2vw, 22px);
 }
 .journal-columns {
-  padding-block: 12px 8px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  padding-block: 6px;
   border-block-end: 1px solid var(--line);
   color: var(--muted);
 }
 .journal-row {
   align-items: start;
-  padding-block: 14px;
+  padding-block: 5px;
   outline-offset: -2px;
   user-select: text;
 }
+.journal-row:hover { background: var(--row-hover); }
 .journal-row + .journal-row { border-block-start: 1px solid var(--line); }
-.journal-timestamp, .journal-cause, .journal-retry { display: grid; min-inline-size: 0; gap: 3px; }
+.journal-timestamp, .journal-cause, .journal-retry { display: grid; min-inline-size: 0; gap: 1px; }
 .journal-dialog time { font-variant-numeric: tabular-nums; }
 .journal-timestamp > span, .journal-retry-label { font-weight: 600; }
 .journal-cause strong { font-size: var(--type-label); font-weight: 620; }
@@ -39,9 +44,9 @@
 .journal-retry[data-session-error-retry='elapsed'] .journal-retry-label { color: var(--palette-teal); }
 .journal-more, .journal-feedback { margin-block: var(--dialog-inset) 0; }
 
-@media (max-width: 36rem) {
+@container modal (max-width: 38em) {
   .journal-columns { display: none; }
-  .journal-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .journal-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .journal-timestamp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   .journal-retry {
     display: flex;

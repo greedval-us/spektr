@@ -19,8 +19,10 @@
   --segment: light-dark(#e9eef6, #101924);
   --selected: light-dark(white, #33455e);
   --shadow-control: 0 1px 3px light-dark(#2525351c, #0004), inset 0 0 0 1px light-dark(#2020300a, #ffffff0a);
-  --radius-control: 9px;
-  --radius-panel: 14px;
+  --control-height: 30px;
+  --panel-padding: clamp(8px, 1vw, 12px);
+  --radius-control: 8px;
+  --radius-panel: 12px;
   --row-hover: color-mix(in srgb, var(--accent) 5%, var(--surface));
   --shadow-panel: 0 3px 12px -8px light-dark(#1c386c25, #0005);
   --motion-fast: 120ms;
@@ -75,8 +77,8 @@ dialog[open]::backdrop { backdrop-filter: blur(5px); animation: reveal var(--mot
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent; }
 .page { width: min(100%, 1280px); margin-inline: auto; }
 .page-title {
-  margin: 0 0 10px;
-  font-size: calc(clamp(1.25rem, 2.5vw, 1.6rem) * var(--text-scale));
+  margin: 0 0 8px;
+  font-size: calc(clamp(1.2rem, 2.2vw, 1.4rem) * var(--text-scale));
   overflow-wrap: anywhere;
   font-weight: 680;
   line-height: 1.12;

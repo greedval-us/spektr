@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, useTemplateRef } from 'vue';
 import { DEFAULT_SERVER_IP, MIN_PORT, MAX_PORT, requiresTls } from '../../shared/config/network.js';
 import { serverFormText as text, serverStatusText } from '../resources/settings.js';
 import { useConnectionStore } from '../stores/connection.ts';
@@ -8,6 +8,10 @@ import { useServerForm } from './useServerForm.js';
 
 defineProps<{ returnLabel?: string }>();
 defineEmits<{ return: [] }>();
+const advanced = useTemplateRef('advanced');
+function revealAdvanced() {
+  if (advanced.value) advanced.value.open = true;
+}
 const connection = useConnectionStore();
 const server = useServerEndpointStore();
 const { ip, port, grpcPort, tls, sameEndpoint, status, submit } = useServerForm();
@@ -31,11 +35,11 @@ onMounted(server.read);
             :min="MIN_PORT" :max="MAX_PORT" required :disabled="!!server.pending" />
         </div>
       </div>
-      <details id="server-advanced" class="server-advanced">
+      <details ref="advanced" id="server-advanced" class="server-advanced">
         <summary>{{ text.advanced }}</summary>
         <div class="server-advanced-fields">
           <label class="server-field">{{ text.grpcPort }}
-            <input id="grpc-port" v-model.number="grpcPort" class="server-input" type="number"
+            <input id="grpc-port" @invalid="revealAdvanced" v-model.number="grpcPort" class="server-input" type="number"
               :min="MIN_PORT" :max="MAX_PORT" required :disabled="!!server.pending" />
           </label>
           <label class="workspace-checkbox"><input v-model="tls" type="checkbox" :disabled="!!server.pending || requiresTls(ip)" />

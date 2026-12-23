@@ -128,7 +128,8 @@ export function matchFeedHandlers(token) {
       };
       const nextBeforeId = !request.unreadOnly && !request.beforeId && matches(older) ? '41' : '';
       published = true;
-      done(null, { collections: ['Афиша', 'Контакты'], items, nextBeforeId });
+      const collections = ['Афиша', 'Контакты', ...Array.from({ length: 10 }, (_, i) => 'Отдел ' + i), 'Проекты'];
+      done(null, { collections, items, nextBeforeId });
     },
   };
 }

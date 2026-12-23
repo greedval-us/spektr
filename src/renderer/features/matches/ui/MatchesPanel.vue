@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigateRows } from '../../../shared/rowNavigation.ts';
 import { computed, ref, watch } from 'vue';
 import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { matchSortFields } from '../../../../shared/contracts/matches.js';
@@ -8,8 +9,11 @@ import { actions } from '../../../resources/workspace.js';
 import { useMatchesStore } from '../stores/matches.ts';
 import GroupPagination from '../../../shared/GroupPagination.vue';
 import ActionIcon from '../../../shared/ActionIcon.vue';
+import FilterReset from '../../../shared/FilterReset.vue';
+import SearchField from '../../../shared/SearchField.vue';
 import ReviewFilters from './ReviewFilters.vue';
 import { defaults } from '../review.ts';
+import { activeFilters } from '../activeFilters.ts';
 import MatchRow from './MatchRow.vue';
 import { useMatchPages } from '../useMatchPages.ts';
 import { provideMatchHighlighter } from '../useMatchBody.ts';
@@ -21,8 +25,8 @@ if (!store.filters.review) store.setFilters({ ...preferences.settings?.matchOrde
 const body = ref<HTMLTableSectionElement | null>(null);
 const { error, filter, refresh, apply } = useMatchPages(store);
 const sortLabels = {
-  '': 'Порядок регистрации', sentAt: 'Дата публикации', detectedAt: 'Дата обнаружения',
-  priority: 'Приоритет', senderId: 'ID автора', sender: 'Имя автора', chatTitle: 'Название чата',
+  '': 'По порядку', sentAt: 'Публикация', detectedAt: 'Обнаружение',
+  priority: 'Приоритет', senderId: 'ID автора', sender: 'Имя автора', chatTitle: 'Чат',
   kind: 'Тип записи', count: 'Число правил', viewed: 'Прочитано',
 };
 const columns = [
@@ -47,13 +51,11 @@ watch(() => store.pageNumber, () => body.value?.closest('.match-results')?.scrol
 const direction = computed(() => store.filters.sortBy === 'viewed'
   ? store.filters.ascending ? 'Сначала непрочитанные' : 'Сначала прочитанные'
   : store.filters.ascending ? 'По возрастанию' : 'По убыванию');
-const filterCount = computed(() => {
-  const { kind, collections, review } = store.filters;
-  return [kind, collections.length, ...Object.values(review ?? {})].filter(Boolean).length;
-});
+const criteria = computed(() => activeFilters(store.filters));
+const filtersDialog = ref<InstanceType<typeof ReviewFilters> | null>(null);
 const search = computed({
   get: () => store.filters.search,
-  set: value => filter('search', value, matchFeed.searchDelayMs),
+  set: value => filter('search', value, value ? matchFeed.searchDelayMs : 0),
 });
 async function setRead(id: string, viewed: boolean) {
   const tab = store.active;
@@ -68,17 +70,14 @@ function resize(event: Event) {
 
 <template>
   <div class="match-toolbar">
-    <label class="session-search">
-      <ActionIcon name="search" />
-      <input id="matches-search" v-model="search" class="server-input" type="search" :aria-label="text.search" :placeholder="text.searchHint" />
-    </label>
-    <ReviewFilters :count="filterCount" @apply="apply($event)" />
+    <SearchField id="matches-search" v-model="search" :aria-label="text.search" :placeholder="text.searchHint" />
+    <ReviewFilters ref="filtersDialog" :count="criteria.length" @apply="apply($event)" />
     <button type="button" class="ui-button action-button unread-toggle" :aria-pressed="!!store.filters.unreadOnly"
       aria-label="Только непрочитанные" title="Только непрочитанные" @click="filter('unreadOnly', !store.filters.unreadOnly)">
       <ActionIcon name="unread" /><span>Непрочитанные</span>
     </button>
     <div class="match-order">
-      <select id="matches-order" class="ui-select" aria-label="Сортировка" :value="store.filters.sortBy ?? ''" @change="sortInput">
+      <select id="matches-order" class="ui-select" aria-label="Сортировка" :title="sortLabels[store.filters.sortBy ?? '']" :value="store.filters.sortBy ?? ''" @change="sortInput">
         <option v-for="field in matchSortFields" :key="field" :value="field">{{ sortLabels[field] }}</option>
       </select>
       <button type="button" class="ui-button action-button" :title="direction" :aria-label="direction"
@@ -94,18 +93,24 @@ function resize(event: Event) {
       <ActionIcon name="refresh" />
     </button>
   </div>
-  <button v-if="store.filters.review?.senderId" class="ui-button action-button"
-    @click="filter('review', { ...store.filters.review, senderId: '' })">
-    Отправитель · ID {{ store.filters.review.senderId }} · Снять фильтр
-  </button>
-  <button v-if="store.filters.review?.thread" class="ui-button action-button"
-    @click="filter('review', { ...store.filters.review, thread: '' })">Снять фильтр ветки</button>
+  <div v-if="criteria.length" class="active-filters" role="group" aria-label="Активные фильтры">
+    <button v-for="item in criteria.slice(0, 3)" :key="item.key" type="button" class="ui-button criterion"
+      :title="'Снять фильтр · ' + item.label" :aria-label="'Снять фильтр · ' + item.label" @click="apply(item.clear)">
+      <bdi>{{ item.label }}</bdi><ActionIcon name="close" />
+    </button>
+    <button v-if="criteria.length > 1" type="button" class="ui-button match-action" aria-haspopup="dialog"
+      :class="{ 'compact-only': criteria.length <= 3 }" title="Все фильтры" @click="filtersDialog?.open()">
+      Все ({{ criteria.length }})
+    </button>
+    <FilterReset v-if="criteria.length > 1" label="Снять все условия, сохранив поиск и режим чтения"
+      @click="apply({ collections: [], kind: '', review: { ...defaults } })" />
+  </div>
   <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>
   <p v-if="store.readError" class="field-hint server-error" role="alert">
     {{ store.readError }}
     <button type="button" class="ui-button match-action" @click="store.readError = ''">Закрыть</button>
   </p>
-  <div v-if="store.items.length" class="result-pane match-results" role="region" aria-labelledby="matches-heading" tabindex="0">
+  <div v-if="store.items.length" class="result-pane match-results" @keydown="navigateRows" role="region" aria-labelledby="matches-heading" tabindex="0">
     <table class="match-table" aria-labelledby="matches-heading">
       <colgroup><col v-for="column in columns" :key="column.name" :class="'match-col-' + column.name" /></colgroup>
       <thead>
@@ -126,12 +131,12 @@ function resize(event: Event) {
         @thread="filter('review', { ...defaults, ...store.filters.review, thread: $event, grouping: '' })" /></tbody>
     </table>
   </div>
-  <p v-else-if="store.loaded && !error" class="field-hint" role="status">{{ store.filters.unreadOnly ? 'Нет непрочитанных совпадений.' : filterCount || search ? text.filteredEmpty : text.empty }}</p>
+  <p v-else-if="store.loaded && !error" class="field-hint" role="status">{{ store.filters.unreadOnly ? 'Нет непрочитанных совпадений.' : criteria.length || search ? text.filteredEmpty : text.empty }}</p>
   <p v-else-if="!error" class="field-hint" role="status">{{ text.loading }}</p>
   <footer class="match-paging">
     <label class="match-size">
-      Строк на странице
-      <select class="ui-select" :value="store.active.pageSize" @change="resize">
+      <span>Строк<span class="page-context"> на странице</span></span>
+      <select class="ui-select" aria-label="Строк на странице" title="Строк на странице" :value="store.active.pageSize" @change="resize">
         <option v-for="size in matchFeed.sizes" :key="size" :value="size">{{ size }}</option>
       </select>
     </label>

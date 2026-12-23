@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+import SearchField from '../../../shared/SearchField.vue';
+import { navigateRows } from '../../../shared/rowNavigation.ts';
+import ActionIcon from '../../../shared/ActionIcon.vue';
+import FormTextarea from '../../../shared/FormTextarea.vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import { DesktopError, useRulesApi } from '../../../api/desktop.ts';
 import type { DictionaryState } from '../../../api/types.ts';
 import { maxEntries, maxForms, wordPattern, type Entry } from '../../../../shared/contracts/vocabulary.ts';
@@ -7,6 +11,7 @@ import { maxEntries, maxForms, wordPattern, type Entry } from '../../../../share
 const emit = defineEmits<{ close: [] }>();
 const api = useRulesApi();
 const dialog = useTemplateRef('dialog');
+const lemmaInput = useTemplateRef('lemmaInput');
 const state = shallowRef<DictionaryState>();
 const lemma = ref('');
 const forms = ref('');
@@ -34,6 +39,14 @@ const problem = computed(() => {
     [item.lemma, ...item.forms].some(word => draft.has(word)));
   return overlap ? 'Есть пересечение с записью «' + overlap.lemma + '». Откройте её для изменения.' : '';
 });
+
+function startEdit(item?: Entry) {
+  edit(item);
+  void nextTick(() => {
+    if (item) dialog.value?.querySelector('textarea')?.focus();
+    else lemmaInput.value?.focus();
+  });
+}
 
 function edit(item?: Entry) {
   editing.value = !!item;
@@ -82,27 +95,31 @@ onBeforeUnmount(() => dialog.value?.close());
     <div class="server-form">
       <header>
         <h2 id="dictionary-title" class="appearance-title">Словарь словоформ</h2>
-        <button id="dictionary-close" class="ui-button action-button" :disabled="busy" @click="emit('close')">Закрыть</button>
+        <button id="dictionary-close" type="button" class="ui-button tool-icon" title="Закрыть" aria-label="Закрыть"
+          :disabled="busy" @click="emit('close')"><ActionIcon name="close" /></button>
       </header>
       <template v-if="state">
-        <p class="field-hint">OpenCorpora MAWO · {{ state.primaryRevision }} &nbsp; Викисловарь · {{ state.wikiDate }}
-          <br />{{ state.automatic ? 'Сервер проверяет обновления каждый день.' : 'Автообновление на сервере отключено.' }}</p>
-        <p class="field-hint">Записи общие для всех клиентов. Добавьте слово и его формы, затем используйте слово в правиле.</p>
+        <details>
+          <summary>Источники и обновления словаря</summary>
+          <p class="field-hint">OpenCorpora MAWO · {{ state.primaryRevision }} · Викисловарь · {{ state.wikiDate }}</p>
+          <p class="field-hint">{{ state.automatic ? 'Сервер проверяет обновления каждый день.' : 'Автообновление на сервере отключено.' }}</p>
+        </details>
+        <p class="field-hint">Записи общие для всех клиентов. Добавленное слово можно использовать в правилах.</p>
         <form v-if="!deleting" class="server-form" @submit.prevent="save(false)">
           <label class="server-field">Начальная форма
-            <input id="dictionary-lemma" v-model="lemma" class="server-input" placeholder="чатбот" maxlength="64"
+            <input ref="lemmaInput" id="dictionary-lemma" v-model="lemma" class="server-input" placeholder="чатбот" maxlength="64"
               :disabled="busy || editing" required />
           </label>
-          <label class="server-field">Другие формы через запятую или пробел
-            <textarea id="dictionary-forms" v-model="forms" class="server-input" rows="2" maxlength="2200"
-              placeholder="чатбота, чатботу, чатботом, чатботы, чатботов" :disabled="busy" required />
+          <label class="server-field"><span>Другие формы · {{ words.length }} из {{ maxForms }}</span>
+            <FormTextarea id="dictionary-forms" v-model="forms" maxlength="2200"
+              placeholder="Через запятую или пробел" :disabled="busy" required />
           </label>
           <p v-if="problem" class="server-error" role="alert">{{ problem }}</p>
           <div class="server-actions">
             <button v-if="editing" type="button" class="ui-button action-button action-danger" :disabled="busy"
               @click="deleting = true">Удалить</button>
-            <button v-if="editing" type="button" class="ui-button action-button" :disabled="busy" @click="edit()">Отмена</button>
-            <button id="dictionary-save" class="ui-button action-button action-primary"
+            <button v-if="editing" type="button" class="ui-button action-button" :disabled="busy" @click="startEdit()">Отмена</button>
+            <button type="submit" id="dictionary-save" class="ui-button action-button action-primary"
               :disabled="busy || !!problem || !key || !words.length">{{ editing ? 'Сохранить' : 'Добавить' }}</button>
           </div>
         </form>
@@ -115,12 +132,13 @@ onBeforeUnmount(() => dialog.value?.close());
           </div>
         </template>
         <p v-if="notice" role="status" class="field-hint">{{ notice }}</p>
-        <label class="server-field">Пользовательские слова · {{ state.entries.length }}
-          <input v-model="search" class="server-input" type="search" placeholder="Найти слово или форму" />
-        </label>
-        <div v-if="visible.length" class="words">
-          <button v-for="item in visible" :key="item.lemma" type="button" :disabled="busy || deleting"
-            :aria-pressed="editing && key === item.lemma" @click="edit(item)">
+        <div class="server-field">
+          <label for="dictionary-search">Пользовательские слова · {{ search.trim() ? visible.length + ' из ' : '' }}{{ state.entries.length }}</label>
+          <SearchField id="dictionary-search" v-model="search" placeholder="Найти слово или форму" />
+        </div>
+        <div v-if="visible.length" class="words" @keydown="navigateRows">
+          <button v-for="item in visible" :key="item.lemma" type="button" data-row-action="primary" :disabled="busy || deleting"
+            :aria-pressed="editing && key === item.lemma" @click="startEdit(item)">
             <strong>{{ item.lemma }}</strong> <span>{{ item.forms.join(', ') }}</span>
           </button>
         </div>
@@ -133,15 +151,20 @@ onBeforeUnmount(() => dialog.value?.close());
 </template>
 
 <style scoped>
-.vocabulary { inline-size: min(36rem, calc(100% - 24px)); }
-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.vocabulary { inline-size: 36rem; }
+header { position: sticky; top: calc(-1 * var(--dialog-inset)); z-index: 1; background: var(--surface);
+  padding-block: 4px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+header button { flex: none; }
+summary { cursor: pointer; color: var(--accent); }
 p, h2 { margin: 0; }
-textarea { resize: vertical; min-block-size: 4em; }
-.words { overflow: auto; max-block-size: 24vh; border-block-start: 1px solid var(--line); }
+.words { min-width: 0; border-block-start: 1px solid var(--line); }
 .words button {
-  display: grid; inline-size: 100%; gap: 4px; padding: 10px; text-align: start; border: 0;
+  display: grid; inline-size: 100%; gap: 2px; padding: 6px; overflow-wrap: anywhere; text-align: start; border: 0;
   border-block-end: 1px solid var(--line); background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
 .words button:is(:hover, [aria-pressed="true"]) { background: var(--accent-soft); }
 .words span { color: var(--muted); }
+@container modal (min-width: 27em) {
+  .words button { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+}
 </style>

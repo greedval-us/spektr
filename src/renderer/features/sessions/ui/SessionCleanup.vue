@@ -79,8 +79,8 @@ onBeforeUnmount(() => dialog.value?.close());
 </template>
 
 <style scoped>
-.cleanup-body { display: grid; gap: 10px; }
-.cleanup-dialog > .cleanup-body { margin-block-start: 16px; }
+.cleanup-body { display: grid; gap: 7px; }
+.cleanup-dialog > .cleanup-body { margin-block-start: 8px; }
 .cleanup-dialog p, .cleanup-counts dd { margin: 0; }
 .cleanup-dialog .preference-label { display: block; }
 .cleanup-counts { display: grid; margin: 0; gap: 4px; }

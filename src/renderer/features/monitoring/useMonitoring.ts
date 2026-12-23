@@ -64,7 +64,7 @@ export function useMonitoring() {
   let submitted = '';
   watch([search, busy], ([term, pending], _, cleanup) => {
     if (pending || term.trim() === submitted) return;
-    const timer = setTimeout(() => refresh(), 320);
+    const timer = setTimeout(() => refresh(), term.trim() ? 320 : 0);
     cleanup(() => clearTimeout(timer));
   });
   function refresh(next = 0) {

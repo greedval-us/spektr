@@ -87,7 +87,7 @@ async function checkWindow(window) {
       const mainRect = main.getBoundingClientRect();
       const headerRect = button.closest('header').getBoundingClientRect();
       const target = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      const items = [...panel.querySelectorAll('button')].map(item => {
+      const items = [...panel.querySelectorAll('.nav-items button')].map(item => {
         const name = item.getAttribute('aria-label');
         const icon = item.querySelector('svg');
         const iconBox = icon?.getBoundingClientRect();
@@ -175,6 +175,25 @@ async function checkWindow(window) {
     await checkRememberedConnection(ui, launch);
     if (launch === 'remember-connect' && !process.env.SPEKTR_TEST_CONVERSATION) await checkRules(ui);
     return;
+  }
+  if (launch === 'initial') {
+    webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] });
+    webContents.sendInputEvent({ type: 'keyUp', keyCode: 'K', modifiers: ['control'] });
+    await settle(() => document.activeElement.matches('.quick-dialog input'));
+    await evaluate(() => {
+      const input = document.activeElement;
+      input.value = 'сервер настройки';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await settle(() => document.querySelectorAll('#destinations [role=option]').length === 1);
+    webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
+    webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' });
+    await settle(() => !document.querySelector('dialog:modal') && document.querySelector('#settings-tab-server')?.ariaSelected === 'true');
+    await evaluate(() => document.querySelector('.quick-trigger').focus());
+    await click('.quick-trigger');
+    await settle(() => document.activeElement.matches('.quick-dialog input'));
+    pressEscape();
+    await settle(() => !document.querySelector('dialog:modal') && document.activeElement.matches('.quick-trigger'));
   }
   await click('button[aria-label="Настройки"]');
   await waitForPage('Настройки');
@@ -280,6 +299,8 @@ async function checkWindow(window) {
     }
   }
   await evaluate(selector => document.querySelector(selector).focus(), toggle);
+  await press('Tab', 9);
+  assert.equal(await evaluate(() => document.activeElement.getAttribute('aria-label')), 'Быстрый переход');
   await press('Tab', 9);
   assert.equal(await evaluate(() => document.activeElement.getAttribute('aria-label')), 'Сессии Telegram');
   await press('Enter', 13);

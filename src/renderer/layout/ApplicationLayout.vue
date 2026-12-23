@@ -3,12 +3,33 @@ import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from '
 import StyleMark from '../shared/StyleMark.vue';
 import { usePreferencesStore } from '../stores/preferences.ts';
 import AppSidebar from './AppSidebar.vue';
-import type { PageId } from '../resources/navigation.ts';
+import type { Destination, PageId } from '../resources/navigation.ts';
+import QuickNavigation from './QuickNavigation.vue';
 
 const preferences = usePreferencesStore();
 const props = defineProps<{ page: PageId; collapsed: boolean }>();
-const emit = defineEmits<{ navigate: [page: PageId]; 'update:collapsed': [value: boolean]; server: [] }>();
+const emit = defineEmits<{ navigate: [page: PageId]; jump: [to: Destination]; 'update:collapsed': [value: boolean]; server: [] }>();
 const content = useTemplateRef<HTMLElement>('content');
+const quick = useTemplateRef('quick');
+function shortcut(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || !event.ctrlKey || event.altKey || event.shiftKey) return;
+  const modal = document.activeElement?.closest('dialog:modal') ?? document.querySelector('dialog:modal');
+  if (event.code === 'KeyK' && !modal) {
+    event.preventDefault();
+    quick.value?.open();
+  } else if (event.code === 'KeyF') {
+    const scope = modal ?? content.value;
+    if (!scope) return;
+    const inputs = scope.querySelectorAll<HTMLInputElement>('input[type=search]:enabled');
+    const input = Array.from(inputs).find(field => field.closest('dialog') === modal && field.checkVisibility());
+    if (!input) return;
+    event.preventDefault();
+    input.focus();
+    input.select();
+  }
+}
+window.addEventListener('keydown', shortcut);
+onScopeDispose(() => window.removeEventListener('keydown', shortcut));
 // Keep the user's desktop preference independent of temporary resizing.
 const viewport = window.matchMedia('(max-width: 640px)');
 const narrow = ref(viewport.matches);
@@ -63,7 +84,8 @@ function navigate(page: PageId) {
         <span class="brand-name" aria-hidden="true">Spektr</span>
       </div>
     </header>
-    <AppSidebar :page="page" :collapsed="rail" @navigate="navigate" @server="emit('server')" />
+    <AppSidebar :page="page" :collapsed="rail" @navigate="navigate" @server="emit('server')" @quick="quick?.open()" />
+    <QuickNavigation ref="quick" @jump="emit('jump', $event)" />
     <main ref="content" class="page-content" tabindex="-1">
       <slot />
     </main>

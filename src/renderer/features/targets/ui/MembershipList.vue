@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigateRows } from '../../../shared/rowNavigation.ts';
 import { readingLabel } from '../../../resources/sessionHealth.ts';
 import { computed } from 'vue';
 import { membershipKinds } from '../../../../shared/config/capture.js';
@@ -21,18 +22,18 @@ const syncedTime = computed(() => formatSyncedAt(props.page.syncedAt));
     <p v-if="syncMessage" class="field-hint" role="status">{{ syncMessage }}</p>
     <p v-if="syncedTime" class="field-hint">{{ membershipText.updated }} <time :datetime="page.syncedAt">{{ syncedTime }}</time></p>
   </div>
-  <ul v-if="page.memberships.length" class="membership-list" :aria-label="label">
+  <ul v-if="page.memberships.length" class="membership-list" @keydown="navigateRows" :aria-label="label">
     <li v-for="chat in page.memberships" :key="chat.chatId" :data-session-target-id="chat.chatId">
-      <button type="button" class="ui-button membership-open" :data-membership-open="chat.chatId"
+      <button type="button" class="ui-button membership-open" data-row-action="primary" :data-membership-open="chat.chatId"
         :aria-pressed="selecting ? chosen.has(chat.chatId) : undefined" :disabled="selecting && full && !chosen.has(chat.chatId)"
         @click="$emit('open', chat, $event.currentTarget)">
         <span v-if="selecting" class="chat-check" aria-hidden="true">{{ chosen.has(chat.chatId) ? '✓' : '' }}</span>
         <span class="membership-name">
-          <strong>{{ chat.title }}</strong>
+          <strong :title="chat.title">{{ chat.title }}</strong>
           <span v-if="!chat.paused && readingLabel(chat.readingState)" class="field-hint">{{ readingLabel(chat.readingState) }}</span>
-          <span class="field-hint">{{ chat.kind === membershipKinds.channel ? membershipText.channel : membershipText.group }}<template v-if="chat.username"> · @{{ chat.username }}</template></span>
+          <span class="field-hint membership-handle" :title="chat.username ? '@' + chat.username : undefined">{{ chat.kind === membershipKinds.channel ? membershipText.channel : membershipText.group }}<template v-if="chat.username"> · @{{ chat.username }}</template></span>
         </span>
-        <span v-if="chat.paused || chat.scenarioName" class="capture-badge" :class="{ paused: chat.paused }">
+        <span v-if="chat.paused || chat.scenarioName" class="capture-badge" :title="chat.paused ? captureText.paused : chat.scenarioName" :class="{ paused: chat.paused }">
           {{ chat.paused ? captureText.paused : chat.scenarioName }}
         </span>
         <span v-if="!selecting" class="disclosure-chevron" aria-hidden="true"></span>

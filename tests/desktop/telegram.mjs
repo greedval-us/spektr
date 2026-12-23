@@ -448,8 +448,19 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       field.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await settle(() => document.querySelector('#groups-panel-queue')?.innerText.includes('Ничего не найдено'));
-    await click('.queue-filters button');
+    await click('.queue-filters .filter-reset');
+    assert.ok(await evaluate(() => document.activeElement.matches('.queue-filters input') && !document.activeElement.value &&
+      !document.querySelector('.queue-filters select').value));
     await settle(() => !!document.querySelector('[data-target-id="59"]'));
+    const rangeEnd = () => evaluate(() => {
+      const boxes = document.querySelectorAll('.target-list input[type="checkbox"]');
+      boxes[2].dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    });
+    await click('[data-target-id="59"] input');
+    await rangeEnd();
+    await settle(() => document.querySelectorAll('.target-list input:checked').length === 3);
+    await rangeEnd();
+    await settle(() => !document.querySelector('.target-list input:checked'));
     await click('[data-target-id="59"] input');
     await click('[data-queue-page="next"]');
     await settle(() => !!document.querySelector('[data-target-id="56"]'));
@@ -463,6 +474,14 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await navigate('Мониторинг');
     await settle(() => document.querySelector('.monitor-row')?.innerText.includes('Есть отставание'));
     assert.equal(await evaluate(() => document.querySelectorAll('.monitor-row').length), monitoringPageSize);
+    assert.ok(await evaluate(() => {
+      const list = document.querySelector('.monitor-results');
+      const panel = list.closest('.workspace-panel');
+      list.lastElementChild.scrollIntoView({ block: 'nearest' });
+      const reachable = list.lastElementChild.getBoundingClientRect().bottom <= innerHeight;
+      panel.scrollTop = 0;
+      return reachable && list.scrollHeight <= list.clientHeight && panel.scrollWidth <= panel.clientWidth;
+    }), 'В узком окне список источников прокручивается вместе с панелью мониторинга.');
     await evaluate(() => document.querySelectorAll('.monitor-row')[1].querySelector('.source-options').click());
     await settle(() => document.querySelector('.monitor-row dialog:modal')?.innerText.includes('Заявка ждёт одобрения'));
     assert.equal(await evaluate(() => !!document.querySelector('.monitor-row dialog:modal :is(select,input,.retry-source)')), false);
@@ -471,6 +490,17 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     for (const title of ['Уведомления', 'Журнал действий', 'Резервная копия']) {
       await evaluate(name => [...document.querySelectorAll('.activity-trigger')].find(button => button.innerText.includes(name)).click(), title);
       await settle(name => document.querySelector('.activity dialog:modal h2')?.innerText === name, title);
+      if (title === 'Уведомления') {
+        await click('.activity dialog:modal .detail-content .action-button');
+        assert.ok(await evaluate(() => {
+          const dialog = document.querySelector('.activity dialog:modal');
+          const save = dialog.querySelector('.dialog-footer .action-primary');
+          return save.form === dialog.querySelector('form') && save.getBoundingClientRect().bottom <= innerHeight &&
+            dialog.querySelector('.detail-content').scrollWidth <= dialog.querySelector('.detail-content').clientWidth;
+        }), 'Настройки уведомлений помещаются по ширине, кнопка сохранения остаётся видимой.');
+        await click('.activity dialog:modal .dialog-footer button[type="button"]');
+        await settle(() => !document.querySelector('.activity dialog:modal form'));
+      }
       await click('.activity dialog[open] .dialog-dismiss');
     }
     await fill('.monitor-tools input', 'desktop');
@@ -553,6 +583,20 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       return list.scrollTop > 0 && list.scrollWidth <= list.clientWidth &&
         filters.getBoundingClientRect().top === top && list.lastElementChild.getBoundingClientRect().bottom <= innerHeight;
     }), 'При прокрутке сессий поиск остаётся на месте, последняя строка доступна.');
+    assert.ok(await evaluate(() => {
+      const actions = document.querySelectorAll('.session-list [data-session-errors-open]');
+      const key = name => document.activeElement.dispatchEvent(new KeyboardEvent('keydown',
+        { key: name, bubbles: true, cancelable: true }));
+      actions[0].focus();
+      key('ArrowDown');
+      if (document.activeElement !== actions[1]) return false;
+      key('End');
+      if (document.activeElement !== actions[actions.length - 1]) return false;
+      key('ArrowUp');
+      if (document.activeElement !== actions[actions.length - 2]) return false;
+      key('Home');
+      return document.activeElement === actions[0] && !document.querySelector('dialog:modal');
+    }), 'Стрелки, Home и End сохраняют тип действия при навигации между сессиями.');
     await fill('[data-session-search]', 'paged-');
     await click('[data-sessions-page="next"]');
     await settle(() => document.activeElement.matches('.session-list') &&

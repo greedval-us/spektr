@@ -6,9 +6,10 @@ import { useConnectionStore } from '../stores/connection.ts';
 import { matchesText } from '../resources/matches.js';
 import { pages, serverIndicator, settingsTabs, tabId, type PageId } from '../resources/navigation.ts';
 import { useMatchesStore } from '../features/matches/stores/matches.ts';
+import ActionIcon from '../shared/ActionIcon.vue';
 
 const props = defineProps<{ page: PageId; collapsed: boolean }>();
-const emit = defineEmits<{ navigate: [page: PageId]; server: [] }>();
+const emit = defineEmits<{ navigate: [page: PageId]; server: []; quick: [] }>();
 const preferences = usePreferencesStore();
 const icons = computed(() => navigationIcons[preferences.settings?.visualStyle ?? 'standard']);
 const connection = useConnectionStore();
@@ -28,6 +29,11 @@ const badge = computed(() => props.collapsed && unread.value.length > 2 ? '99+' 
 <template>
   <nav id="app-sidebar" class="app-sidebar" aria-label="Основная навигация">
     <div class="sidebar-content">
+      <button type="button" class="ui-button quick-trigger" aria-label="Быстрый переход"
+        aria-haspopup="dialog" aria-keyshortcuts="Control+k" title="Быстрый переход (Ctrl+K)" @click="emit('quick')">
+        <ActionIcon name="search" />
+        <template v-if="!collapsed"><span>Перейти</span><kbd>Ctrl K</kbd></template>
+      </button>
       <div class="nav-items">
         <template v-for="item in pages" :key="item.id">
           <hr v-if="item.id === pages.groups.id" />

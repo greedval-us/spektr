@@ -71,8 +71,11 @@ function setColor(priority: number, value?: string) {
     <ActionIcon name="bell" /> <span>Цвета приоритетов и уведомления</span> <span class="disclosure-chevron" aria-hidden="true"></span>
   </button>
   <DetailDialog v-if="expanded" v-model="expanded" title="Цвета приоритетов и уведомления" wide>
-    <p class="field-hint">Цвет строки и оповещения зависят от высшего приоритета. Цвета хранятся на этом ПК.</p>
-    <p class="field-hint">Оповещения работают в фоне. Фильтры и часы показа — в «Мониторинге».</p>
+    <details>
+      <summary>Как работают приоритеты</summary>
+      <p class="field-hint">Цвет строки и оповещения зависят от высшего приоритета. Цвета хранятся на этом ПК.</p>
+      <p class="field-hint">Оповещения работают в фоне. Фильтры и часы показа — в «Мониторинге».</p>
+    </details>
     <p v-if="!connection.access?.configured" class="field-hint">Подключитесь к серверу, чтобы загрузить приоритеты слов и ID.</p>
     <template v-else>
       <button class="ui-button action-button" type="button" :disabled="loading" @click="load">
@@ -104,13 +107,18 @@ function setColor(priority: number, value?: string) {
 </template>
 
 <style scoped>
+details { margin-bottom: 6px; }
+summary { cursor: pointer; color: var(--accent); }
 .priority-preferences { grid-column: 1 / -1; padding: 16px; min-width: 0; overflow-wrap: anywhere; text-align: start; gap: 10px; justify-content: start; font-weight: 600; }
 @container settings (max-width: 20rem) { .priority-preferences svg { display: none; } }
 .disclosure-chevron { margin-inline-start: auto; }
 input { cursor: pointer; }
-.priorities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 8px 24px; margin-top: 12px; }
+input[type=color] { width: 34px; height: 28px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); padding: 2px; }
+input::-webkit-color-swatch-wrapper { padding: 0; }
+input::-webkit-color-swatch { border: none; border-radius: 4px; }
+.priorities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 4px 16px; margin-top: 8px; }
 .priority, label { display: flex; align-items: center; gap: 8px; }
-.priority { flex-wrap: wrap; padding-block: 8px; border-top: 1px solid var(--line); }
-.priority > label { flex: 1; justify-content: space-between; }
-.channels { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: var(--type-control); }
+.priority { flex-wrap: wrap; padding-block: 5px; border-top: 1px solid var(--line); }
+.priority > label { flex: 1 0 auto; max-width: 100%; justify-content: space-between; }
+.channels { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: var(--type-control); }
 </style>

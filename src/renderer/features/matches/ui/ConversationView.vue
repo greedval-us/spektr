@@ -28,7 +28,7 @@ onMounted(() => load());
   <div class="bar">
     <div>
       <b>{{ discussion && !wholeChat ? 'Комментарии' : 'Переписка' }}</b>
-      <span>Сессия · <bdi>{{ account }}</bdi></span>
+      <span :title="account">Сессия · <bdi>{{ account }}</bdi></span>
     </div>
     <span role="status">{{ busy ? 'Загрузка…' : '' }}</span>
     <button v-if="discussion" class="ui-button match-action" :disabled="busy" @click="load('switch')">
@@ -61,15 +61,16 @@ onMounted(() => load());
 </template>
 
 <style scoped>
-.notice { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 16px; }
+.notice { display: flex; gap: 6px; flex-wrap: wrap; margin-block: 6px; }
 .notice p { width: 100%; margin: 0 0 6px; }
 .notice button { white-space: normal; height: auto; }
-.bar { display: flex; align-items: center; gap: 10px; margin: -8px 0 12px; flex-wrap: wrap; }
-.bar div { margin-right: auto; }
+.bar { display: flex; align-items: center; gap: 4px 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.bar div { min-width: 0; margin-right: auto; }
+.bar div span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar span { display: block; color: var(--muted); font-size: .9em; }
 .bar button { background: var(--accent-soft); padding: 6px 13px; border-radius: 20px; }
 section {
-  height: 56dvh; overflow: auto; overflow-anchor: none; overscroll-behavior: contain;
+  height: min(62dvh, 44rem); min-height: 5rem; overflow: auto; overflow-anchor: none; overscroll-behavior: contain;
   border-radius: 14px; padding: 8px clamp(8px, 2vw, 24px) 16px;
   background: linear-gradient(140deg,light-dark(#c7e4dc,#142c37),light-dark(#c9dded,#101d2b) 58%,light-dark(#d7e7d0,#142c32));
 }
@@ -82,7 +83,7 @@ section {
 .edge { color: var(--accent); background: var(--surface); }
 .return {
   display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--accent);
-  width: 100%; padding: 12px 0 0; background: transparent; font-size: inherit; font-weight: 600;
+  width: 100%; padding: 6px 0 0; background: transparent; font-size: inherit; font-weight: 600;
 }
 .return:hover, .edge:hover { text-decoration: underline; }
 </style>
