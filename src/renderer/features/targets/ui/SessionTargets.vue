@@ -32,7 +32,7 @@ const {
     <div class="membership-window-header">
       <div>
         <h2 id="membership-window-title" class="appearance-title">{{ pages.groups.label }}</h2>
-        <span id="membership-window-account" class="field-hint">{{ accountName }}</span>
+        <span id="membership-window-account" class="field-hint" :title="accountName">{{ accountName }}</span>
       </div>
       <button ref="closeButton" class="ui-button action-button" data-session-targets-close type="button" autofocus
         @click="$emit('close')">{{ actions.close }}</button>

@@ -4,11 +4,14 @@ import { phraseKey } from '../../shared/contracts/text.js';
 
 export interface DirectoryItem { id: string; name: string }
 
-export function useDirectoryPage<T extends DirectoryItem>(rows: () => readonly T[], selected?: () => string) {
-  const size = telegramPages.defaultSize;
+type DirectoryOptions = { selected?: () => string; size?: number };
+
+export function useDirectoryPage<T extends DirectoryItem>(rows: () => readonly T[], options: DirectoryOptions = {}) {
+  const { size = telegramPages.defaultSize, selected } = options;
   const search = shallowRef('');
   const page = shallowRef(1);
-  const large = computed(() => rows().length > size);
+  const large = computed(() => rows().length > Math.min(size, 6));
+  watch(large, enabled => { if (!enabled) search.value = ''; }, { flush: 'sync' });
   const filtered = computed(() => {
     const key = phraseKey(search.value.trim());
     return key && large.value ? rows().filter(item => phraseKey(item.name).includes(key)) : rows();

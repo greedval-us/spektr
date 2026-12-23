@@ -45,28 +45,37 @@ onBeforeUnmount(() => {
     @cancel.prevent="!store.changing && $emit('close')">
     <form class="server-form" @submit.prevent="submit">
       <h2 id="rule-import-title" class="appearance-title">{{ text.open }}</h2>
-      <p id="rule-import-format" class="field-hint">{{ text.format }} {{ text.excelHint }}</p>
-      <div class="server-actions rule-template-tools">
-        <select v-model="templateFormat" id="rule-template-format" class="ui-select" :aria-label="text.templateFormat">
-          <option value="xlsx">Excel (.xlsx)</option>
-          <option value="csv">CSV (.csv)</option>
-        </select>
-        <a id="rule-template-download" class="ui-button action-button"
-          :href="templateFormat === 'xlsx' ? excelTemplate : csvTemplate"
-          :download="text.templateName + '.' + templateFormat">{{ text.downloadTemplate }}</a>
+      <div class="import-body">
+        <div class="import-tools">
+          <details>
+            <summary>Как подготовить файл</summary>
+            <p id="rule-import-format" class="field-hint">{{ text.format }} {{ text.excelHint }}</p>
+          </details>
+          <div class="server-actions rule-template-tools">
+            <select v-model="templateFormat" id="rule-template-format" class="ui-select" :aria-label="text.templateFormat">
+              <option value="xlsx">XLSX</option>
+              <option value="csv">CSV</option>
+            </select>
+            <a id="rule-template-download" class="ui-button action-button"
+              :href="templateFormat === 'xlsx' ? excelTemplate : csvTemplate"
+              :download="text.templateName + '.' + templateFormat">{{ text.downloadTemplate }}</a>
+          </div>
+        </div>
+        <div class="import-fields">
+          <label class="server-field preference-label" for="rule-file">{{ text.file }}
+            <input id="rule-file" class="server-input" type="file" accept=".xlsx,.csv" autofocus
+              aria-describedby="rule-import-format" :disabled="store.changing" @change="selectFile" />
+          </label>
+          <DirectorySelect id="rule-import-collection" v-model="collectionId" :items="store.collections"
+            :label="rulesText.collection" :disabled="store.changing">
+            <option value="">{{ rulesText.none }}</option>
+          </DirectorySelect>
+        </div>
+        <p v-if="reading || rules.length" class="field-hint" role="status">
+          {{ reading ? text.reading : store.changing ? text.saving : text.ready(phrases, rules.length - phrases) }}
+        </p>
+        <RuleImportPreview v-if="rules.length" :rules="rules" />
       </div>
-      <label class="server-field preference-label" for="rule-file">{{ text.file }}
-        <input id="rule-file" class="server-input" type="file" accept=".xlsx,.csv" autofocus
-          aria-describedby="rule-import-format" :disabled="store.changing" @change="selectFile" />
-      </label>
-      <DirectorySelect id="rule-import-collection" v-model="collectionId" :items="store.collections"
-        :label="rulesText.collection" :disabled="store.changing">
-        <option value="">{{ rulesText.none }}</option>
-      </DirectorySelect>
-      <p v-if="reading || rules.length" class="field-hint" role="status">
-        {{ reading ? text.reading : store.changing ? text.saving : text.ready(phrases, rules.length - phrases) }}
-      </p>
-      <RuleImportPreview v-if="rules.length" :rules="rules" />
       <p v-if="error" class="field-hint server-error" role="alert">{{ error }}</p>
       <div class="server-actions">
         <button type="button" class="ui-button action-button" :disabled="store.changing" @click="$emit('close')">

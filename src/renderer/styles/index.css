@@ -4,6 +4,7 @@
 @import './appearance.css';
 @import './server.css';
 @import './telegram.css';
+@import './dialogs.css';
 @import './sessions.css';
 @import './sessionErrors.css';
 @import './rules.css';

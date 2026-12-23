@@ -43,7 +43,7 @@ onBeforeUnmount(() => dialog.value?.close());
 </script>
 
 <template>
-  <dialog ref="dialog" class="session-confirm-dialog" aria-labelledby="rule-dialog-title"
+  <dialog ref="dialog" class="session-confirm-dialog" :class="{ 'rule-dialog': state.mode === 'rule' }" aria-labelledby="rule-dialog-title"
     @cancel.prevent="!store.changing && emit('close')">
     <div class="server-form">
       <h2 id="rule-dialog-title" class="appearance-title">{{ title }}</h2>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ExpandableText from '../../../shared/ExpandableText.vue';
 import { readingLabel } from '../../../resources/sessionHealth.ts';
 import { targetStatus } from '../../../../shared/contracts/targets.js';
 import { formatSyncedAt, membershipText } from '../../../resources/sessions.js';
@@ -15,9 +16,9 @@ defineProps<{ targets: WaitingTarget[]; label: string }>();
 </script>
 
 <template>
-  <ul v-if="targets.length" class="workspace-list" :aria-label="label">
+  <ul v-if="targets.length" class="workspace-list waiting-list" :aria-label="label">
     <li v-for="target in targets" :key="target.id" :data-session-target-id="target.id">
-      <strong>{{ target.reference }}</strong>
+      <ExpandableText class="waiting-reference" :text="target.reference" />
       <span class="field-hint">{{ targetStatusLabel(target.status) }}</span>
       <span v-if="readingLabel(target.readingState)" class="field-hint">{{ readingLabel(target.readingState) }}</span>
       <span v-if="target.status === targetStatus.awaitingApproval && target.nextCheckAt" class="field-hint">

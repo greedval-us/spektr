@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inspectDraft } from '../importDraft.ts';
+import ExpandableText from '../../../shared/ExpandableText.vue';
 import DetailDialog from '../../../shared/DetailDialog.vue';
 import { computed, ref, watch } from 'vue';
 import { targetFailurePageSize as pageSize } from '../../../config/workspace.js';
@@ -26,11 +27,11 @@ watch(failures, () => { page.value = 1; visible.value = false; });
   <form class="workspace-form" @submit.prevent="form.submit">
     <label class="preference-label" for="target-reference">{{ importText.title }}</label>
     <p id="target-input-hint" class="field-hint">{{ importText.hint }}</p>
-    <textarea id="target-reference" v-model="form.draft" class="server-input target-references" rows="6"
+    <textarea id="target-reference" v-model="form.draft" class="server-input target-references" rows="4"
       :placeholder="importText.example" aria-describedby="target-input-hint"
       autocomplete="off" autocapitalize="off" :spellcheck="false" :readonly="form.submitting" required></textarea>
     <p v-if="!preview" class="field-hint server-error" role="alert">{{ importText.tooLarge }}</p>
-    <div v-else-if="preview.references.size" class="target-actions field-hint">
+    <div v-else-if="preview.references.size" class="target-actions field-hint" aria-live="polite">
       <span>{{ importText.unique }} — {{ preview.references.size }}</span>
       <template v-if="preview.duplicates">
         <span>· {{ importText.repeats }} — {{ preview.duplicates }}</span>
@@ -56,7 +57,7 @@ watch(failures, () => { page.value = 1; visible.value = false; });
       <GroupPagination scope="target-failures" :label="importText.failurePages" :page="page"
         :has-next="page * pageSize < failures.length" @navigate="page += $event === 'next' ? 1 : -1" />
       <ul>
-        <li v-for="item in visibleFailures" :key="item.line">{{ importText.failure(item) }}</li>
+        <li v-for="item in visibleFailures" :key="item.line"><ExpandableText :text="importText.failure(item)" /></li>
       </ul>
     </DetailDialog>
   </form>

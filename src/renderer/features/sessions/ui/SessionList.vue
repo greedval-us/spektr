@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { navigateRows } from '../../../shared/rowNavigation.ts';
 import { nextTick, useTemplateRef, watch } from 'vue';
 import type { Session } from '../../../api/types.ts';
 import type { SessionDialogKind } from '../useSessionDialogs.ts';
 import type { PageDirection } from '../../../shared/cursorPagination.ts';
 import { sessionText } from '../../../resources/sessions.js';
 import GroupPagination from '../../../shared/GroupPagination.vue';
+import FilterReset from '../../../shared/FilterReset.vue';
+import SearchField from '../../../shared/SearchField.vue';
 import { useSessionPages } from '../useSessionPages.ts';
 import SessionRow from './SessionRow.vue';
 
@@ -15,7 +18,7 @@ const emit = defineEmits<{
   participation: [session: Session, enabled: boolean];
 }>();
 
-const searchBox = useTemplateRef<HTMLInputElement>('searchBox');
+const searchBox = useTemplateRef('searchBox');
 const list = useTemplateRef<HTMLUListElement>('list');
 const { search, filter, counts, page, visible, hasNext, navigate } = useSessionPages(() => props.sessions);
 
@@ -49,15 +52,14 @@ function reset() {
         {{ label }} <span>{{ counts[key] }}</span>
       </button>
     </div>
-    <label class="session-search">
-      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"
-        aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" stroke-linecap="round" /></svg>
-      <input ref="searchBox" v-model="search" type="search" class="server-input" data-session-search
-        :placeholder="sessionText.search" :aria-label="sessionText.search" autocomplete="off" />
-    </label>
+    <select v-model="filter" class="ui-select session-status-select" :class="{ filtered: filter !== 'all' }" :aria-label="sessionText.filter">
+      <option v-for="(label, key) in sessionText.filters" :key="key" :value="key">{{ label }} · {{ counts[key] }}</option>
+    </select>
+    <SearchField ref="searchBox" v-model="search" data-session-search :placeholder="sessionText.search" :aria-label="sessionText.search" autocomplete="off" />
+    <FilterReset v-if="filter !== 'all' && search" :label="sessionText.reset" @click="reset" />
     <GroupPagination scope="sessions" :label="sessionText.pages" :page="page" :has-next="hasNext" @navigate="changePage" />
   </div>
-  <ul v-if="visible.length" ref="list" tabindex="-1" class="session-list result-pane" :aria-label="sessionText.list">
+  <ul v-if="visible.length" ref="list" tabindex="-1" class="session-list result-pane" @keydown="navigateRows" :aria-label="sessionText.list">
     <SessionRow v-for="session in visible" :key="session.accountName" :session="session" :busy="busy"
       @dialog="(kind, trigger) => emit('dialog', kind, session, trigger)"
       @connect="emit('connect', session.accountName)" @participation="emit('participation', session, $event)" />

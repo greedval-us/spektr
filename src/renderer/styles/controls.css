@@ -1,4 +1,12 @@
 :where(button, input, select, textarea, option, optgroup) { font: inherit; }
+kbd {
+  font: 500 .82em/1.4 var(--ui-font);
+  white-space: nowrap;
+  padding-inline: 5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
 :where(button, input, select, textarea, a):focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
@@ -22,7 +30,7 @@
 
 .action-button,
 .ui-select {
-  min-height: 34px;
+  min-height: var(--control-height);
   max-inline-size: 100%;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
@@ -32,7 +40,7 @@
   font-size: var(--type-control);
 }
 .action-button {
-  padding: 5px 11px;
+  padding: 4px 9px;
   gap: 7px;
   font-weight: 550;
   overflow-wrap: anywhere;
@@ -48,10 +56,17 @@
 .action-primary:enabled:hover { filter: brightness(1.08); }
 .action-primary:enabled:active { filter: brightness(.93); }
 .ui-select {
+  text-overflow: ellipsis;
   min-inline-size: 0;
-  padding: 5px 9px;
+  padding: 4px 8px;
   cursor: pointer;
 }
+.ui-select.filtered, .tool-icon.filter-reset {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+.ui-select.filtered option { background: var(--surface); color: var(--text); }
 .ui-select:hover { border-color: var(--muted); }
 
 .icon-button {
@@ -70,8 +85,8 @@
   justify-content: start;
   overflow: clip;
   width: 100%;
-  min-height: 42px;
-  padding: 6px 0;
+  min-height: 36px;
+  padding: 4px 0;
   color: var(--text);
   font-size: var(--type-control);
   font-weight: 480;
@@ -198,16 +213,57 @@
 }
 
 .tool-icon {
-  inline-size: 34px;
-  block-size: 34px;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
   flex: none;
   padding: 0;
   color: var(--muted);
 }
 .tool-icon:enabled:hover { background: var(--accent-soft); color: var(--accent); }
 .tool-icon:enabled:active { transform: scale(.94); }
-.tool-icon[data-session-delete]:enabled:hover { color: light-dark(#ae2639, #ff9da8); background: color-mix(in srgb, currentColor 10%, var(--surface)); }
+.tool-icon:is([data-session-delete], [data-row-action="remove"]):enabled:hover { color: light-dark(#ae2639, #ff9da8); background: color-mix(in srgb, currentColor 10%, var(--surface)); }
 .tool-icon:focus-visible { outline-offset: -2px; }
 .ui-button > svg { flex: none; }
-:where(input[type=checkbox]) { accent-color: var(--accent); }
+:where(label:has(> input[type=checkbox])) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 26px;
+  cursor: pointer;
+}
+:where(label:has(> input[type=checkbox]:disabled)) { cursor: default; }
+input[type=checkbox] {
+  appearance: none;
+  flex: none;
+  inline-size: 32px;
+  block-size: 18px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--muted) 80%, var(--surface));
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+input[type=checkbox]::before {
+  content: '';
+  display: block;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px #0004;
+  transition: transform var(--motion-page) var(--ease-out);
+}
+input[type=checkbox]:checked { background: var(--accent); }
+input[type=checkbox]:checked::before { transform: translateX(14px); background: var(--on-accent); }
+input[type=checkbox]:indeterminate { background: color-mix(in srgb, var(--accent) 60%, var(--muted)); }
+input[type=checkbox]:indeterminate::before { transform: translateX(7px); }
+input[type=checkbox]:enabled:hover { box-shadow: 0 0 0 3px var(--accent-soft); }
+input[type=checkbox]:focus-visible { outline-width: 2px; outline-offset: 2px; }
+input[type=checkbox]:disabled { opacity: .55; cursor: default; }
+@media (forced-colors: active) {
+  input[type=checkbox] { appearance: auto; }
+  input[type=checkbox]::before { content: none; }
+}
 @media (prefers-reduced-motion: reduce) { .tool-icon:enabled:active { transform: none; } }

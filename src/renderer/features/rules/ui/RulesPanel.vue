@@ -56,15 +56,15 @@ watch(pageSize, refresh, { immediate: true });
 </script>
 
 <template>
-  <div class="queue-toolbar">
-    <button v-if="entries" id="rules-new" ref="addButton" type="button" class="ui-button action-button action-primary"
-      :disabled="busy" @click="open({ mode: 'rule', item: null })">{{ text.add }}</button>
-    <button v-else id="collection-new" ref="addButton" type="button" class="ui-button action-button action-primary"
-      :disabled="busy" @click="open({ mode: 'collection', item: null })">{{ text.createCollection }}</button>
-    <button v-if="entries" id="rules-import" type="button" class="ui-button action-button"
-      :disabled="busy" @click="open({ mode: 'import' })">{{ importText.open }}</button>
-    <button v-if="entries" id="rules-dictionary" type="button" class="ui-button action-button"
-      :disabled="busy" @click="open({ mode: 'dictionary' })">Словарь</button>
+  <div class="queue-toolbar catalog-toolbar">
+    <button v-if="entries" id="rules-new" :aria-label="text.add" :title="text.add" ref="addButton" type="button" class="ui-button action-button action-primary"
+      :disabled="busy" @click="open({ mode: 'rule', item: null })"><ActionIcon name="add" /><span>{{ text.add }}</span></button>
+    <button v-else id="collection-new" :aria-label="text.createCollection" :title="text.createCollection" ref="addButton" type="button" class="ui-button action-button action-primary"
+      :disabled="busy" @click="open({ mode: 'collection', item: null })"><ActionIcon name="add" /><span>{{ text.createCollection }}</span></button>
+    <button v-if="entries" id="rules-import" :aria-label="importText.open" :title="importText.open" type="button" class="ui-button action-button"
+      :disabled="busy" @click="open({ mode: 'import' })"><ActionIcon name="importFile" /><span>{{ importText.open }}</span></button>
+    <button v-if="entries" id="rules-dictionary" aria-label="Словарь" title="Словарь" type="button" class="ui-button action-button"
+      :disabled="busy" @click="open({ mode: 'dictionary' })"><ActionIcon name="journal" /><span>Словарь</span></button>
     <RulePreview v-if="entries" />
     <button type="button" class="ui-button action-button queue-refresh" :title="actions.refresh" :aria-label="actions.refresh" :disabled="busy" @click="refresh"><ActionIcon name="refresh" /></button>
   </div>

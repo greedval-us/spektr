@@ -40,7 +40,7 @@ onBeforeUnmount(() => dialog.value?.close());
     <header class="membership-window-header journal-header">
       <div>
         <h2 id="journal-title" class="appearance-title">{{ text.title }}</h2>
-        <span id="journal-account" class="field-hint">Сессия «{{ accountName }}»</span>
+        <span id="journal-account" class="field-hint" :title="accountName">Сессия «{{ accountName }}»</span>
       </div>
       <div class="journal-actions">
         <button data-session-errors-refresh class="ui-button action-button" type="button" :disabled="loading"

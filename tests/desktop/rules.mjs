@@ -32,7 +32,9 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   await click('#app-sidebar [aria-label="Слова и ID"]');
   await waitForPage('Слова и ID');
   await click('#rules-dictionary');
+  await click('.vocabulary summary');
   await shows('.vocabulary', '417260');
+  await click('.vocabulary summary');
   await fill('#dictionary-lemma', 'чатбот');
   await fill('#dictionary-forms', 'чатботом, чатботами');
   await click('#dictionary-save');
@@ -51,7 +53,8 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   await click('#dictionary-close');
   await click('.preview-trigger');
   await fill('.rule-preview textarea', 'Встреча');
-  await click('.rule-preview form button');
+  await evaluate(() => document.querySelector('.rule-preview textarea').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true })));
   await shows('.rule-preview', 'Совпадений 1');
   await click('.rule-preview .dialog-dismiss');
   await shows('#rules-new');
@@ -76,6 +79,9 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   await fill('#rule-kind', 'phrase');
   await fill('#rule-value', 'время встречи');
   await fill('#rule-priority', '4');
+  const initialHeight = await evaluate(() => document.querySelector('#rule-comment').clientHeight);
+  await fill('#rule-comment', 'Первая строка\nВторая строка\nТретья строка');
+  await settle(height => document.querySelector('#rule-comment').clientHeight > height, initialHeight);
   await fill('#rule-comment', 'Из расписания');
   await fill('#rule-collection', '1');
   await click('#rule-submit');
@@ -216,7 +222,11 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   assert.equal(await evaluate(() => {
     const dialog = document.querySelector('dialog[open]');
     const scroll = document.querySelector('.rule-preview-scroll');
-    return dialog.scrollWidth <= dialog.clientWidth + 1 && scroll.scrollWidth > scroll.clientWidth;
+    const body = dialog.querySelector('.import-body');
+    const action = dialog.querySelector('#rule-import-submit');
+    return [dialog, body, scroll].every(element => element.scrollWidth <= element.clientWidth + 1) &&
+      body.scrollHeight > body.clientHeight && dialog.scrollHeight <= dialog.clientHeight + 1 &&
+      action.getBoundingClientRect().bottom <= innerHeight;
   }), true);
   await click('[data-rule-preview-page="next"]');
   assert.deepEqual(await previewRows(), [['28', '—', '43', '7', '<пример>\nВторая строка']]);
@@ -227,6 +237,14 @@ export async function checkRules({ click: clickControl, evaluate, settle, waitFo
   await click('#rule-import-submit');
   await shows('#rules-panel-entries [role="status"]', 'Добавлено: 2. Пропущено повторов: 25.');
   await shows('[data-rule-id="43"]', 'Вторая строка');
+  const expandComment = '[data-rule-id="43"] .rule-comment button';
+  await click(expandComment);
+  assert.ok(await evaluate(() => {
+    const note = document.querySelector('[data-rule-id="43"] .rule-comment');
+    return note.querySelector('button').ariaExpanded === 'true' && note.innerText.includes('\nВторая строка')
+      && note.scrollWidth <= note.clientWidth;
+  }), 'Многострочный комментарий раскрывается в строке без горизонтальной прокрутки.');
+  await click(expandComment);
   await settle(() => [...document.querySelectorAll('[data-rule-id]')].some(row =>
     row.innerText.includes('Событие') && row.innerText.includes('Приоритет 6') && row.innerText.includes('Из CSV')));
 }

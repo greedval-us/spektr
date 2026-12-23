@@ -64,9 +64,8 @@ onMounted(() => load());
 <style scoped>
 section, li { display: grid; gap: 5px; overflow-wrap: anywhere; }
 header, footer { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
-ul { list-style: none; padding: 0 12px; margin: 4px 0; background: var(--canvas); border-radius: 9px;
-  max-height: 40vh; overflow: auto; }
-li { padding: 12px 0; font-variant-numeric: tabular-nums; }
+ul { list-style: none; padding: 0 9px; margin: 4px 0; background: var(--canvas); border-radius: 9px; }
+li { padding: 7px 0; font-variant-numeric: tabular-nums; }
 li + li { border-top: 1px solid var(--line); }
 small { color: var(--muted); }
 code { overflow-wrap: anywhere; }

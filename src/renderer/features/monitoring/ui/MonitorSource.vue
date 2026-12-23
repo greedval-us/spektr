@@ -36,8 +36,8 @@ function changeMode(event: Event) {
 <template>
   <article class="monitor-row">
     <div class="source-name">
-      <strong dir="auto">{{ row.title || row.chatId }}</strong>
-      <span>{{ row.accountName }} · {{ access || row.scenario || 'Все правила' }}</span>
+      <strong dir="auto" :title="row.title || row.chatId">{{ row.title || row.chatId }}</strong>
+      <span :title="row.accountName + ' · ' + (access || row.scenario || 'Все правила')">{{ row.accountName }} · {{ access || row.scenario || 'Все правила' }}</span>
     </div>
     <div class="source-state">
       <strong :data-state="row.state">{{ readingLabel(row.state) || 'Нет данных' }}</strong>
@@ -48,9 +48,9 @@ function changeMode(event: Event) {
       <span v-else-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
     </div>
     <div class="source-actions">
-      <button v-if="enabled" class="ui-button tool-icon check-source" type="button" :disabled="unavailable"
+      <button v-if="enabled" class="ui-button tool-icon check-source" data-row-action="check" type="button" :disabled="unavailable"
         title="Проверить" :aria-label="'Проверить · ' + row.title" @click="emit('command', 'check')"><ActionIcon name="refresh" /></button>
-      <button class="ui-button tool-icon source-options" type="button" title="Сбор и диагностика" aria-haspopup="dialog"
+      <button class="ui-button tool-icon source-options" data-row-action="primary" type="button" title="Сбор и диагностика" aria-haspopup="dialog"
         :aria-label="'Сбор и диагностика · ' + row.title" @click="visible = true"><ActionIcon name="adjust" /></button>
     </div>
     <DetailDialog v-if="visible" v-model="visible" :title="row.title || row.chatId">
@@ -101,9 +101,10 @@ function changeMode(event: Event) {
 
 <style scoped>
 .monitor-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px;
-  padding: 11px 6px; align-items: center; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  padding: 4px 6px; align-items: center; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .monitor-row:hover { background: var(--row-hover); }
-.source-name, .source-state, .source-options-body { display: grid; gap: 3px; user-select: text; }
+.source-name, .source-state, .source-options-body { min-width: 0; display: grid; gap: 0; user-select: text; }
+.source-name > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .source-name strong { font-size: var(--type-label); }
 .source-state strong { font-weight: 550; }
 .source-state strong::before { content: ''; display: inline-block; vertical-align: .12em; width: .48em; height: .48em;
@@ -113,15 +114,27 @@ function changeMode(event: Event) {
 .source-state :is([data-state=error], [data-state=lagging], [data-state=stale]) { color: var(--palette-amber); }
 span, dt { color: var(--muted); }
 .source-actions { display: flex; gap: 4px; }
-.source-options-body { gap: 9px; }
-.source-options-body strong { border-top: 1px solid var(--line); padding-top: 12px; }
-.source-options-body select { display: block; margin-top: 6px; }
-.reply-reasons { margin: 0; background: var(--canvas); border-radius: 9px; padding: 10px 14px; }
+.source-options-body { gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.source-options-body label:has([type=checkbox]) { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.source-options-body strong { border-top: 1px solid var(--line); padding-top: 6px; }
+.source-options-body select { display: block; margin-top: 3px; }
+.reply-reasons { margin: 0; background: var(--canvas); border-radius: 9px; padding: 6px 9px; }
 .reply-reasons div { display: flex; justify-content: space-between; gap: 10px; }
 dd { margin: 0; font-weight: 600; }
 .retry-source { justify-self: start; }
-@container telegram-panel (max-width: 35rem) {
-  .monitor-row { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+@container telegram-panel (width >= 48em) {
+  .monitor-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 64px; }
+  .source-actions { justify-content: end; }
+  .source-state, .source-name { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: 8px; align-items: center; }
+}
+@container telegram-panel (max-width: 31em) {
+  .monitor-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 5px; }
+  .source-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; }
   .source-actions { grid-area: 1 / 2 / 3 / 3; flex-wrap: wrap; max-width: 72px; }
+}
+@container telegram-panel (max-width: 18em) {
+  .monitor-row { padding-inline: 2px; }
+  .source-actions { flex-direction: column; gap: 0; }
+  .source-state { grid-column: 1 / -1; font-size: .92em; }
 }
 </style>

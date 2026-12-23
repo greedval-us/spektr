@@ -1,0 +1,91 @@
+dialog {
+  --dialog-inset: clamp(8px, min(2vw, 2dvh), 14px);
+  --dialog-margin: clamp(6px, 1.5vmin, 12px);
+  container: modal / inline-size;
+  max-inline-size: calc(100vw - 2 * var(--dialog-margin));
+  max-block-size: calc(100dvh - 2 * var(--dialog-margin));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--type-control)/1.4 var(--ui-font);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  user-select: text;
+}
+dialog :where(form, fieldset, label, .server-field, .server-actions) { min-inline-size: 0; }
+dialog :where(h2, h3, p, dt, .action-button) { text-wrap: pretty; }
+dialog :is(.server-actions, form[method="dialog"]) { justify-content: end; }
+dialog form[method="dialog"] { display: flex; }
+dialog :is(.server-actions, .capture-actions, .journal-actions) > button { flex: none; }
+dialog .appearance-title { font-size: 1.14em; line-height: 1.25; margin: 0; }
+dialog > :is(header, .membership-window-header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px var(--dialog-inset);
+  border-block-end: 1px solid var(--line);
+}
+dialog > :is(header, .membership-window-header) > button { flex: none; }
+.session-confirm-dialog {
+  inline-size: 29rem;
+  padding: var(--dialog-inset);
+  overflow: auto;
+}
+.session-confirm-dialog > p { margin-block: 8px; }
+.session-confirm-dialog .action-danger, .session-confirm-dialog .action-danger:enabled:is(:hover, :active) {
+  color: #fff;
+  border-color: transparent;
+  background: #ab2e31;
+}
+.session-confirm-dialog .action-danger:enabled:hover { filter: brightness(1.1); }
+
+/* Reserve room for the heading and let only the active pane scroll. */
+.session-targets-dialog { inline-size: 40rem; }
+.membership-window-header .field-hint { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.session-targets-dialog[open], .detail-dialog[open] { display: flex; flex-direction: column; }
+.detail-dialog { inline-size: 42rem; }
+.detail-dialog.wide { inline-size: 56rem; }
+.detail-dialog.compact { inline-size: 30rem; }
+.detail-dialog > header { flex: none; }
+.detail-dialog > .detail-content { min-block-size: 0; }
+.detail-dialog > header h2 {
+  margin: 0;
+  font-size: 1.14em;
+  line-height: 1.3;
+  font-weight: 650;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.detail-content {
+  overflow: auto;
+  padding: var(--dialog-inset);
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--dialog-inset);
+}
+.conversation-dialog > .detail-content { display: flex; flex-direction: column; }
+.conversation-dialog > .detail-content > :not(section) { flex: none; }
+.detail-content > :first-child { margin-block-start: 0; }
+.detail-content > :last-child { margin-block-end: 0; }
+.detail-content > :where(p, ul) { margin-block: 6px; }
+.detail-content > ul { padding-inline-start: 1.4em; }
+.dialog-footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: center;
+  gap: 6px;
+  padding: 8px var(--dialog-inset);
+  border-block-start: 1px solid var(--line);
+}
+@media (max-height: 380px) {
+  .detail-dialog > header h2 { -webkit-line-clamp: 1; }
+  .dialog-footer { padding-block: 5px; }
+}

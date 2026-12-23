@@ -78,7 +78,7 @@ test('directory search and pagination keep the selected option available on ever
   t.after(() => scope.stop());
   const size = telegramPages.defaultSize;
   const rows = shallowRef(Array.from({ length: size + 1 }, (_, index) => ({ id: String(index), name: 'Группа ' + index })));
-  const view = scope.run(() => useDirectoryPage(() => rows.value, () => '0'));
+  const view = scope.run(() => useDirectoryPage(() => rows.value, { selected: () => '0' }));
   assert.equal(view.visible.value.length, size);
   view.navigate('next');
   assert.deepEqual(view.visible.value.map(row => row.id), ['0', String(size)]);
@@ -87,6 +87,10 @@ test('directory search and pagination keep the selected option available on ever
   assert.deepEqual(view.visible.value.map(row => row.id), ['0', String(size)]);
   rows.value = rows.value.slice(0, 3);
   assert.equal(view.visible.value.length, 3);
+  assert.equal(view.search.value, '');
+  rows.value = Array.from({ length: 7 }, (_, index) => ({ id: String(index), name: 'Group ' + index }));
+  view.search.value = 'group 6';
+  assert.deepEqual(view.visible.value.map(row => row.id), ['0', '6']);
 });
 
 test('duplicate-only imports retain the visible page and new rules refresh the catalog', async t => {

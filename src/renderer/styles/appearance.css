@@ -1,7 +1,6 @@
 .appearance-page {
   container: settings / inline-size;
   width: min(100%, 800px);
-  --panel-padding: clamp(10px, 1.2vw, 16px);
 }
 .page-header {
   display: flex;
@@ -9,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px 20px;
-  margin-block-end: 10px;
+  margin-block-end: 8px;
 }
 .page-header .page-title { margin: 0; }
 .settings-grid {
@@ -183,7 +182,7 @@
 .preference-list {
   display: grid;
   grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
-  gap: 10px 12px;
+  gap: 8px 10px;
   margin-block-start: 10px;
 }
 .preference-row {
@@ -275,7 +274,7 @@
 }
 @container settings (max-width: 16rem) {
   .page-header { margin-block-end: 6px; }
-  .page-header .section-tabs button { padding-inline: 4px; }
+  .page-header .section-tabs button { padding-inline: 2px; }
   .appearance-title { font-size: var(--type-label); }
   .settings-grid { --panel-padding: 6px; }
   .appearance-panel { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'modes'; }

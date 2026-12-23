@@ -58,14 +58,15 @@ async function copy(value: string) {
 </template>
 
 <style scoped>
-.author-matches { width: 100%; margin-top: 12px; }
-.author-card { width: min(24rem, calc(100vw - 32px)); }
-.person { display: flex; align-items: center; gap: 14px; font-size: 1.18em; font-weight: 600; }
+.author-matches { width: 100%; margin-top: 7px; }
+.author-card { width: 25rem; }
+.person { display: flex; align-items: center; gap: 10px; font-size: 1.18em; font-weight: 600; }
 .person small { display: block; font-weight: 400; }
-.person .match-avatar { width: 56px; height: 56px; font-size: 20px; }
-dt { margin-top: 14px; }
+.person .match-avatar { width: 46px; height: 46px; font-size: 20px; }
+dl { margin-block: 8px; }
+dt { margin-top: 6px; }
 dd { margin: 0; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-dd button { border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; color: var(--accent); font-size: .92em; }
+dd button { min-height: 26px; border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; color: var(--accent); font-size: .92em; }
 small, dt { color: var(--muted); font-size: .86em; }
 dd button:hover { text-decoration: underline; }
 </style>

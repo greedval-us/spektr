@@ -22,6 +22,10 @@ export function useSessionTargetQuery(accountName: () => string, store: TargetSt
     ...(filter.value === membershipKinds.group || filter.value === membershipKinds.channel ? { kind: filter.value } : { capture: filter.value }),
   }));
   watch(search, (value, _, onCleanup) => {
+    if (!value.trim()) {
+      query.value = '';
+      return;
+    }
     const timer = setTimeout(() => { query.value = value.trim(); }, workspacePolling.searchDelayMs);
     onCleanup(() => clearTimeout(timer));
   });

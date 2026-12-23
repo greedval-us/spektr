@@ -28,24 +28,22 @@ async function markAll() {
     @click="error = ''; confirming = true">
     <ActionIcon name="readAll" /><span>Прочитать все</span>
   </button>
-  <DetailDialog v-model="confirming" title="Прочитать все на вкладке?">
+  <DetailDialog v-model="confirming" compact title="Прочитать все на вкладке?">
     <p>Все совпадения на вкладке «{{ store.active.title }}» по текущим фильтрам станут прочитанными на всех страницах.</p>
     <p v-if="count !== null && count !== '0'">Непрочитанных — <strong>{{ count }}</strong></p>
     <p class="field-hint">Отметки будут видны и на других вкладках. Чтобы снять отметку, нажмите двойную галочку в строке.</p>
     <p v-if="error" class="server-error" role="alert">{{ error }}</p>
-    <div class="confirm-actions">
+    <template #actions>
       <button type="button" class="ui-button action-button" :disabled="store.readBusy" @click="confirming = false">Отмена</button>
       <button type="button" class="ui-button action-button action-primary" :disabled="disabled" @click="markAll">
         {{ store.readBusy ? 'Отмечаем…' : 'Прочитать все' }}
       </button>
-    </div>
+    </template>
   </DetailDialog>
 </template>
 
 <style scoped>
 .mark-all { margin-inline-start: auto; gap: 6px; }
-.confirm-actions { display: flex; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; gap: 8px; }
-p { margin: 0 0 10px; }
 @container telegram-panel (max-width: 24rem) {
   .mark-all span { display: none; }
   .mark-all { padding-inline: 8px; }

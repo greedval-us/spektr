@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import ApplicationLayout from './layout/ApplicationLayout.vue';
-import { groupTabs, pages, settingsTabs, type GroupTab, type PageId, type SettingsTab } from './resources/navigation.ts';
+import { groupTabs, pages, settingsTabs, type Destination, type GroupTab, type PageId, type SettingsTab } from './resources/navigation.ts';
 import { connectionText } from './resources/settings.js';
 import SettingsView from './settings/SettingsView.vue';
 import { useConnectionStore } from './stores/connection.ts';
@@ -51,6 +51,12 @@ function showServer() {
   settingsTab.value = settingsTabs.server.id;
 }
 
+function jump(to: Destination) {
+  navigate(to.page);
+  if (to.page === pages.groups.id && to.tab) groupsTab.value = to.tab;
+  if (to.page === pages.settings.id && to.tab) settingsTab.value = to.tab;
+}
+
 function openConnection(createSession = false) {
   returnTo.value = { page: page.value, createSession };
   settingsTab.value = settingsTabs.server.id;
@@ -81,7 +87,7 @@ onBeforeUnmount(connection.stop);
 
 <template>
   <ApplicationLayout v-if="preferences.settings" :page="page" :collapsed="preferences.settings.hidden"
-    @navigate="navigate" @server="showServer" @update:collapsed="preferences.setPreference('hidden', $event)">
+    @navigate="navigate" @jump="jump" @server="showServer" @update:collapsed="preferences.setPreference('hidden', $event)">
     <p v-if="preferences.error" class="settings-error" role="alert">{{ preferences.error }}</p>
     <div v-if="connection.accessError" class="settings-error" role="alert">{{ connection.accessError }}
       <button class="ui-button action-button" type="button" @click="connection.restore()">{{ connectionText.retry }}</button>
