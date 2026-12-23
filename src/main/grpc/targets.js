@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { TargetsApi } from '../../shared/desktop.ts' */
 /** @import { UnaryTransport, WireInput } from './wire.ts' */
-import { targetStatus } from '../../shared/contracts/targets.js';
+import { targetListStatus as targetStatus } from '../../shared/contracts/targets.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { membershipDetails, membershipPage } from './membership-replies.js';

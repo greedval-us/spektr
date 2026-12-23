@@ -14,6 +14,8 @@ const modes: Record<string, string> = {
 };
 const access = computed(() => {
   switch (props.row.accessStatus) {
+    case 'detached': return 'Нет доступа к чату';
+    case 'membership_missing': return 'Участие не подтверждено';
     case 'awaiting_approval': return 'Заявка ждёт одобрения';
     case 'joining': return 'Вступление в процессе';
     case 'failed': return 'Не удалось вступить';
@@ -58,6 +60,8 @@ function changeMode(event: Event) {
         <template v-if="access">
           <strong>{{ access }}</strong>
           <span v-if="row.accessStatus === 'awaiting_approval'">Проверки приостановлены до вступления. Попытки не расходуются.</span>
+          <span v-else-if="row.accessStatus === 'membership_missing'">Чат отсутствует в последнем списке групп. В очереди целей можно повторить вступление.</span>
+          <span v-else-if="row.accessStatus === 'detached'">Проверки приостановлены до появления чата в списке групп этой сессии.</span>
           <span v-else>Доступна только история, которую Telegram разрешает читать без вступления.</span>
           <span v-if="row.exhausted">После подтверждения участия сервер автоматически назначит повторную проверку доступных ответов.</span>
         </template>

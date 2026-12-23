@@ -4,7 +4,7 @@ import { useQueueSelection } from '../useQueueSelection.ts';
 import ActionIcon from '../../../shared/ActionIcon.vue';
 import type { Target } from '../../../api/types.ts';
 import type { PageDirection } from '../../../shared/cursorPagination.ts';
-import { targetStatus } from '../../../../shared/contracts/targets.js';
+import { targetListStatus as targetStatus } from '../../../../shared/contracts/targets.js';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { pages } from '../../../resources/navigation.ts';
 import { queueText as text, targetStatusLabel } from '../../../resources/targets.js';

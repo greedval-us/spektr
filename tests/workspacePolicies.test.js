@@ -123,3 +123,9 @@ test('queued cleanup jobs keep polling the same job until completion without a n
   assert.equal(cleanup.pending.value, false);
   assert.equal(cleanup.error.value, '');
 });
+
+test('a missing membership offers an explicit retry and never looks like a successful join', () => {
+  const row = targetPresentation({ status:'membership_missing', reference:'@group' });
+  assert.equal(row.canRetry,true);
+  assert.match(row.status,/Участие не подтверждено/);
+});

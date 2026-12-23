@@ -48,7 +48,7 @@ onMounted(() => load());
         <span>{{ replyReasonLabel(item.reason) }}</span>
         <span>{{ checkLabel(item.stage, item.result) }} <code v-if="item.rpc">{{ item.rpc }}</code></span>
         <small>Попыток {{ item.attempts }}<template v-if="item.checkedAt"> · Проверено {{ date.format(Date.parse(item.checkedAt)) }}</template></small>
-        <small v-if="item.retryAt && row.accessStatus !== 'awaiting_approval'">Повтор с {{ date.format(Date.parse(item.retryAt)) }}</small>
+        <small v-if="item.retryAt && !['awaiting_approval', 'membership_missing', 'detached'].includes(row.accessStatus ?? '')">Повтор с {{ date.format(Date.parse(item.retryAt)) }}</small>
       </li>
     </ul>
     <footer v-if="page && (page.hasMore || cursors.length > 1)">

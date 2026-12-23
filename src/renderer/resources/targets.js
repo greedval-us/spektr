@@ -1,4 +1,4 @@
-import { targetStatus } from '../../shared/contracts/targets.js';
+import { targetListStatus as targetStatus } from '../../shared/contracts/targets.js';
 import { targetImportLimits } from '../../shared/config/targetImport.js';
 import { TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { lookup } from './lookup.ts';
@@ -10,6 +10,7 @@ const targetStatuses = {
   [targetStatus.assigned]: 'Назначена сессия',
   [targetStatus.joining]: 'Вступление начато',
   [targetStatus.awaitingApproval]: 'Заявка ожидает одобрения',
+  [targetStatus.membershipMissing]: 'Участие не подтверждено',
   [targetStatus.joined]: 'Сессия вступила',
   [targetStatus.left]: 'Сессия вышла',
   [targetStatus.alreadyMember]: 'Уже состоит',
