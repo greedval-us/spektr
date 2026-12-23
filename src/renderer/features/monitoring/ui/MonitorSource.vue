@@ -5,6 +5,7 @@ import ActionIcon from '../../../shared/ActionIcon.vue';
 import DetailDialog from '../../../shared/DetailDialog.vue';
 import { readingLabel, healthTime, replyReasonLabel } from '../../../resources/sessionHealth.ts';
 import type { Source } from '../useMonitoring.ts';
+import { discussionLag } from '../discussionLag.ts';
 
 const props = defineProps<{ row: Source; busy: boolean }>();
 const emit = defineEmits<{ command: [action: string] }>();
@@ -25,6 +26,10 @@ const access = computed(() => {
 const enabled = computed(() => !access.value && !props.row.paused && props.row.mode !== 'off');
 const unavailable = computed(() => props.busy || ['offline', 'no_rules'].includes(props.row.state));
 const reasons = computed(() => Object.entries(props.row.replyReasons ?? {}));
+const lag = computed(() => {
+  const sample = props.row.discussion;
+  return sample && discussionLag(sample.lagSeconds, sample.behind);
+});
 function changeMode(event: Event) {
   const field = event.target as HTMLSelectElement;
   const action = field.value;
@@ -45,7 +50,14 @@ function changeMode(event: Event) {
       <span v-else-if="row.recovering">На восстановлении · {{ row.recovering }}</span>
       <span v-else-if="row.exhausted">Исчерпаны попытки · {{ row.exhausted }}</span>
       <span v-else-if="row.pending">В очереди · {{ row.pending }}</span>
-      <span v-else-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
+      <span v-else-if="row.commentsState && !row.discussion">Комментарии · {{ readingLabel(row.commentsState) }}</span>
+      <span v-if="row.historyLagSeconds" class="discussion-lag" data-state="lagging">
+        История · {{ discussionLag(row.historyLagSeconds, true) }}
+      </span>
+      <span v-if="row.discussion" class="discussion-lag" :data-state="row.discussion.behind ? 'lagging' : ''"
+        :title="'Проверка истории обсуждения · ' + healthTime(row.discussion.checkedAt)">
+        Комментарии · {{ row.discussion.behind ? 'Отставание · ' : '' }}{{ lag }}
+      </span>
     </div>
     <div class="source-actions">
       <button v-if="enabled" class="ui-button tool-icon check-source" data-row-action="check" type="button" :disabled="unavailable"
@@ -75,7 +87,17 @@ function changeMode(event: Event) {
         <span v-if="row.paused">Действует пауза в настройках чата</span>
         <strong>{{ readingLabel(row.state) || 'Нет данных' }}</strong>
         <span v-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
+        <template v-if="row.discussion">
+          <strong>Отставание истории обсуждения · {{ lag }}</strong>
+          <span v-if="row.discussion.cursorAt">История обработана до · {{ healthTime(row.discussion.cursorAt) }}</span>
+          <span v-if="row.discussion.latestAt">Последнее известное сообщение · {{ healthTime(row.discussion.latestAt) }}</span>
+          <span>Проверка истории · {{ healthTime(row.discussion.checkedAt) }}</span>
+          <span v-if="row.discussion.recentCheckedAt">Проверка свежих сообщений · {{ healthTime(row.discussion.recentCheckedAt) }}</span>
+          <span>Страниц истории с подключения · {{ row.discussion.pages }}</span>
+          <span>Отставание считается по времени сообщений в группе обсуждения на момент проверки. Период тишины не учитывается.</span>
+        </template>
         <span v-if="row.historyCursor">История · ID {{ row.historyCursor }}</span>
+        <span v-if="row.historyLagSeconds != null">Отставание сообщений · {{ discussionLag(row.historyLagSeconds, false) }}</span>
         <span v-if="row.checkedAt">Успешная проверка · {{ healthTime(row.checkedAt) }}</span>
         <template v-if="row.pending || row.exhausted">
           <strong>В очереди {{ row.pending }} · Исчерпаны попытки {{ row.exhausted }}</strong>
@@ -110,6 +132,7 @@ function changeMode(event: Event) {
 .source-state strong::before { content: ''; display: inline-block; vertical-align: .12em; width: .48em; height: .48em;
   margin-inline-end: 7px; background: currentColor; border-radius: 50%; }
 .source-name span, .source-state span { font-size: .93em; }
+.discussion-lag { grid-column: 1 / -1; font-variant-numeric: tabular-nums; }
 .source-state [data-state=current] { color: var(--palette-teal); }
 .source-state :is([data-state=error], [data-state=lagging], [data-state=stale]) { color: var(--palette-amber); }
 span, dt { color: var(--muted); }
