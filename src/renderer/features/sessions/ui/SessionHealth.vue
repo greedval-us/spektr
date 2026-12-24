@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import ActionIcon from '../../../shared/ActionIcon.vue';
 import DetailDialog from '../../../shared/DetailDialog.vue';
+import { assignmentReason } from '../assignmentReason.ts';
+import { discussionLag } from '../../monitoring/discussionLag.ts';
 import { computed, ref } from 'vue';
 import type { Session } from '../../../api/types.ts';
 import { collectionLabel, healthText as text, healthTime } from '../../../resources/sessionHealth.ts';
@@ -48,6 +50,29 @@ const times = computed(() => [
           </div>
           <div v-if="session.idleForums != null && session.idleDiscussions != null">
             <dt>{{ text.idle }}</dt><dd>{{ session.idleForums }} / {{ session.idleDiscussions }}</dd>
+          </div>
+          <template v-if="session.assignmentReason != null">
+            <div><dt>Новые группы</dt><dd>{{ assignmentReason(session.assignmentReason) }}</dd></div>
+            <div><dt>План из очереди</dt><dd>{{ session.plannedGroups ?? 0 }}</dd></div>
+            <div v-if="session.assignmentLoad != null"><dt>Нагрузка в баллах</dt><dd>{{ session.assignmentLoad }}</dd></div>
+          </template>
+          <div v-if="session.recoveringDiscussions">
+            <dt>Догрузка обсуждений / без прогресса</dt><dd>{{ session.recoveringDiscussions }} / {{ session.stalledDiscussions ?? 0 }}</dd>
+          </div>
+          <div v-if="session.commentLagSeconds != null">
+            <dt>Максимальное отставание истории</dt><dd>{{ discussionLag(session.commentLagSeconds, true) }}</dd>
+          </div>
+          <div v-if="session.freshCommentSeconds != null">
+            <dt>Свежие комментарии · максимум последних замеров</dt><dd>{{ discussionLag(session.freshCommentSeconds, false) }}</dd>
+          </div>
+          <div v-if="session.commentRecoveryRate">
+            <dt>Сокращение максимального отставания</dt><dd>{{ session.commentRecoveryRate.toFixed(1) }} с за секунду</dd>
+          </div>
+          <div v-if="session.commentEtaSeconds">
+            <dt>До завершения этой догрузки</dt><dd>≈ {{ discussionLag(session.commentEtaSeconds, false) }}</dd>
+          </div>
+          <div v-if="session.schedulerUsagePercent != null">
+            <dt>Все сессии · доля базового лимита за час</dt><dd>{{ session.schedulerUsagePercent }}%</dd>
           </div>
           <template v-if="rpc">
             <div><dt>{{ text.requests }}</dt><dd>{{ rpc.minute }} / {{ rpc.hour }} / {{ rpc.day }}</dd></div>
