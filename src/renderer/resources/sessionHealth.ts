@@ -15,6 +15,7 @@ const collection: Record<string, string> = {
 const reading: Record<string, string> = {
   ...collection, current: 'История проверена', visitor: 'Доступно без вступления', unavailable: 'Нет доступа к истории',
   protected: 'Сохранение запрещено', paused: 'Сбор приостановлен', offline: 'Сессия отключена',
+  recovering: 'Догрузка истории', stalled: 'Нет прогресса',
   checking: 'Проверяется', unknown_peer: 'ID чата неизвестен',
 };
 

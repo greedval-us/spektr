@@ -56,7 +56,7 @@ function changeMode(event: Event) {
       </span>
       <span v-if="row.discussion" class="discussion-lag" :data-state="row.discussion.behind ? 'lagging' : ''"
         :title="'Проверка истории обсуждения · ' + healthTime(row.discussion.checkedAt)">
-        Комментарии · {{ row.discussion.behind ? 'Отставание · ' : '' }}{{ lag }}
+        Комментарии · {{ row.discussion.behind ? (readingLabel(row.commentsState) || 'Отставание') + ' · ' : '' }}{{ lag }}
       </span>
     </div>
     <div class="source-actions">
@@ -93,6 +93,9 @@ function changeMode(event: Event) {
           <span v-if="row.discussion.latestAt">Последнее известное сообщение · {{ healthTime(row.discussion.latestAt) }}</span>
           <span>Проверка истории · {{ healthTime(row.discussion.checkedAt) }}</span>
           <span v-if="row.discussion.recentCheckedAt">Проверка свежих сообщений · {{ healthTime(row.discussion.recentCheckedAt) }}</span>
+          <span v-if="row.discussion.freshLagSeconds != null">Задержка последнего свежего комментария · {{ discussionLag(row.discussion.freshLagSeconds, false) }}</span>
+          <span v-if="row.discussion.recoveryRate">Сокращение отставания · {{ row.discussion.recoveryRate.toFixed(1) }} с за секунду</span>
+          <span v-if="row.discussion.etaSeconds">До завершения при текущей скорости · около {{ discussionLag(row.discussion.etaSeconds, false) }}</span>
           <span>Страниц истории с подключения · {{ row.discussion.pages }}</span>
           <span>Отставание считается по времени сообщений в группе обсуждения на момент проверки. Период тишины не учитывается.</span>
         </template>
