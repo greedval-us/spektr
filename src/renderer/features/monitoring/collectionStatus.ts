@@ -1,0 +1,42 @@
+import { healthTime } from '../../resources/sessionHealth.ts';
+
+const states = new Map([
+  ['live', 'Сбор активен'], ['initializing', 'Первичная проверка'],
+  ['catching_up', 'Догрузка истории'], ['boundary_unresolved', 'Начало истории не подтверждено'],
+  ['stalled', 'Нет прогресса'], ['throttled', 'Пауза Telegram'],
+  ['review', 'Ответы требуют проверки'], ['retrying', 'Ожидается повтор'],
+  ['unavailable', 'Нет доступа'], ['protected', 'Сохранение запрещено'],
+  ['paused', 'Сбор приостановлен'], ['offline', 'Сессия отключена'],
+  ['no_rules', 'Нет активных правил'], ['error', 'Ошибка сбора'],
+]);
+
+const reasons = new Map([
+  ['empty', 'Telegram не вернул запись перед началом мониторинга.'],
+  ['wrong_peer', 'В ответе Telegram указан другой чат.'],
+  ['invalid', 'В ответе отсутствует корректная дата или ID.'],
+  ['not_before', 'Найденная запись относится к периоду мониторинга.'],
+  ['no_progress', 'Поиск не продвинулся за проверенную страницу.'],
+  ['empty_page', 'Telegram вернул пустую страницу истории.'],
+  ['stale_page', 'Вся страница предшествует началу мониторинга.'],
+]);
+
+const dispositions = new Map([
+  ['blocked', 'Ограничен доступ или сбор приостановлен'],
+  ['transient', 'Временная ошибка'], ['missing', 'Запись не найдена'],
+  ['review', 'Нужна проверка'], ['pending', 'В очереди'],
+]);
+
+export const collectionStatus = (state?: string) => states.get(state ?? '');
+export const dispositionLabel = (key?: string) => dispositions.get(key ?? '');
+
+type Sample = { boundaryReason?: string | undefined; retryAt?: string | undefined };
+export function boundaryInfo(sample?: Sample | null) {
+  if (!sample?.boundaryReason) return;
+  // Discussion retryAt is int64 epoch milliseconds. Reply queue timestamps are ISO strings.
+  const ms = Number(sample.retryAt);
+  const valid = Number.isSafeInteger(ms) && ms > 0 && ms <= 8640000000000000;
+  return {
+    reason: reasons.get(sample.boundaryReason) ?? 'Не удалось подтвердить начало истории.',
+    time: valid ? healthTime(new Date(ms).toISOString()) : undefined,
+  };
+}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from 'vue';
 import { useCaptureApi } from '../../../api/desktop.ts';
+import { dispositionLabel } from '../collectionStatus.ts';
 import { checkLabel } from '../../../resources/replyDiagnostics.ts';
 import { replyReasonLabel } from '../../../resources/sessionHealth.ts';
 import type { Source } from '../useMonitoring.ts';
@@ -46,6 +47,7 @@ onMounted(() => load());
           <template v-if="item.rootId && item.rootId !== item.parentId"> · Начало ветки ID {{ item.rootId }}</template>
         </span>
         <span>{{ replyReasonLabel(item.reason) }}</span>
+        <small v-if="dispositionLabel(item.disposition)">Статус · {{ dispositionLabel(item.disposition) }}</small>
         <span>{{ checkLabel(item.stage, item.result) }} <code v-if="item.rpc">{{ item.rpc }}</code></span>
         <small>Попыток {{ item.attempts }}<template v-if="item.checkedAt"> · Проверено {{ date.format(Date.parse(item.checkedAt)) }}</template></small>
         <small v-if="item.retryAt && !['awaiting_approval', 'membership_missing', 'detached'].includes(row.accessStatus ?? '')">Повтор с {{ date.format(Date.parse(item.retryAt)) }}</small>

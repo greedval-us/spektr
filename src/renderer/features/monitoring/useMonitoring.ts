@@ -95,7 +95,16 @@ export function useMonitoring() {
     const online = sessions.value.filter(session => session.connected);
     const sum = (key: 'checkedMessages' | 'matchedMessages' | 'sweepRequests') =>
       online.reduce((total, session) => total + BigInt(session[key] || 0), 0n).toLocaleString('ru-RU');
+    const usage = online.map(s => s.rpcActivity?.usage).filter(u => u?.messages != null);
+    const requests = (key: 'messages' | 'live' | 'recovery' | 'background' | 'maintenance' | 'retry') =>
+      usage.reduce((n, row) => n + (row?.[key] ?? 0), 0).toLocaleString('ru-RU');
     return {
+      usageScope: usage.length + ' из ' + online.length,
+      requests: usage.length ? [
+        ['Свежие сообщения', requests('messages')], ['Входящие события', requests('live')],
+        ['Восстановление истории', requests('recovery')], ['Фоновые операции', requests('background')],
+        ['Служебные запросы', requests('maintenance')], ['Отложенные повторы', requests('retry')],
+      ] : [],
       queues: [
         ...queueMetrics('Запись сообщений', page?.writes?.captures, true),
         ...queueMetrics('Запись повторов', page?.writes?.replies),

@@ -33,6 +33,15 @@ const expanded = ref(false);
             </div>
           </dl>
           <p class="field-hint">Проверки с момента подключения включают повторы. Запросы — за последний успешный обход. Поиск влияет только на статистику источников.</p>
+          <template v-if="metrics.requests.length">
+            <strong>Запросы по задачам</strong>
+            <dl aria-label="Запросы по задачам">
+              <div v-for="[name, value] in metrics.requests" :key="name">
+                <dt>{{ name }}</dt><dd>{{ value }}</dd>
+              </div>
+            </dl>
+            <p class="field-hint">Учтено активных сессий · {{ metrics.usageScope }}. Счётчики ведутся с момента подключения. Ручные проверки и проверки связи видны в диагностике сессии.</p>
+          </template>
           <template v-for="queue in metrics.queues" :key="queue.title">
             <strong>{{ queue.title }}{{ queue.paused ? ' · перегрузка' : '' }}</strong>
             <dl :aria-label="queue.title">
