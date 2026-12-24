@@ -54,6 +54,7 @@ const times = computed(() => [
           <template v-if="session.assignmentReason != null">
             <div><dt>Новые группы</dt><dd>{{ assignmentReason(session.assignmentReason) }}</dd></div>
             <div><dt>План из очереди</dt><dd>{{ session.plannedGroups ?? 0 }}</dd></div>
+            <div v-if="session.nextAssignmentSeconds"><dt>До следующей возможности вступления</dt><dd>{{ session.nextAssignmentSeconds }} с</dd></div>
             <div v-if="session.assignmentLoad != null"><dt>Нагрузка в баллах</dt><dd>{{ session.assignmentLoad }}</dd></div>
           </template>
           <div v-if="session.recoveringDiscussions">
@@ -81,6 +82,10 @@ const times = computed(() => [
               <dt>{{ text.accountGap }}</dt>
               <dd>{{ rpc.accountGapMs }}<template v-if="rpc.recovering"> · {{ text.recovering }}</template></dd>
             </div>
+            <div v-if="session.requestWait?.count">
+              <dt>Ожидание RPC за час, мс · P50 / P90 / P95 / макс.</dt>
+              <dd>{{ session.requestWait.p50Ms }} / {{ session.requestWait.p90Ms }} / {{ session.requestWait.p95Ms }} / {{ session.requestWait.maximumMs }}</dd>
+            </div>
             <div v-if="usage"><dt>{{ text.queueTime }}</dt><dd>{{ usage.averageQueueMs }}</dd></div>
             <div><dt>{{ text.latency }}</dt><dd>{{ rpc.averageMs }}</dd></div>
             <div><dt>{{ text.waits }}</dt><dd>{{ rpc.floodWaits }}</dd></div>
@@ -92,6 +97,8 @@ const times = computed(() => [
           <dl class="session-metrics">
             <div><dt>{{ text.interactive }}</dt><dd>{{ usage.interactive }}</dd></div>
             <div><dt>{{ text.live }}</dt><dd>{{ usage.live }}</dd></div>
+            <div v-if="usage.fresh != null"><dt>Свежие комментарии</dt><dd>{{ usage.fresh }}</dd></div>
+            <div v-if="usage.join != null"><dt>Вступления</dt><dd>{{ usage.join }}</dd></div>
             <div v-if="usage.messages != null"><dt>{{ text.messages }}</dt><dd>{{ usage.messages }}</dd></div>
             <div v-if="usage.recovery != null"><dt>{{ text.recovery }}</dt><dd>{{ usage.recovery }}</dd></div>
             <div v-if="usage.maintenance != null"><dt>{{ text.maintenance }}</dt><dd>{{ usage.maintenance }}</dd></div>

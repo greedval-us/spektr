@@ -28,6 +28,7 @@ const enabled = computed(() => !access.value && !props.row.paused && props.row.m
 const unavailable = computed(() => props.busy || ['offline', 'no_rules'].includes(props.row.state));
 const reasons = computed(() => Object.entries(props.row.replyReasons ?? {}));
 const status = computed(() => collectionStatus(props.row.collectionState));
+const historyBoundary = computed(() => boundaryInfo(props.row.historyBoundary));
 const boundary = computed(() => boundaryInfo(props.row.discussion));
 const warning = computed(() => ['boundary_unresolved', 'stalled', 'catching_up', 'review', 'throttled']
   .includes(props.row.collectionState ?? ''));
@@ -58,6 +59,9 @@ function changeMode(event: Event) {
       <span v-else-if="row.commentsState && !row.discussion">Комментарии · {{ readingLabel(row.commentsState) }}</span>
       <span v-if="row.historyLagSeconds" class="discussion-lag" data-state="lagging">
         История · {{ discussionLag(row.historyLagSeconds, true) }}
+      </span>
+      <span v-if="historyBoundary" class="discussion-lag" data-state="lagging" :title="historyBoundary.reason">
+        История сообщений на паузе<template v-if="historyBoundary.time"> · Повтор с {{ historyBoundary.time }}</template>
       </span>
       <span v-if="boundary" class="discussion-lag" data-state="lagging">
         История обсуждения на паузе<template v-if="boundary.time"> · Повтор с {{ boundary.time }}</template>
