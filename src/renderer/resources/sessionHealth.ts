@@ -26,6 +26,7 @@ export const healthText = {
   queueTime: 'Среднее ожидание в очереди, мс', shared: 'Объединённые обращения',
   usage: 'Запросы по приоритету с момента подключения',
   interactive: 'Ручные проверки', live: 'Входящие события', background: 'Фоновые операции',
+  messages: 'Свежие сообщения', recovery: 'Восстановление истории', maintenance: 'Служебные запросы',
   retryRequests: 'Отложенные повторы', probes: 'Проверки связи',
   latency: 'Среднее время ответа, мс', waits: 'Паузы Flood Wait', methods: 'Методы Telegram',
   methodCounts: 'Запросы / Flood Wait с момента подключения',

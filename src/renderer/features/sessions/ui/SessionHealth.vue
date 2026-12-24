@@ -92,6 +92,9 @@ const times = computed(() => [
           <dl class="session-metrics">
             <div><dt>{{ text.interactive }}</dt><dd>{{ usage.interactive }}</dd></div>
             <div><dt>{{ text.live }}</dt><dd>{{ usage.live }}</dd></div>
+            <div v-if="usage.messages != null"><dt>{{ text.messages }}</dt><dd>{{ usage.messages }}</dd></div>
+            <div v-if="usage.recovery != null"><dt>{{ text.recovery }}</dt><dd>{{ usage.recovery }}</dd></div>
+            <div v-if="usage.maintenance != null"><dt>{{ text.maintenance }}</dt><dd>{{ usage.maintenance }}</dd></div>
             <div><dt>{{ text.background }}</dt><dd>{{ usage.background }}</dd></div>
             <div><dt>{{ text.retryRequests }}</dt><dd>{{ usage.retry }}</dd></div>
             <div><dt>{{ text.probes }}</dt><dd>{{ usage.probes }}</dd></div>

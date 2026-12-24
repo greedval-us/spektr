@@ -86,7 +86,8 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   assert.match(metrics, /Объединённые обращения\s+18/);
   await click('[data-session-row="desktop"] .session-usage summary');
   assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.session-usage dd')].map(node => node.innerText)),
-    ['12', '5', '31', '4', '2']);
+    ['12', '5', '7', '9', '3', '31', '4', '2']);
+  assert.match(metrics, /Пауза из-за нагрузки/);
   assert.match(await evaluate(() => document.querySelector('[data-session-row="desktop"] .health-trigger').innerText),
     /Проверка комментариев отложена/);
   pressEscape();

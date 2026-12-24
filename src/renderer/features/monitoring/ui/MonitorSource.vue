@@ -5,6 +5,7 @@ import ActionIcon from '../../../shared/ActionIcon.vue';
 import DetailDialog from '../../../shared/DetailDialog.vue';
 import { readingLabel, healthTime, replyReasonLabel } from '../../../resources/sessionHealth.ts';
 import type { Source } from '../useMonitoring.ts';
+import { boundaryInfo, collectionStatus } from '../collectionStatus.ts';
 import { discussionLag } from '../discussionLag.ts';
 
 const props = defineProps<{ row: Source; busy: boolean }>();
@@ -26,6 +27,10 @@ const access = computed(() => {
 const enabled = computed(() => !access.value && !props.row.paused && props.row.mode !== 'off');
 const unavailable = computed(() => props.busy || ['offline', 'no_rules'].includes(props.row.state));
 const reasons = computed(() => Object.entries(props.row.replyReasons ?? {}));
+const status = computed(() => collectionStatus(props.row.collectionState));
+const boundary = computed(() => boundaryInfo(props.row.discussion));
+const warning = computed(() => ['boundary_unresolved', 'stalled', 'catching_up', 'review', 'throttled']
+  .includes(props.row.collectionState ?? ''));
 const lag = computed(() => {
   const sample = props.row.discussion;
   return sample && discussionLag(sample.lagSeconds, sample.behind);
@@ -45,7 +50,7 @@ function changeMode(event: Event) {
       <span :title="row.accountName + ' · ' + (access || row.scenario || 'Все правила')">{{ row.accountName }} · {{ access || row.scenario || 'Все правила' }}</span>
     </div>
     <div class="source-state">
-      <strong :data-state="row.state">{{ readingLabel(row.state) || 'Нет данных' }}</strong>
+      <strong :data-state="warning ? 'lagging' : row.collectionState || row.state">{{ status || readingLabel(row.state) || 'Нет данных' }}</strong>
       <span v-if="row.conflict">Конфликт коллекций</span>
       <span v-else-if="row.recovering">На восстановлении · {{ row.recovering }}</span>
       <span v-else-if="row.exhausted">Исчерпаны попытки · {{ row.exhausted }}</span>
@@ -54,9 +59,15 @@ function changeMode(event: Event) {
       <span v-if="row.historyLagSeconds" class="discussion-lag" data-state="lagging">
         История · {{ discussionLag(row.historyLagSeconds, true) }}
       </span>
-      <span v-if="row.discussion" class="discussion-lag" :data-state="row.discussion.behind ? 'lagging' : ''"
+      <span v-if="boundary" class="discussion-lag" data-state="lagging">
+        История обсуждения на паузе<template v-if="boundary.time"> · Повтор с {{ boundary.time }}</template>
+      </span>
+      <span v-else-if="row.discussion" class="discussion-lag" :data-state="row.discussion.behind ? 'lagging' : ''"
         :title="'Проверка истории обсуждения · ' + healthTime(row.discussion.checkedAt)">
         Комментарии · {{ row.discussion.behind ? (readingLabel(row.commentsState) || 'Отставание') + ' · ' : '' }}{{ lag }}
+      </span>
+      <span v-if="row.discussion?.freshLagSeconds != null" class="discussion-lag">
+        Свежие комментарии · {{ discussionLag(row.discussion.freshLagSeconds, false) }}
       </span>
     </div>
     <div class="source-actions">
@@ -85,19 +96,26 @@ function changeMode(event: Event) {
         <label v-if="!access"><input type="checkbox" :checked="!row.ignoreEdits" :disabled="busy"
           @click.prevent="emit('command', row.ignoreEdits ? 'edits_on' : 'edits_off')" /> Проверять правки</label>
         <span v-if="row.paused">Действует пауза в настройках чата</span>
-        <strong>{{ readingLabel(row.state) || 'Нет данных' }}</strong>
+        <strong v-if="status">{{ status }}</strong>
+        <span>Сообщения · {{ readingLabel(row.state) || 'Нет данных' }}</span>
         <span v-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
         <template v-if="row.discussion">
-          <strong>Отставание истории обсуждения · {{ lag }}</strong>
-          <span v-if="row.discussion.cursorAt">История обработана до · {{ healthTime(row.discussion.cursorAt) }}</span>
+          <section v-if="boundary" class="boundary-info" aria-label="Граница мониторинга">
+            <b>Не подтверждено начало истории обсуждения</b>
+            <span>{{ boundary.reason }}</span>
+            <span>Позиция сохранена. Свежие комментарии проверяются отдельно.</span>
+            <span v-if="boundary.time">Повторный поиск с {{ boundary.time }}</span>
+          </section>
+          <strong v-else>Отставание истории обсуждения · {{ lag }}</strong>
+          <span v-if="!boundary && row.discussion.cursorAt">История обработана до · {{ healthTime(row.discussion.cursorAt) }}</span>
           <span v-if="row.discussion.latestAt">Последнее известное сообщение · {{ healthTime(row.discussion.latestAt) }}</span>
           <span>Проверка истории · {{ healthTime(row.discussion.checkedAt) }}</span>
           <span v-if="row.discussion.recentCheckedAt">Проверка свежих сообщений · {{ healthTime(row.discussion.recentCheckedAt) }}</span>
           <span v-if="row.discussion.freshLagSeconds != null">Задержка последнего свежего комментария · {{ discussionLag(row.discussion.freshLagSeconds, false) }}</span>
-          <span v-if="row.discussion.recoveryRate">Сокращение отставания · {{ row.discussion.recoveryRate.toFixed(1) }} с за секунду</span>
-          <span v-if="row.discussion.etaSeconds">До завершения при текущей скорости · около {{ discussionLag(row.discussion.etaSeconds, false) }}</span>
+          <span v-if="!boundary && row.discussion.recoveryRate">Сокращение отставания · {{ row.discussion.recoveryRate.toFixed(1) }} с за секунду</span>
+          <span v-if="!boundary && row.discussion.etaSeconds">До завершения при текущей скорости · около {{ discussionLag(row.discussion.etaSeconds, false) }}</span>
           <span>Страниц истории с подключения · {{ row.discussion.pages }}</span>
-          <span>Отставание считается по времени сообщений в группе обсуждения на момент проверки. Период тишины не учитывается.</span>
+          <span v-if="!boundary">Отставание считается по времени сообщений в группе обсуждения на момент проверки. Период тишины не учитывается.</span>
         </template>
         <span v-if="row.historyCursor">История · ID {{ row.historyCursor }}</span>
         <span v-if="row.historyLagSeconds != null">Отставание сообщений · {{ discussionLag(row.historyLagSeconds, false) }}</span>
@@ -136,12 +154,14 @@ function changeMode(event: Event) {
   margin-inline-end: 7px; background: currentColor; border-radius: 50%; }
 .source-name span, .source-state span { font-size: .93em; }
 .discussion-lag { grid-column: 1 / -1; font-variant-numeric: tabular-nums; }
-.source-state [data-state=current] { color: var(--palette-teal); }
+.source-state :is([data-state=current], [data-state=live]) { color: var(--palette-teal); }
 .source-state :is([data-state=error], [data-state=lagging], [data-state=stale]) { color: var(--palette-amber); }
 span, dt { color: var(--muted); }
 .source-actions { display: flex; gap: 4px; }
 .source-options-body { gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .source-options-body label:has([type=checkbox]) { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.boundary-info { display: grid; gap: 5px; padding: 9px 12px; border-left: 3px solid var(--palette-amber);
+  background: var(--canvas); border-radius: 6px; font-variant-numeric: tabular-nums; }
 .source-options-body strong { border-top: 1px solid var(--line); padding-top: 6px; }
 .source-options-body select { display: block; margin-top: 3px; }
 .reply-reasons { margin: 0; background: var(--canvas); border-radius: 9px; padding: 6px 9px; }
