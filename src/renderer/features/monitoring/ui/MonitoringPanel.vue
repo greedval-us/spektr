@@ -8,6 +8,7 @@ import { monitoringPageSize as size } from '../../../config/workspace.js';
 import GroupPagination from '../../../shared/GroupPagination.vue';
 import ActivityPanel from './ActivityPanel.vue';
 import { useMonitoring } from '../useMonitoring.ts';
+import CollectionLatency from './CollectionLatency.vue';
 import MonitorSource from './MonitorSource.vue';
 
 const { report, metrics, search, offset, busy, notice, error, noticeSource, command, refresh } = useMonitoring();
@@ -33,6 +34,7 @@ const expanded = ref(false);
             </div>
           </dl>
           <p class="field-hint">Проверки с момента подключения включают повторы. Запросы — за последний успешный обход. Поиск влияет только на статистику источников.</p>
+          <CollectionLatency :report="report" />
           <template v-if="metrics.requests.length">
             <strong>Запросы по задачам</strong>
             <dl aria-label="Запросы по задачам">

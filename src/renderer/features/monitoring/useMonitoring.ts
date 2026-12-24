@@ -4,7 +4,7 @@ import type { CaptureApi, Session } from '../../api/types.ts';
 import { useCaptureApi, useSessionsApi } from '../../api/desktop.ts';
 import { createPagePolling } from '../../shared/pagePolling.ts';
 
-type Report = Awaited<ReturnType<CaptureApi['listMonitoring']>>;
+export type Report = Awaited<ReturnType<CaptureApi['listMonitoring']>>;
 export type Source = Report['sources'][number];
 type Writes = NonNullable<Report['writes']>;
 
@@ -96,12 +96,13 @@ export function useMonitoring() {
     const sum = (key: 'checkedMessages' | 'matchedMessages' | 'sweepRequests') =>
       online.reduce((total, session) => total + BigInt(session[key] || 0), 0n).toLocaleString('ru-RU');
     const usage = online.map(s => s.rpcActivity?.usage).filter(u => u?.messages != null);
-    const requests = (key: 'messages' | 'live' | 'recovery' | 'background' | 'maintenance' | 'retry') =>
+    const requests = (key: 'messages' | 'live' | 'recovery' | 'background' | 'maintenance' | 'retry' | 'fresh' | 'join') =>
       usage.reduce((n, row) => n + (row?.[key] ?? 0), 0).toLocaleString('ru-RU');
     return {
       usageScope: usage.length + ' из ' + online.length,
       requests: usage.length ? [
         ['Свежие сообщения', requests('messages')], ['Входящие события', requests('live')],
+        ...(usage.some(u => u?.fresh != null) ? [['Свежие комментарии', requests('fresh')], ['Вступления', requests('join')]] : []),
         ['Восстановление истории', requests('recovery')], ['Фоновые операции', requests('background')],
         ['Служебные запросы', requests('maintenance')], ['Отложенные повторы', requests('retry')],
       ] : [],

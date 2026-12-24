@@ -124,7 +124,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
         commentsState: 'lagging', discussion: { lagSeconds: 175339, checkedAt: '2026-12-23T12:42:44Z',
           latestAt: '2026-12-23T12:42:44Z', cursorAt: '2026-12-21T12:00:25Z', pages: 17, behind: true },
         dueReplies: recovering ? 12 : 0, replyReasons: { transient: 1, unknown: 13 } });
-      Object.assign(sources[2], { collectionState:'boundary_unresolved', state:'current', commentsState:'recovering',
+      Object.assign(sources[2], { historyBoundary:{boundaryReason:'empty_page',retryAt:'1800000000000'}, collectionState:'boundary_unresolved', state:'current', commentsState:'recovering',
         discussion:{ boundaryReason:'empty', retryAt:'1800000000000', behind:true, pages:1,
           recentCheckedAt:'2026-12-23T12:42:44Z', freshLagSeconds:21 } });
       Object.assign(sources[3], { collectionState:'review', state:'current', exhausted:3, pending:0 });
@@ -135,7 +135,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
         captures: { paused: true, pendingRows: 96, pendingBytes: '1572864', committedRows: '235', batches: '8', lastBatchMs: 57 },
         replies: { pendingRows: 9, committedRows: '129' },
       };
-      done(null, { total: sources.length, pending: sources.length, sources: sources.slice(call.request.offset), writes });
+      done(null, { total: sources.length, pending: sources.length, sources: sources.slice(call.request.offset), writes,
+        performance: {overdueHolds:5, reviews:325, comments:{count:51,p50Ms:31000,p90Ms:91000,p95Ms:115000,
+          maximumMs:145000,sampledAt:'2026-12-23T12:42:44Z'}} });
     },
     listDeferredReplies(call, done) {
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
@@ -172,10 +174,11 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
           const connected = { accountName: 'desktop', userId: '42' };
           sessions.unshift({ ...connected, connected: true, acceptsJoins: true, joinedCount: existingChats.length,
             connectionState: 'online', collectionState: 'current', checkedMessages: '137', matchedMessages: '2',
-            assignmentReason: 'capacity', discussionChannels: 33, deferredDiscussions: 17, idleForums: 4, idleDiscussions: 9,
+            assignmentReason: 'capacity', nextAssignmentSeconds:340,
+            requestWait:{count:10,p50Ms:10,p90Ms:30,p95Ms:51,maximumMs:90}, discussionChannels: 33, deferredDiscussions: 17, idleForums: 4, idleDiscussions: 9,
             rpcActivity: { minute: 3, hour: 31, day: 54, averageMs: 87, queued: 1, floodWaits: 0,
               accountGapMs: 2000, recovering: true,
-              usage: { interactive: 12, live: 5, messages: 7, recovery: 9, maintenance: 3, background: 31, retry: 4, probes: 2, averageQueueMs: 645, sharedReads: 18 } } });
+              usage: { interactive: 12, live: 5, fresh: 16, join: 1, messages: 7, recovery: 9, maintenance: 3, background: 31, retry: 4, probes: 2, averageQueueMs: 645, sharedReads: 18 } } });
           call.write({ connected });
           call.end();
         }
@@ -490,6 +493,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       return reachable && list.scrollHeight <= list.clientHeight && panel.scrollWidth <= panel.clientWidth;
     }), 'В узком окне список источников прокручивается вместе с панелью мониторинга.');
     const statuses = await evaluate(() => [...document.querySelectorAll('.monitor-row')].slice(2,4).map(row => row.innerText));
+    assert.match(statuses[0], /История сообщений на паузе/);
     assert.match(statuses[0], /Свежие комментарии · 21 с/);
     assert.match(statuses[1], /Ответы требуют проверки/);
     await evaluate(() => document.querySelectorAll('.monitor-row')[2].querySelector('.source-options').click());
@@ -527,6 +531,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await evaluate(() => document.querySelector('.monitor-toggle').focus());
     await click('.monitor-toggle');
     await settle(() => document.querySelector('#monitor-details').checkVisibility());
+    const latency = await evaluate(() => document.querySelector('#monitor-details .latency').innerText);
+    assert.match(latency, /Комментарии\s+51\s+31 с\s+91 с\s+115 с\s+145 с/);
+    assert.match(latency, /Ожидают пересмотра\s+325/);
     assert.match(await evaluate(() => document.querySelector('dl[aria-label="Запросы по задачам"]').innerText), /Восстановление истории\s+9/);
     await settle(() => document.querySelector('.monitor')?.innerText.includes('Запись в базу отстаёт'));
     assert.match(await evaluate(() => document.querySelector('dl[aria-label="Запись сообщений"]').innerText), /1,5 МиБ[\s\S]*57 мс/);
