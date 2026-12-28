@@ -131,6 +131,15 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       Object.assign(sources[4], { state: 'archived', collectionState: 'archived', accessStatus: 'archived',
         historyBoundary: { boundaryReason: 'empty_page', retryAt: '1800000000000' },
         archivedReplies: 5, pending: 0, replyReasons: { access: 5 } });
+      Object.assign(sources[5], { state: 'current', collectionState: 'retrying', pending: 2, reviewWaitReplies: 2,
+        missingRoots: 1, dependentReplies: 2, archivedReplies: 0, protectedReplies: 1, beforeJoinReplies: 1,
+        replyReasons: { root_missing: 2, root_restricted: 1, before_join: 1 } });
+      Object.assign(sources[6], { state: 'unavailable', accessStatus: 'membership_missing', replyReasons: { access: 1 },
+        recovering: 1, dueReplies: 1, nextReplyAt: '2026-12-24T12:42:44Z' });
+      Object.assign(sources[7], { title: '', state: 'protected', collectionState: 'protected',
+        pending: 0, exhausted: 1, replyReasons: { root_restricted: 1 } });
+      Object.assign(sources[monitoringPageSize], { state: 'visitor', exhausted: 1,
+        nextReplyAt: '2026-12-24T12:42:44Z', replyReasons: { missing: 2 } });
       if (sourceMode === 'all') Object.assign(sources[1], { accessStatus: 'awaiting_approval',
         exhausted: 3, replyReasons: { unresolved: 4 } });
       if (call.request.search) return done(null, { total: 1, sources: sources.slice(0, 1),
@@ -141,7 +150,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       };
       done(null, { total: sources.length, pending: sources.length, sources: sources.slice(call.request.offset), writes,
         performance: { commentWindowDays: 7, overdueReplies: 113, overdueWithoutMembership: call.request.offset ? 0 : 106,
-          activeReplies: 540, archivedReplies: 65, awaitingApprovalReplies: 35, unavailableReplies: 6,
+          activeReplies: 540, archivedReplies: call.request.offset ? 71 : 65, awaitingApprovalReplies: 35, unavailableReplies: 6,
+          ...(!call.request.offset && { protectedReplies: 4, beforeJoinReplies: 2, reviewWaitReplies: 18,
+            missingRoots: 8, dependentReplies: 27, membershipMissingReplies: 3 }),
           pausedReplies: 0, exhaustedReplies: 13, overdueHolds:5, reviews:325, comments:{count:51,p50Ms:31000,p90Ms:91000,p95Ms:115000,
           maximumMs:145000,sampledAt:'2026-12-23T12:42:44Z'}} });
     },
@@ -149,6 +160,12 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       assert.deepEqual(call.metadata.get('authorization'), ['Bearer ui-test']);
       assert.equal(call.request.accountName, 'desktop');
       assert.equal(call.request.userId, '42');
+      if (call.request.chatId === '-1006') return done(null, { items: [
+        { messageId: 67, parentId: 33, rootId: 33, relatedReplies: 2, reason: 'root_missing', attempts: 8,
+          queueState: 'review_wait', reviewAfter: '2026-12-24T12:42:44Z', retryAt: '2026-12-23T12:42:44Z' },
+        { messageId: 68, reason: 'root_restricted', queueState: 'archived_protected', stage: 'root', result: 'protected' },
+        { messageId: 69, reason: 'before_join', queueState: 'archived_before_join' },
+      ] });
       const next = call.request.afterId === 61;
       done(null, { hasMore: !next, items: [{ messageId: next ? 62 : 61, parentId: 40, rootId: 30,
         retryAt: '2026-12-23T12:42:44Z',
@@ -503,7 +520,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     const statuses = await evaluate(() => [...document.querySelectorAll('.monitor-row')].slice(2,4).map(row => row.innerText));
     assert.match(statuses[0], /История сообщений на паузе/);
     assert.match(statuses[0], /Свежие комментарии · 21 с/);
-    assert.match(statuses[1], /Ответы требуют проверки/);
+    assert.match(statuses[1], /Сообщения требуют проверки/);
     await evaluate(() => document.querySelectorAll('.monitor-row')[2].querySelector('.source-options').click());
     await settle(() => document.querySelector('.boundary-info')?.innerText.includes('Повторный поиск с'));
     const hold = await evaluate(() => document.querySelector('.monitor-row dialog:modal').innerText);
@@ -568,12 +585,45 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     });
     pressEscape();
     await settle(() => !document.querySelector('dialog[open]') && document.activeElement.matches('.monitor-toggle'));
+    await resizeTo(360, 480);
+    await evaluate(() => document.querySelectorAll('.monitor-row')[5].querySelector('.source-options').focus());
+    await press('Enter', 13);
+    await settle(() => document.querySelectorAll('.monitor-row dialog:modal li').length === 3);
+    const mixed = await evaluate(() => document.querySelector('.monitor-row dialog:modal').innerText);
+    assert.match(mixed, /Сообщения · История проверена/);
+    assert.match(mixed, /Разных исходных сообщений без подтверждения · 1\. Связанных проверок · 2/);
+    assert.match(mixed, /включая текущую · 2/);
+    assert.match(mixed, /Разовая проверка возможна с \d/);
+    assert.match(mixed, /Очередь · В архиве из-за ограничений Telegram/);
+    assert.match(mixed, /Очередь · В архиве · до вступления или начала сбора/);
+    assert.doesNotMatch(mixed, /Повтор с|Повторить пропуски|В архиве после выхода|ID исходного сообщения неизвестно/);
+    assert.ok(await evaluate(() => {
+      const content = document.querySelector('.monitor-row dialog:modal .detail-content');
+      return content.scrollWidth <= content.clientWidth && !!content.querySelector('select');
+    }), 'Архив отдельных сообщений не скрывает режим сбора в узком окне.');
+    pressEscape();
+    await settle(() => !document.querySelector('dialog[open]') && document.activeElement.matches('.source-options'));
+    await evaluate(() => document.querySelectorAll('.monitor-row')[6].querySelector('.source-options').click());
+    await settle(() => document.querySelector('.monitor-row dialog:modal')?.innerText.includes('обновите список «Вступила»'));
+    assert.equal(await evaluate(() => !!document.querySelector('.monitor-row dialog:modal :is(select,.retry-source)')), false);
+    assert.doesNotMatch(await evaluate(() => document.querySelector('.monitor-row dialog:modal').innerText),
+      /Готовы к проверке|На восстановлении|Ближайший срок повтора|Повтор с/);
+    pressEscape();
+    await settle(() => !document.querySelector('dialog[open]'));
+    await evaluate(() => document.querySelector('[aria-label="Сбор и диагностика · -1008"]').focus());
+    await press('Enter', 13);
+    await settle(() => document.querySelector('.monitor-row dialog:modal li'));
+    const protectedSource = await evaluate(() => document.querySelector('.monitor-row dialog:modal').innerText);
+    assert.match(protectedSource, /Сохранение запрещено/);
+    assert.doesNotMatch(protectedSource, /Повторить пропуски|Повтор с/);
+    pressEscape();
+    await settle(() => !document.querySelector('dialog[open]'));
     await evaluate(size => { document.documentElement.dataset.fontSize = size; }, fontSize);
     await resizeTo(1100, 740);
     await evaluate(() => document.querySelector('.monitor-toggle').focus());
     const latency = await readLatency();
     assert.match(latency, /Комментарии\s+51\s+31 с\s+91 с\s+115 с\s+145 с/);
-    assert.match(latency, /Ожидают пересмотра\s+325/);
+    assert.match(latency, /Ожидают пересмотра среди активных\s+325/);
     assert.match(latency, /в течение 7 суток с момента публикации поста/);
     assert.match(latency, /Просрочено повторов\s+113/);
     assert.match(latency, /Из них без подтверждённого участия\s+106/);
@@ -582,6 +632,11 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     assert.match(latency, /Ожидают одобрения заявки\s+35/);
     assert.match(latency, /Без доступа к чату\s+6/);
     assert.match(latency, /В архиве после выхода\s+65/);
+    assert.match(latency, /Ждут разовой проверки\s+18/);
+    assert.match(latency, /В архиве из-за ограничений Telegram\s+4/);
+    assert.match(latency, /Архив · до вступления или начала сбора\s+2/);
+    assert.match(latency, /Разных исходных сообщений без подтверждения · 8\. Связанных проверок · 27/);
+    assert.match(latency, /Без доступа из-за неподтверждённого участия · 3/);
     assert.match(latency, /На паузе\s+0/);
     assert.match(await evaluate(() => document.querySelector('dl[aria-label="Запросы по задачам"]').innerText), /Восстановление истории\s+9/);
     await settle(() => document.querySelector('.monitor')?.innerText.includes('Запись в базу отстаёт'));
@@ -598,7 +653,15 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     assert.equal(await evaluate(() => document.querySelector('.monitor').innerText.includes('Запись в базу отстаёт')), false);
     const empty = await readLatency();
     assert.match(empty, /Из них без подтверждённого участия\s+0/);
-    assert.doesNotMatch(empty, /гостевое чтение/);
+    assert.match(empty, /В архиве после выхода\s+71/);
+    assert.doesNotMatch(empty, /гостевое чтение|Ждут разовой проверки|Разных исходных сообщений/);
+    pressEscape();
+    await settle(() => !document.querySelector('dialog[open]'));
+    await click('.monitor-row .source-options');
+    await settle(() => document.querySelector('.monitor-row dialog:modal li'));
+    const visitor = await evaluate(() => document.querySelector('.monitor-row dialog:modal').innerText);
+    assert.match(visitor, /Ближайший срок повтора/);
+    assert.equal(await evaluate(() => !!document.querySelector('.monitor-row :is(select,input,.check-source,.retry-source)')), false);
     pressEscape();
     await settle(() => !document.querySelector('dialog[open]'));
     await click('[data-monitor-page="previous"]');
