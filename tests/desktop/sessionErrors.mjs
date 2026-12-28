@@ -7,7 +7,8 @@ export function journalFixture() {
   const past = new Date(now - 3600_000).toISOString();
   const occurredAt = new Date(now - 7200_000).toISOString();
   const rows = [
-    { id: '104', operation: 'rpc', method: 'channels.JoinChannel', reason: 'FLOOD_WAIT', rpcCode: 420, retryAt: future },
+    { id: '104', operation: 'rpc', method: 'channels.JoinChannel', reason: 'FLOOD_WAIT', rpcCode: 420, retryAt: future,
+      chatId: '-901', stage: 'membership' },
     { id: '103', operation: 'rpc', method: 'messages.GetHistory', reason: 'FROZEN_METHOD_INVALID', rpcCode: 420 },
     { id: '102', operation: 'login', reason: 'FLOOD_WAIT', retryAt: past },
     { id: '101', operation: 'updates', reason: 'TIMEOUT' },
@@ -44,6 +45,7 @@ export async function checkSessionErrors({ click, evaluate, settle, resizeTo, pr
     };
   });
   assert.match(view.content, /Вступление в группу или канал/);
+  assert.match(view.content, /ID чата -901 · Проверка участия/);
   assert.match(view.content, /Telegram ограничил частоту запросов/);
   assert.match(view.content, /FLOOD_WAIT · 420/);
   assert.deepEqual(view.dates, [fixture.occurredAt, fixture.future]);

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { healthTime } from '../../../resources/sessionHealth.ts';
 import { archiveCounts, rootSummary } from '../collectionStatus.ts';
+import { duration } from '../discussionLag.ts';
 import type { Report } from '../useMonitoring.ts';
 
 const props = defineProps<{ report: Report }>();
@@ -27,8 +28,6 @@ const replyCounts = computed(() => {
     ...archiveCounts(p),
   ] as const;
 });
-const duration = (ms: number) => ms < 1000 ? ms + ' мс' :
-  (ms / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' с';
 </script>
 
 <template>
@@ -78,6 +77,9 @@ const duration = (ms: number) => ms < 1000 ? ms + ' мс' :
       Участие в группе проверяется по последнему снимку сессии. Без подтверждения участия может быть доступно гостевое чтение.
     </p>
     <dl v-if="report.performance">
+      <div v-if="report.performance.unavailableMessages != null">
+        <dt>В архиве недоступных сообщений</dt><dd>{{ report.performance.unavailableMessages }}</dd>
+      </div>
       <div><dt>Просрочено проверок границ</dt><dd>{{ report.performance.overdueHolds }}</dd></div>
       <div><dt>Просрочено повторов</dt><dd>{{ report.performance.overdueReplies }}</dd></div>
       <div v-if="report.performance.overdueWithoutMembership != null">

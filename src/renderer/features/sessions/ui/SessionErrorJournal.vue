@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ActionIcon from '../../../shared/ActionIcon.vue';
 import { nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
-import { journalText as text } from '../../../resources/sessionErrors.js';
+import { journalText as text, sessionErrorContext } from '../../../resources/sessionErrors.js';
 import { actions } from '../../../resources/workspace.js';
 import { useSessionErrorJournal } from '../useSessionErrorJournal.js';
 
@@ -67,6 +67,7 @@ onBeforeUnmount(() => dialog.value?.close());
             </time>
             <div class="journal-cause">
               <strong :title="entry.method || undefined">{{ operation }}</strong>
+              <small v-if="entry.chatId || entry.stage">{{ sessionErrorContext(entry) }}</small>
               <p>{{ reason }}</p>
               <code>{{ entry.reason }}<template v-if="entry.rpcCode"> · {{ entry.rpcCode }}</template></code>
             </div>

@@ -10,6 +10,7 @@ const results: Record<string, string> = {
   no_header: 'Нет подтверждённой связи с исходным сообщением', wrong_peer: 'Telegram вернул другой чат',
   wrong_id: 'ID сообщения в ответе Telegram не совпал', protected: 'Источник ограничивает доступ или сохранение',
   message_missing: 'Telegram не вернул сообщение', parent_missing: 'Telegram не вернул исходное сообщение',
+  message_unverified: 'Сообщение не подтверждено',
   thread_missing: 'Telegram не вернул начало ветки', origin_unverified: 'Метаданных пересылки недостаточно для привязки',
   channel_paused: 'Чтение канала отключено', channel_unavailable: 'Канал недоступен для проверки',
   linked_group: 'Telegram подтвердил связь группы с каналом, но оригинал недоступен',

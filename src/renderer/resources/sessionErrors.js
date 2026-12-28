@@ -22,6 +22,13 @@ const operationLabels = {
   rpc: 'Запрос к Telegram',
 };
 
+const stages = { resolve: 'Поиск чата', read: 'Чтение чата', membership: 'Проверка участия' };
+
+/** @param {SessionErrorEntry} entry */
+export function sessionErrorContext({ chatId, stage }) {
+  return [chatId && 'ID чата ' + chatId, lookup(stages, stage)].filter(Boolean).join(' · ');
+}
+
 const methodLabels = {
   'auth.SendCode': 'Запрос кода входа',
   'auth.SignIn': 'Подтверждение входа',
@@ -96,12 +103,20 @@ const reasons = {
   USERNAME_NOT_OCCUPIED: ['Такое имя в Telegram не найдено.', 'После проверки имени'],
   USERNAME_INVALID: ['Telegram отклонил имя пользователя или чата.', 'После проверки имени'],
   CHANNEL_INVALID: invalidChat, CHAT_INVALID: invalidChat,
+  USER_NOT_PARTICIPANT: ['Аккаунт не состоит в чате.'],
+  CHANNEL_PUBLIC_GROUP_NA: ['Публичная группа недоступна.'],
+  CHAT_FORBIDDEN: ['Доступ к чату запрещён.'],
   STARS_PAYMENT_REQUIRED: ['Для этой операции Telegram требует оплату в звёздах.'],
   CHANNEL_MONOFORUM_UNSUPPORTED: ['Telegram не поддерживает эту операцию для выбранного типа чата.'],
   ECONNRESET: network, ECONNREFUSED: network, ETIMEDOUT: network, EAI_AGAIN: network, ENOTFOUND: network,
   TIMEOUT: ['Истекло время ожидания ответа.'],
   UNAVAILABLE: ['Соединение с Telegram или выполнение запроса прервалось.'],
 };
+
+/** @param {string} code */
+export function telegramErrorLabel(code) {
+  return lookup(reasons, code)?.[0];
+}
 
 /** @param {SessionErrorEntry} entry @param {number} now */
 export function describeSessionError(entry, now) {
