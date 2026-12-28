@@ -35,9 +35,19 @@ const duration = (ms: number) => ms < 1000 ? ms + ' мс' :
     </table>
     <p class="field-hint">Задержка от публикации до обнаружения рассчитана по последним 12 000 сохранённых записям.
       Для P90 девять из десяти замеров укладываются в указанное время. Очередь и запись измеряются по пакетам.</p>
+    <p v-if="report.performance?.commentWindowDays" class="field-hint">
+      Сервер собирает комментарии в течение {{ report.performance.commentWindowDays }} суток с момента публикации поста.
+      Правки не продлевают этот срок.
+    </p>
+    <p v-if="report.performance?.overdueWithoutMembership" class="field-hint">
+      Участие в группе проверяется по последнему снимку сессии. Без подтверждения участия может быть доступно гостевое чтение.
+    </p>
     <dl v-if="report.performance">
       <div><dt>Просрочено проверок границ</dt><dd>{{ report.performance.overdueHolds }}</dd></div>
       <div><dt>Просрочено повторов</dt><dd>{{ report.performance.overdueReplies }}</dd></div>
+      <div v-if="report.performance.overdueWithoutMembership != null">
+        <dt>Из них без подтверждённого участия</dt><dd>{{ report.performance.overdueWithoutMembership }}</dd>
+      </div>
       <div><dt>Ожидают пересмотра</dt><dd>{{ report.performance.reviews }}</dd></div>
       <div><dt>Максимальная просрочка</dt><dd>{{ duration(report.performance.oldestSeconds * 1000) }}</dd></div>
     </dl>

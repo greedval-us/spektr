@@ -167,7 +167,7 @@ async function checkWindow(window) {
     webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
     webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
   };
-  const ui = { evaluate, click, settle, waitForPage, resizeTo, pressEscape };
+  const ui = { evaluate, click, settle, waitForPage, resizeTo, press, pressEscape };
   if (launch === 'telegram') return checkTelegram(ui);
   if (launch === 'matches') return checkMatches(ui, window);
   if (launch === 'join-to-feed') return checkJoinToFeed(ui);

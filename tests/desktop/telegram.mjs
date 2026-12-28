@@ -16,7 +16,7 @@ import { addTestClientAccess, approvalCode } from './clientAccess.mjs';
 const proto = fileURLToPath(new URL('../../proto/spektr/v1/telegram_sessions.proto', import.meta.url));
 const { TelegramSessions } = grpc.loadPackageDefinition(loader.loadSync(proto)).spektr.v1;
 
-export async function checkTelegram({ click, evaluate, settle, waitForPage, resizeTo, pressEscape }) {
+export async function checkTelegram({ click, evaluate, settle, waitForPage, resizeTo, press, pressEscape }) {
   const server = new grpc.Server();
   const devices = addTestClientAccess(server, 'ui-test');
   const sessions = [
@@ -130,13 +130,15 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       Object.assign(sources[3], { collectionState:'review', state:'current', exhausted:3, pending:0 });
       if (sourceMode === 'all') Object.assign(sources[1], { accessStatus: 'awaiting_approval',
         exhausted: 3, replyReasons: { unresolved: 4 } });
-      if (call.request.search) return done(null, { total: 1, sources: sources.slice(0, 1) });
+      if (call.request.search) return done(null, { total: 1, sources: sources.slice(0, 1),
+        performance: { overdueReplies: 2 } });
       const writes = call.request.offset ? undefined : {
         captures: { paused: true, pendingRows: 96, pendingBytes: '1572864', committedRows: '235', batches: '8', lastBatchMs: 57 },
         replies: { pendingRows: 9, committedRows: '129' },
       };
       done(null, { total: sources.length, pending: sources.length, sources: sources.slice(call.request.offset), writes,
-        performance: {overdueHolds:5, reviews:325, comments:{count:51,p50Ms:31000,p90Ms:91000,p95Ms:115000,
+        performance: { commentWindowDays: 7, overdueReplies: 113, overdueWithoutMembership: call.request.offset ? 0 : 106,
+          overdueHolds:5, reviews:325, comments:{count:51,p50Ms:31000,p90Ms:91000,p95Ms:115000,
           maximumMs:145000,sampledAt:'2026-12-23T12:42:44Z'}} });
     },
     listDeferredReplies(call, done) {
@@ -525,15 +527,51 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     }
     await fill('.monitor-tools input', 'desktop');
     await settle(() => document.querySelectorAll('.monitor-row').length === 1);
+    const readLatency = async () => {
+      await click('.monitor-toggle');
+      await settle(() => document.querySelector('#monitor-details').checkVisibility());
+      return evaluate(() => document.querySelector('#monitor-details .latency').innerText);
+    };
+    const legacy = await readLatency();
+    assert.match(legacy, /Просрочено повторов\s+2/);
+    assert.doesNotMatch(legacy, /с момента публикации поста|без подтверждённого участия/);
+    pressEscape();
+    await settle(() => !document.querySelector('dialog[open]'));
     await fill('.monitor-tools input', '');
     await settle(size => document.querySelectorAll('.monitor-row').length === size, monitoringPageSize);
+    const fontSize = await evaluate(() => document.documentElement.dataset.fontSize);
+    await resizeTo(360, 600);
+    await evaluate(() => {
+      document.documentElement.dataset.fontSize = 'extra-large';
+      document.querySelector('.monitor-toggle').focus();
+    });
+    await press('Enter', 13);
+    await settle(() => document.activeElement.matches('dialog:modal .dialog-dismiss'));
+    assert.ok(await evaluate(() => {
+      const details = document.querySelector('#monitor-details');
+      const content = details.closest('.detail-content');
+      const labels = details.querySelectorAll('.latency p, .latency dt, .latency dd');
+      return content.scrollWidth <= content.clientWidth && labels.length > 0 &&
+        [...labels].every(label => label.scrollWidth <= label.clientWidth);
+    }), 'Подсказки и показатели сбора должны помещаться по ширине при крупном тексте.');
+    await press('Tab', 9);
+    await press('End', 35);
+    await settle(() => {
+      const last = document.querySelector('#monitor-details').lastElementChild;
+      return last.getBoundingClientRect().bottom <= last.closest('.detail-content').getBoundingClientRect().bottom + 1;
+    });
+    pressEscape();
+    await settle(() => !document.querySelector('dialog[open]') && document.activeElement.matches('.monitor-toggle'));
+    await evaluate(size => { document.documentElement.dataset.fontSize = size; }, fontSize);
     await resizeTo(1100, 740);
     await evaluate(() => document.querySelector('.monitor-toggle').focus());
-    await click('.monitor-toggle');
-    await settle(() => document.querySelector('#monitor-details').checkVisibility());
-    const latency = await evaluate(() => document.querySelector('#monitor-details .latency').innerText);
+    const latency = await readLatency();
     assert.match(latency, /Комментарии\s+51\s+31 с\s+91 с\s+115 с\s+145 с/);
     assert.match(latency, /Ожидают пересмотра\s+325/);
+    assert.match(latency, /в течение 7 суток с момента публикации поста/);
+    assert.match(latency, /Просрочено повторов\s+113/);
+    assert.match(latency, /Из них без подтверждённого участия\s+106/);
+    assert.match(latency, /гостевое чтение/);
     assert.match(await evaluate(() => document.querySelector('dl[aria-label="Запросы по задачам"]').innerText), /Восстановление истории\s+9/);
     await settle(() => document.querySelector('.monitor')?.innerText.includes('Запись в базу отстаёт'));
     assert.match(await evaluate(() => document.querySelector('dl[aria-label="Запись сообщений"]').innerText), /1,5 МиБ[\s\S]*57 мс/);
@@ -547,6 +585,11 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await click('[data-monitor-page="next"]');
     await settle(() => document.querySelectorAll('.monitor-row').length === 1);
     assert.equal(await evaluate(() => document.querySelector('.monitor').innerText.includes('Запись в базу отстаёт')), false);
+    const empty = await readLatency();
+    assert.match(empty, /Из них без подтверждённого участия\s+0/);
+    assert.doesNotMatch(empty, /гостевое чтение/);
+    pressEscape();
+    await settle(() => !document.querySelector('dialog[open]'));
     await click('[data-monitor-page="previous"]');
     await settle(size => document.querySelectorAll('.monitor-row').length === size, monitoringPageSize);
     await click('.source-options');
