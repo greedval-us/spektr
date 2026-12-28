@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { Account, Cursor, SessionErrorEntry } from '../../shared/desktop.ts' */
 /** @import { WireOutput } from './wire.ts' */
-import { ACCOUNT_NAME_PATTERN, isPositiveId, TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
+import { ACCOUNT_NAME_PATTERN, isNegativeId, isPositiveId, TELEGRAM_LIMIT } from '../../shared/config/telegram.js';
 import { telegramMessages } from '../resources/telegram.js';
 import { TelegramError } from './errors.js';
 import { readAccountName } from './validation.js';
@@ -28,13 +28,15 @@ export function sessionErrorQuery(input) {
 }
 
 /** @param {SessionErrorEntry} entry */
-function sessionErrorRow({ id, occurredAt, operation, method, reason, rpcCode, retryAt }) {
+function sessionErrorRow({ id, occurredAt, operation, method, reason, rpcCode, retryAt, chatId, stage }) {
   if (!isPositiveId(id) || !isTimestamp(occurredAt) || (retryAt && !isTimestamp(retryAt))) {
     throw TelegramError.invalidResponse(telegramMessages.invalidErrorPage);
   }
   /** @type {SessionErrorEntry} */
   const row = { id, occurredAt, operation, method, reason, retryAt };
   if (rpcCode !== undefined) row.rpcCode = rpcCode;
+  if (isNegativeId(chatId)) row.chatId = chatId;
+  if (stage && /^[a-z_]{1,40}$/.test(stage)) row.stage = stage;
   return row;
 }
 

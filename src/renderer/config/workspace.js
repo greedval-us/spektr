@@ -29,6 +29,7 @@ export const matchPreview = Object.freeze({
 });
 
 export const monitoringPageSize = 8;
+export const unavailablePageSize = 50;
 export const sessionListPageSize = 8;
 export const sessionJournalPageSize = 25;
 export const sessionJournalWindowPages = 4;

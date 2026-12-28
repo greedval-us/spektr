@@ -17,7 +17,9 @@ const run = promisify(execFile);
 async function launch(phase, profile, extraEnv = {}) {
   const args = [fixture, `--user-data-dir=${join(temporary, profile)}`, `--test-launch=${phase}`];
   if (phase === 'restart') args.push('--start-in-tray');
-  const result = await run(electron, args, { env: { ...env, ...extraEnv }, windowsHide: true, timeout: 60000 });
+  // The Telegram fixture runs sessions, targets and monitoring in one window.
+  const timeout = phase === 'telegram' ? 120000 : 60000;
+  const result = await run(electron, args, { env: { ...env, ...extraEnv }, windowsHide: true, timeout });
   assert.match(result.stdout, /SPEKTR_WINDOW_READY/, phase);
 }
 

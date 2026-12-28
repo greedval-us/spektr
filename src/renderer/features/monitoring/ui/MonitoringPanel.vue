@@ -10,9 +10,11 @@ import ActivityPanel from './ActivityPanel.vue';
 import { useMonitoring } from '../useMonitoring.ts';
 import CollectionLatency from './CollectionLatency.vue';
 import MonitorSource from './MonitorSource.vue';
+import UnavailableGroups from './UnavailableGroups.vue';
 
 const { report, metrics, search, offset, busy, notice, error, noticeSource, command, refresh } = useMonitoring();
 const expanded = ref(false);
+const registryOpen = ref(false);
 </script>
 
 <template>
@@ -70,10 +72,13 @@ const expanded = ref(false);
       <SearchField v-model="search" maxlength="120" aria-label="Поиск источника"
         placeholder="Сессия, название, имя или ID чата" />
       <button class="ui-button tool-icon" title="Обновить" aria-label="Обновить" :disabled="busy"><ActionIcon name="refresh" /></button>
+      <button v-if="report?.accessRegistry" class="ui-button action-button" type="button" aria-haspopup="dialog"
+        @click="registryOpen = true">Недоступные группы</button>
       <GroupPagination v-if="report" scope="monitor" label="Страницы источников" :page="offset / size + 1"
         :has-next="offset + report.sources.length < report.total" :busy="busy"
         @navigate="refresh(offset + ($event === 'next' ? size : -size))" />
     </form>
+    <UnavailableGroups v-if="registryOpen" v-model="registryOpen" />
     <p v-if="error" class="settings-error" role="alert">{{ error }}</p>
     <p v-else-if="notice" role="status">{{ notice }}</p>
     <p v-else-if="!report" role="status">Загружаем источники…</p>

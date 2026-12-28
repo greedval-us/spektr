@@ -1,3 +1,6 @@
+export const duration = (ms: number) => ms < 1000 ? ms + ' мс' :
+  (ms / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' с';
+
 export function discussionLag(seconds: number | undefined, behind: boolean) {
   if (seconds == null) return 'Нет замера';
   if (!seconds) return behind ? 'Меньше секунды' : 'Без отставания';

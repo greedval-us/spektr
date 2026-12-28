@@ -2,7 +2,7 @@
 /** @import { CaptureApi, Selection, Identity, MembershipQuery } from '../../shared/desktop.ts' */
 /** @import { UnaryTransport } from './wire.ts' */
 import { captureMemberships } from './membership-replies.js';
-import { captureFilters, captureLimits, membershipKinds } from '../../shared/config/capture.js';
+import { captureFilters, captureLimits, membershipKinds, unavailableFilters } from '../../shared/config/capture.js';
 import { isRulePriority } from '../../shared/config/ruleCatalog.js';
 import { isPositiveId } from '../../shared/config/telegram.js';
 import { TelegramError } from './errors.js';
@@ -68,6 +68,19 @@ function captureChangeRequest(input) {
   };
 }
 
+/** @param {string} action @param {string} revision */
+function validateSourceAction(action, revision) {
+  if (action === 'access_check' || action === 'reassign') {
+    requireValid(typeof revision === 'string' && revision.length <= 39);
+    const parts = revision.split(':');
+    requireValid(parts.length === 2 && isPositiveId(parts[0]) &&
+      (isPositiveId(parts[1]) || (parts[1] === '0' && action === 'access_check')));
+    return;
+  }
+  requireValid((revision === '0' || isPositiveId(revision)) &&
+    ['all', 'off', 'messages', 'comments', 'edits_on', 'edits_off', 'check', 'retry'].includes(action));
+}
+
 /** @param {UnaryTransport} transport @returns {CaptureApi} */
 export function createCaptureActions({ unary }) {
   return {
@@ -75,7 +88,9 @@ export function createCaptureActions({ unary }) {
     deleteCaptureScenario: input => unary('deleteCaptureScenario', scenarioKey(input)),
     listMonitoring(input) {
       requireValid(validText(input?.search, 120) && Number.isSafeInteger(input.offset) && input.offset >= 0 && input.offset <= 0xffffffff);
-      return unary('listMonitoring', { search: input.search, offset: input.offset });
+      const { search, offset, unavailableFilter } = input;
+      requireValid(unavailableFilter === undefined || unavailableFilters.includes(unavailableFilter));
+      return unary('listMonitoring', { search, offset, ...(unavailableFilter && { unavailableFilter }) });
     },
     listDeferredReplies(input) {
       const accountName = readAccountName(input);
@@ -88,8 +103,8 @@ export function createCaptureActions({ unary }) {
       const accountName = readAccountName(input);
       const chatId = readChatId(input);
       const { userId, revision, action } = input;
-      requireValid(isPositiveId(userId) && (revision === '0' || isPositiveId(revision)) &&
-        ['all', 'off', 'messages', 'comments', 'edits_on', 'edits_off', 'check', 'retry'].includes(action));
+      requireValid(isPositiveId(userId));
+      validateSourceAction(action, revision);
       return unary('controlSource', { accountName, chatId, userId, revision, action });
     },
     getChatCapture: input => unary('getChatCapture', readSelection(input)).then(captureMemberships),

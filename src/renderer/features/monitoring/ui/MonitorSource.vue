@@ -8,11 +8,15 @@ import type { Source } from '../useMonitoring.ts';
 import {
   allowsReplySchedule, archiveCounts, boundaryInfo, collectionStatus, guestReader, rootSummary, scheduledReply,
 } from '../collectionStatus.ts';
-import { discussionLag } from '../discussionLag.ts';
+import { discussionLag, duration } from '../discussionLag.ts';
 
 const props = defineProps<{ row: Source; busy: boolean }>();
 const emit = defineEmits<{ command: [action: string] }>();
 const visible = ref(false);
+const commentSamples = computed(() => [
+  ['Источник', props.row.commentLatency],
+  ['Сессия ' + props.row.accountName, props.row.sessionCommentLatency],
+] as const);
 const modes: Record<string, string> = {
   all: 'Сообщения и комментарии', messages: 'Только сообщения', comments: 'Только комментарии', off: 'Не собирать',
 };
@@ -141,6 +145,13 @@ function changeMode(event: Event) {
           <span v-if="!boundary && row.discussion.etaSeconds">До завершения при текущей скорости · около {{ discussionLag(row.discussion.etaSeconds, false) }}</span>
           <span>Страниц истории с подключения · {{ row.discussion.pages }}</span>
           <span v-if="!boundary">Отставание считается по времени сообщений в группе обсуждения на момент проверки. Период тишины не учитывается.</span>
+        </template>
+        <template v-if="row.commentLatency || row.sessionCommentLatency">
+          <strong>Задержка свежих комментариев за час</strong>
+          <span v-for="[label, sample] in commentSamples" :key="label">
+            {{ label }} · <template v-if="sample?.count">P50 {{ duration(sample.p50Ms) }} · P95 {{ duration(sample.p95Ms) }} · Замеров {{ sample.count }}</template>
+            <template v-else>Пока нет замеров</template>
+          </span>
         </template>
         <span v-if="row.historyCursor">История · ID {{ row.historyCursor }}</span>
         <span v-if="row.historyLagSeconds != null">Отставание сообщений · {{ discussionLag(row.historyLagSeconds, false) }}</span>
