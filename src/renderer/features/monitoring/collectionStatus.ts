@@ -1,7 +1,8 @@
 import { healthTime } from '../../resources/sessionHealth.ts';
+import type { Source } from './useMonitoring.ts';
 
 const states = new Map([
-  ['live', 'Сбор активен'], ['initializing', 'Первичная проверка'],
+  ['archived', 'В архиве после выхода'], ['live', 'Сбор активен'], ['initializing', 'Первичная проверка'],
   ['catching_up', 'Догрузка истории'], ['boundary_unresolved', 'Начало истории не подтверждено'],
   ['stalled', 'Нет прогресса'], ['throttled', 'Пауза Telegram'],
   ['review', 'Ответы требуют проверки'], ['retrying', 'Ожидается повтор'],
@@ -19,6 +20,25 @@ const reasons = new Map([
   ['empty_page', 'Telegram вернул пустую страницу истории.'],
   ['stale_page', 'Вся страница предшествует началу мониторинга.'],
 ]);
+
+const queueStates = new Map([
+  ['active', 'Активная проверка'], ['awaiting_approval', 'Ожидает одобрения заявки'],
+  ['unavailable', 'Нет доступа к чату'], ['archived', 'В архиве после выхода'],
+  ['paused', 'На паузе'], ['exhausted', 'Попытки исчерпаны'],
+]);
+
+export const queueStateLabel = (key?: string) => queueStates.get(key ?? '');
+
+type Access = Pick<Source, 'accessStatus' | 'paused' | 'mode'>;
+type Retry = { retryAt: string; queueState?: string | undefined };
+
+export function scheduledReply(source: Access, item: Retry) {
+  if (!item.retryAt || !Number.isFinite(Date.parse(item.retryAt))) return false;
+  if (item.queueState && item.queueState !== 'active') return false;
+  // Older servers expose a raw timestamp even when the source is suspended.
+  return !source.paused && source.mode !== 'off' &&
+    !['awaiting_approval', 'membership_missing', 'detached', 'archived'].includes(source.accessStatus ?? '');
+}
 
 const dispositions = new Map([
   ['blocked', 'Ограничен доступ или сбор приостановлен'],

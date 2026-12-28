@@ -69,7 +69,8 @@ dialog > :is(header, .membership-window-header) > button { flex: none; }
   overscroll-behavior: contain;
   scroll-padding-block: var(--dialog-inset);
 }
-.conversation-dialog > .detail-content { display: flex; flex-direction: column; }
+.conversation-dialog.expanded { inline-size: 100vw; block-size: 100dvh; }
+.conversation-dialog > .detail-content { display: flex; flex-direction: column; flex: 1 1 auto; }
 .conversation-dialog > .detail-content > :not(section) { flex: none; }
 .detail-content > :first-child { margin-block-start: 0; }
 .detail-content > :last-child { margin-block-end: 0; }

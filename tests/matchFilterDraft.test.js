@@ -4,6 +4,12 @@ import { MatchFilterDraft } from '../src/renderer/features/matches/MatchFilterDr
 import { defaults } from '../src/renderer/features/matches/review.ts';
 import { activeFilters } from '../src/renderer/features/matches/activeFilters.ts';
 
+test('the message filter covers posts as well as messages in chats', () => {
+  const [filter] = activeFilters({ kind: 'message', collections: [] });
+  assert.equal(filter.label, 'Сообщения и посты');
+  assert.deepEqual(filter.clear, { kind: '' });
+});
+
 test('quick periods span inclusive UTC days and can be toggled without clearing other filters', () => {
   const draft = new MatchFilterDraft({ search: 'city', collections: ['News'], kind: 'comment' });
   const now = new Date('2027-01-01T01:30:00+03:00');

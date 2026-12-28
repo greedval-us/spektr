@@ -116,8 +116,8 @@ export function useMonitoring() {
       ],
       details: [
         ['Проверки сообщений', sum('checkedMessages')], ['С совпадением', sum('matchedMessages')],
-        ['Запросы за обход', sum('sweepRequests')], ['Ожидают повтора', page?.pending],
-        ['Попытки исчерпаны', page?.exhausted],
+        ['Запросы за обход', sum('sweepRequests')], ['В очереди без архива', page?.pending],
+        ...(page?.performance?.exhaustedReplies == null ? [['Попытки исчерпаны', page?.exhausted]] : []),
       ],
     };
   });

@@ -1,7 +1,9 @@
 import { DesktopError } from '../../api/telegram.ts';
 import type { MatchLinkKind } from '../../api/types.ts';
 
-export function conversationNotice(error: unknown, link?: MatchLinkKind) {
+export type MatchLinkTarget = MatchLinkKind | 'message';
+
+export function conversationNotice(error: unknown, link?: MatchLinkTarget) {
   switch (error instanceof DesktopError ? error.code : undefined) {
     case 'NOT_FOUND':
       if (link === 'comment') return 'Комментарий или исходный пост не найден. Возможно, обсуждение закрыто.';

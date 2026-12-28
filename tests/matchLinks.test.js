@@ -3,6 +3,30 @@ import test from 'node:test';
 import { effectScope } from 'vue';
 import { DesktopError } from '../src/renderer/api/telegram.ts';
 import { useMatchLink } from '../src/renderer/features/matches/useMatchLink.ts';
+import { matchType } from '../src/renderer/features/matches/matchType.ts';
+
+test('feed labels use the verified chat kind even when posts and groups have the same link format', () => {
+  const row = { kind: 'message', postUrl: 'https://t.me/c/44/13' };
+  assert.equal(matchType({ ...row, chatKind: 'channel' }), 'post');
+  for (const chatKind of ['group', 'supergroup', 'user']) {
+    assert.equal(matchType({ ...row, chatKind }), 'chatMessage');
+  }
+  assert.equal(matchType({ ...row, kind: 'comment', chatKind: 'channel' }), 'comment');
+  for (const chatKind of [undefined, '', 'channel_or_supergroup', 'unknown']) {
+    assert.equal(matchType({ ...row, chatKind }), 'message');
+  }
+});
+
+test('a chat message uses the existing Telegram link operation with a message-specific notice', async t => {
+  const calls = [];
+  const links = fixture(t, async request => {
+    calls.push(request);
+    throw new DesktopError('private', 'NOT_FOUND');
+  });
+  await links.open('message');
+  assert.deepEqual(calls, [{ id: '9007199254740993', kind: 'post' }]);
+  assert.match(links.error.value, /Сообщение не найдено/);
+});
 
 function fixture(t, resolveMatchLink) {
   const scope = effectScope();

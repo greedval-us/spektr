@@ -72,7 +72,7 @@ function save(remove = false) {
           <label>{{ text.kind }}
             <select id="matches-kind" :class="{ filtered: draft.basic.kind }" v-model="draft.basic.kind" class="ui-select">
               <option value="">{{ text.allKinds }}</option>
-              <option v-for="kind in matchKinds" :key="kind" :value="kind">{{ text[kind] }}</option>
+              <option v-for="kind in matchKinds" :key="kind" :value="kind">{{ text.kindFilters[kind] }}</option>
             </select>
           </label>
           <label>Метка<input v-model="draft.review.tag" class="server-input" maxlength="80" /></label>

@@ -10,7 +10,7 @@ export function activeFilters({ kind, collections, review }: MatchFilters): Crit
   if (collections.length) {
     items.push({ key: 'collections', label: collections.join(', '), clear: { collections: [] } });
   }
-  if (kind) items.push({ key: 'kind', label: matchesText[kind], clear: { kind: '' } });
+  if (kind) items.push({ key: 'kind', label: matchesText.kindFilters[kind], clear: { kind: '' } });
   if (!review) return items;
   const labels = {
     senderId: 'Автор · ' + review.senderId,

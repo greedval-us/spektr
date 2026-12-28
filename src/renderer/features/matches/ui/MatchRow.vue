@@ -7,6 +7,7 @@ import { usePreferencesStore } from '../../../stores/preferences.ts';
 import { matchTimestamp, matchesText as text } from '../../../resources/matches.js';
 import { avatarInitials, avatarOriginKey, avatarTone } from '../avatarCache.ts';
 import { matchAuthor } from '../authorProfile.ts';
+import { matchType } from '../matchType.ts';
 import AuthorCard from './AuthorCard.vue';
 import ConversationAvatar from './ConversationAvatar.vue';
 import ConversationView from './ConversationView.vue';
@@ -30,6 +31,7 @@ const primary = computed(() => props.item.reasons.find(reason => reason.priority
   ?? props.item.reasons[0]);
 // Keep an opened editor mounted while the row exists so its draft survives dismissal.
 const conversation = ref(false);
+const chatLabel = computed(() => props.item.kind === 'comment' ? 'Открыть обсуждение и чат группы' : 'Открыть переписку');
 const opened = ref(false);
 const visited = ref(false);
 function showDetails() {
@@ -57,8 +59,8 @@ function selectRow() {
       </button>
     </td>
     <td class="match-content">
-      <small v-if="item.review?.previousMatch || item.kind === 'comment'" class="match-kind">
-        {{ item.review?.previousMatch ? 'До правки' : text.comment }}
+      <small class="match-kind">
+        {{ text[matchType(item)] }}<template v-if="item.review?.previousMatch"> · {{ text.previousMatch }}</template>
       </small>
       <MatchMessage :item="item" :full="false" />
     </td>
@@ -92,8 +94,8 @@ function selectRow() {
         :disabled="reading" @click.stop="emit('read', item.id, !item.viewed)">
         <ActionIcon :name="item.viewed ? 'readAll' : 'read'" />
       </button>
-      <button type="button" class="ui-button match-chat" data-row-action="chat" aria-haspopup="dialog" title="Открыть переписку"
-        :aria-label="'Открыть переписку · ' + item.chatTitle" @click.stop="conversation = true">
+      <button type="button" class="ui-button match-chat" data-row-action="chat" aria-haspopup="dialog" :title="chatLabel"
+        :aria-label="chatLabel + ' · ' + item.chatTitle" @click.stop="conversation = true">
         <ActionIcon name="chat" />
       </button>
       <button type="button" class="ui-button" data-row-action="primary" aria-haspopup="dialog" title="Подробнее"
@@ -104,9 +106,8 @@ function selectRow() {
   </tr>
   <Teleport to="body">
     <AuthorCard v-if="profile" v-model="profile" :message="author" />
-    <DetailDialog v-if="conversation" v-model="conversation" class="conversation-dialog" wide :title="item.chatTitle || 'Переписка'">
-      <ConversationView :capture="item.id" :account="item.account" @details="showDetails" />
-    </DetailDialog>
+    <ConversationView v-if="conversation" v-model="conversation" :capture="item.id" :account="item.account"
+      :title="item.chatTitle" @details="showDetails" />
     <DetailDialog v-if="visited" :id="'match-details-' + item.id" v-model="opened" wide
       :title="item.chatTitle || 'Совпадение №' + item.id">
       <MatchDetails :item="item" :active="opened" @saved="emit('saved')" @thread="opened = false; emit('thread', $event)" />

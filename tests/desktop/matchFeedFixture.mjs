@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import grpc from '@grpc/grpc-js';
 
 export function matchFeedHandlers(token) {
-  const post = { id: '41', account: 'reader', chatTitle: 'Городской канал', sender: 'Редактор',
+  const post = { id: '41', account: 'reader', chatTitle: 'Городской канал', chatKind: 'channel', sender: 'Редактор',
     text: 'Встреча в библиотеке', detectedAt: '2026-12-09T12:34:56Z', sentAt: '2026-12-08T16:00:00Z', kind: 'message', priority: 2,
     postUrl: 'https://t.me/c/721/41', reasons: [{ kind: 'phrase', value: 'встреча', matchedText: 'Встреча',
       priority: 2, collection: 'Афиша' }] };
@@ -12,7 +12,8 @@ export function matchFeedHandlers(token) {
       { kind: 'phrase', value: 'встреча', matchedText: 'встречу', priority: 2, collection: 'Афиша' },
       { kind: 'sender', value: '90555', matchedText: '90555', priority: 8, collection: 'Контакты' },
     ] };
-  const older = { ...post, id: '22', text: 'Встреча в мае. ' + 'Длинное сообщение. '.repeat(25) + 'Конец сообщения.',
+  const older = { ...post, id: '22', chatKind: 'supergroup', chatTitle: 'Городской чат',
+    text: 'Встреча в мае. ' + 'Длинное сообщение. '.repeat(25) + 'Конец сообщения.',
     reasons: Array.from({ length: 7 }, (_, index) => ({ ...post.reasons[0], comment: String(index) })) };
   let published = false;
   let missingMessageReturned = false;
@@ -43,10 +44,21 @@ export function matchFeedHandlers(token) {
         missingMessageReturned = true;
         return done(null, { anchor: 41, items: [{ id: 42, text: 'Соседнее сообщение' }] });
       }
+      if (call.request.id === '22') {
+        return done(null, { anchor: 22, items: [
+          { id: 21, sender: 'Мария', text: 'Когда встречаемся?', date: 1699999960 },
+          { id: 22, sender: 'Ирина', reply: 21, text: older.text, date: 1700000000 },
+          { id: 23, sender: 'Андрей', text: 'Спасибо!', date: 1700000020 },
+        ] });
+      }
       assert.equal(call.request.id, '55');
       const item = { id: 77, avatarKey: '90555/111', senderId: '90555', username: 'olga_city', senderKind: 'user', text: comment.text, sender: comment.sender, date: 1700000000 };
-      done(null, { anchor: 77, discussion: true, items: [item],
-        ...(!call.request.wholeChat && { post: { ...item, id: 70, avatarKey: '', sender: post.sender, senderId: '-100721', username: '', text: post.text } }) });
+      const original = { ...item, id: 70, avatarKey: '', sender: post.sender, senderId: '-100721', username: '',
+        text: post.text + '\n\n' + 'Присоединяйтесь к обсуждению программы. '.repeat(62) };
+      const neighbour = { id: 76, sender: 'Анна', date: item.date - 30, text: 'Когда откроется читальный зал?' };
+      done(null, { anchor: 77, discussion: true, chatTitle: 'Чат городской библиотеки',
+        items: call.request.wholeChat ? [neighbour, item] : [original, { ...item, reply: 70 }],
+        ...(!call.request.wholeChat && { post: original }) });
     },
     previewRules(call, done) {
       authorize(call);
