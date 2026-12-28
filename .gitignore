@@ -148,6 +148,7 @@ id_ed25519
 .roo/
 .roorules
 AGENTS.md
+!/AGENTS.md
 AGENTS.override.md
 CLAUDE.md
 CLAUDE.local.md
