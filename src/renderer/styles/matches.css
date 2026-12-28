@@ -88,10 +88,6 @@
 .match-unread .match-source { box-shadow: inset 3px 0 var(--accent); }
 .match-unread .match-body { font-weight: 550; }
 .match-star { color: var(--accent); }
-.match-row .match-kind { margin: 0; font-size: .85em; color: var(--accent); }
-@container telegram-panel ((width >= 20em) and (width < 34em)) or (width >= 40em) {
-  .match-row .match-kind { float: inline-start; margin: 1px 6px 0 0; }
-}
 .match-row small { display: block; color: var(--muted); font-size: .9em; margin-block-start: 2px; }
 .match-row :is(strong, small, bdi) {
   display: block;
@@ -99,6 +95,7 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
+.match-row .match-kind { margin: 0; font-size: .85em; color: var(--accent); white-space: normal; }
 .match-author .match-avatar { width: 23px; height: 23px; }
 .match-source strong { font-weight: 600; }
 .match-author {

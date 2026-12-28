@@ -147,12 +147,14 @@ async function checkWindow(window) {
   }
 
   async function resizeTo(width, height) {
+    // Windows can report a 0×0 client area until the resize reaches the renderer.
+    if (window.isMinimized()) window.restore();
     window.setContentSize(width, height);
+    await settle(([w, h]) => Math.abs(window.innerWidth - w) <= 2 && Math.abs(window.innerHeight - h) <= 2, [width, height]);
     const [actualWidth, actualHeight] = window.getContentSize();
     if (Math.abs(actualWidth - width) > 2 || Math.abs(actualHeight - height) > 2) {
       throw Error(`Requested ${width}×${height}, received ${actualWidth}×${actualHeight}`);
     }
-    await settle(([w, h]) => Math.abs(window.innerWidth - w) <= 2 && Math.abs(window.innerHeight - h) <= 2, [width, height]);
   }
 
   assert.equal(window.getTitle(), 'Spektr');

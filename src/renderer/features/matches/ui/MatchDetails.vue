@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Observation } from '../../../api/types.ts';
 import { formatMatchTime, matchesText as text } from '../../../resources/matches.js';
+import { matchType } from '../matchType.ts';
 import ReviewEditor from './ReviewEditor.vue';
 import MatchReasons from './MatchReasons.vue';
 import MatchMessage from './MatchMessage.vue';
@@ -13,7 +14,7 @@ const emit = defineEmits<{ saved: []; thread: [key: string] }>();
 <template>
   <div class="match-details">
     <section>
-      <h3>{{ text[item.kind] }}</h3>
+      <h3>{{ text[matchType(item)] }}</h3>
       <MatchMessage :item="item" full />
       <MatchLinks v-if="active && (item.postUrl || item.commentUrl)" :key="item.id" :item="item" />
       <dl>

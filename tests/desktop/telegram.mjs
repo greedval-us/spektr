@@ -128,6 +128,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
         discussion:{ boundaryReason:'empty', retryAt:'1800000000000', behind:true, pages:1,
           recentCheckedAt:'2026-12-23T12:42:44Z', freshLagSeconds:21 } });
       Object.assign(sources[3], { collectionState:'review', state:'current', exhausted:3, pending:0 });
+      Object.assign(sources[4], { state: 'archived', collectionState: 'archived', accessStatus: 'archived',
+        historyBoundary: { boundaryReason: 'empty_page', retryAt: '1800000000000' },
+        archivedReplies: 5, pending: 0, replyReasons: { access: 5 } });
       if (sourceMode === 'all') Object.assign(sources[1], { accessStatus: 'awaiting_approval',
         exhausted: 3, replyReasons: { unresolved: 4 } });
       if (call.request.search) return done(null, { total: 1, sources: sources.slice(0, 1),
@@ -138,7 +141,8 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       };
       done(null, { total: sources.length, pending: sources.length, sources: sources.slice(call.request.offset), writes,
         performance: { commentWindowDays: 7, overdueReplies: 113, overdueWithoutMembership: call.request.offset ? 0 : 106,
-          overdueHolds:5, reviews:325, comments:{count:51,p50Ms:31000,p90Ms:91000,p95Ms:115000,
+          activeReplies: 540, archivedReplies: 65, awaitingApprovalReplies: 35, unavailableReplies: 6,
+          pausedReplies: 0, exhaustedReplies: 13, overdueHolds:5, reviews:325, comments:{count:51,p50Ms:31000,p90Ms:91000,p95Ms:115000,
           maximumMs:145000,sampledAt:'2026-12-23T12:42:44Z'}} });
     },
     listDeferredReplies(call, done) {
@@ -147,6 +151,8 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       assert.equal(call.request.userId, '42');
       const next = call.request.afterId === 61;
       done(null, { hasMore: !next, items: [{ messageId: next ? 62 : 61, parentId: 40, rootId: 30,
+        retryAt: '2026-12-23T12:42:44Z',
+        queueState: call.request.chatId === '-1005' ? 'archived' : next || recovering ? 'active' : undefined,
         reason: 'access', disposition: 'blocked', stage: 'discussion', result: 'denied', rpc: 'CHANNEL_PRIVATE', attempts: 2 }] });
     },
     controlSource(call, done) {
@@ -534,7 +540,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     };
     const legacy = await readLatency();
     assert.match(legacy, /Просрочено повторов\s+2/);
-    assert.doesNotMatch(legacy, /с момента публикации поста|без подтверждённого участия/);
+    assert.doesNotMatch(legacy, /с момента публикации поста|без подтверждённого участия|В архиве после выхода/);
     pressEscape();
     await settle(() => !document.querySelector('dialog[open]'));
     await fill('.monitor-tools input', '');
@@ -572,6 +578,11 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     assert.match(latency, /Просрочено повторов\s+113/);
     assert.match(latency, /Из них без подтверждённого участия\s+106/);
     assert.match(latency, /гостевое чтение/);
+    assert.match(latency, /Активные проверки\s+540/);
+    assert.match(latency, /Ожидают одобрения заявки\s+35/);
+    assert.match(latency, /Без доступа к чату\s+6/);
+    assert.match(latency, /В архиве после выхода\s+65/);
+    assert.match(latency, /На паузе\s+0/);
     assert.match(await evaluate(() => document.querySelector('dl[aria-label="Запросы по задачам"]').innerText), /Восстановление истории\s+9/);
     await settle(() => document.querySelector('.monitor')?.innerText.includes('Запись в базу отстаёт'));
     assert.match(await evaluate(() => document.querySelector('dl[aria-label="Запись сообщений"]').innerText), /1,5 МиБ[\s\S]*57 мс/);
@@ -592,6 +603,12 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await settle(() => !document.querySelector('dialog[open]'));
     await click('[data-monitor-page="previous"]');
     await settle(size => document.querySelectorAll('.monitor-row').length === size, monitoringPageSize);
+    await evaluate(() => document.querySelectorAll('.monitor-row')[4].querySelector('.source-options').click());
+    await settle(() => document.querySelector('.monitor-row dialog li')?.innerText.includes('Очередь · В архиве после выхода'));
+    assert.equal(await evaluate(() => !!document.querySelector('.monitor-row dialog :is(select,.retry-source)')), false);
+    assert.doesNotMatch(await evaluate(() => document.querySelectorAll('.monitor-row')[4].innerText), /Повтор с/);
+    pressEscape();
+    await settle(() => !document.querySelector('dialog[open]'));
     await click('.source-options');
     await settle(() => document.querySelector('.monitor-row dialog')?.matches(':modal'));
     await settle(() => document.querySelector('.monitor-row dialog')?.innerText.includes('Страниц истории с подключения · 17'));
@@ -603,8 +620,11 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     assert.match(details, /Начало ветки ID 30/);
     await click('.monitor-row dialog section footer button:last-child');
     await settle(() => document.querySelector('.monitor-row dialog li b')?.innerText === 'Сообщение 62');
+    assert.match(await evaluate(() => document.querySelector('.monitor-row dialog li').innerText), /Очередь · Активная проверка/);
     await click('.retry-source');
     await settle(() => document.querySelector('.monitor-row')?.innerText.includes('На восстановлении · 13'));
+    await settle(() => document.querySelector('.monitor-row dialog li b')?.innerText === 'Сообщение 61' &&
+      document.querySelector('.monitor-row dialog li')?.innerText.includes('Очередь · Активная проверка'));
     assert.equal(await evaluate(() => !!document.querySelector('.retry-source')), false);
     await click('.monitor-row .dialog-dismiss');
     await settle(() => !document.querySelector('.monitor-row button').disabled);

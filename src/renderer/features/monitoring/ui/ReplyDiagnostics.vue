@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from 'vue';
 import { useCaptureApi } from '../../../api/desktop.ts';
-import { dispositionLabel } from '../collectionStatus.ts';
+import { dispositionLabel, queueStateLabel, scheduledReply } from '../collectionStatus.ts';
 import { checkLabel } from '../../../resources/replyDiagnostics.ts';
-import { replyReasonLabel } from '../../../resources/sessionHealth.ts';
+import { healthTime, replyReasonLabel } from '../../../resources/sessionHealth.ts';
 import type { Source } from '../useMonitoring.ts';
 
 const props = defineProps<{ row: Source }>();
@@ -12,7 +12,6 @@ const page = shallowRef<Awaited<ReturnType<typeof api.listDeferredReplies>>>();
 const cursors = shallowRef([0]);
 const loading = ref(false);
 const error = ref('');
-const date = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium' });
 
 async function load(path = cursors.value) {
   if (loading.value) return;
@@ -47,10 +46,11 @@ onMounted(() => load());
           <template v-if="item.rootId && item.rootId !== item.parentId"> · Начало ветки ID {{ item.rootId }}</template>
         </span>
         <span>{{ replyReasonLabel(item.reason) }}</span>
-        <small v-if="dispositionLabel(item.disposition)">Статус · {{ dispositionLabel(item.disposition) }}</small>
+        <small v-if="queueStateLabel(item.queueState)">Очередь · {{ queueStateLabel(item.queueState) }}</small>
+        <small v-else-if="dispositionLabel(item.disposition)">Статус · {{ dispositionLabel(item.disposition) }}</small>
         <span>{{ checkLabel(item.stage, item.result) }} <code v-if="item.rpc">{{ item.rpc }}</code></span>
-        <small>Попыток {{ item.attempts }}<template v-if="item.checkedAt"> · Проверено {{ date.format(Date.parse(item.checkedAt)) }}</template></small>
-        <small v-if="item.retryAt && !['awaiting_approval', 'membership_missing', 'detached'].includes(row.accessStatus ?? '')">Повтор с {{ date.format(Date.parse(item.retryAt)) }}</small>
+        <small>Попыток {{ item.attempts }}<template v-if="item.checkedAt"> · Проверено {{ healthTime(item.checkedAt) }}</template></small>
+        <small v-if="scheduledReply(row, item)">Повтор с {{ healthTime(item.retryAt) }}</small>
       </li>
     </ul>
     <footer v-if="page && (page.hasMore || cursors.length > 1)">

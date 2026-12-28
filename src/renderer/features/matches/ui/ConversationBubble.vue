@@ -43,7 +43,8 @@ function showProfile() { profile.value = true; }
         <button v-if="message.username" title="Об авторе" @click="showProfile">@{{ message.username }}</button>
         <span v-if="message.senderId">ID {{ message.senderId }}</span>
       </div>
-      <button v-if="message.reply" class="quote" :disabled="!reply" @click="emit('jump', message.reply)">
+      <button v-if="message.reply" class="quote" :disabled="!reply"
+        :title="reply ? 'Перейти к сообщению' : 'Сообщения нет в загруженной переписке'" @click="emit('jump', message.reply)">
         <bdi>{{ reply?.sender || 'В ответ на №' + message.reply }}</bdi>
         <span v-if="reply" dir="auto">{{ reply.text || reply.filename || (reply.photo ? 'Фото' : 'Вложение') }}</span>
       </button>
@@ -98,6 +99,7 @@ button.quote {
   border-radius: 5px; border-left: 3px solid var(--ink); background: color-mix(in srgb,var(--ink) 9%,transparent);
   font-size: .93em; min-width: 0; grid-template-columns: minmax(0,1fr);
 }
+.quote:enabled:hover { background: color-mix(in srgb, var(--ink) 18%, transparent); }
 .quote:disabled { cursor: default; }
 .quote bdi { color: var(--ink); font-weight: 600; }
 .quote span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }

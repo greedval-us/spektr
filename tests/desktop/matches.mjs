@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import { shell, Notification } from 'electron';
 
-export async function checkMatches({ click, evaluate, settle, waitForPage, resizeTo }, window) {
+export async function checkMatches({ click, evaluate, settle, waitForPage, resizeTo, press: pressKey }, window) {
   const badge = count => settle(value => {
     const el = document.querySelector('#app-sidebar .nav-unread-count');
     return value === '0' ? !el : el?.checkVisibility() && el.textContent.trim() === value;
@@ -13,6 +13,8 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => !!document.querySelector('[data-match-id="41"]'), null, 12000);
   // The server exposes the comment on the next request without any user action.
   await settle(() => !!document.querySelector('[data-match-id="55"]'), null, 16000);
+  assert.equal(await evaluate(() => document.querySelector('[data-match-id="41"] .match-kind').textContent.trim()), 'Пост');
+  assert.equal(await evaluate(() => document.querySelector('[data-match-id="55"] .match-kind').textContent.trim()), 'Комментарий');
   await settle(() => document.querySelector('[data-match-id="55"] .match-author img.ready')?.naturalWidth === 1);
   assert.equal(await evaluate(() => document.querySelector('[data-match-id="41"] .match-author .portrait').textContent.trim()), 'Р');
   // Inspect the exact clipboard payloads without replacing the desktop user's clipboard.
@@ -50,8 +52,26 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => document.querySelector('.author-card')?.textContent.includes('@olga_city'));
   assert.ok(await evaluate(() => document.querySelector('.author-card').textContent.includes('90555')));
   await click('.author-card .dialog-dismiss');
-  await click('dialog:modal .bar button');
-  await settle(() => document.querySelectorAll('dialog:modal article').length === 1);
+  assert.equal(await evaluate(() => document.querySelector('.conversation-dialog h2').innerText), 'Чат городской библиотеки');
+  assert.equal(await evaluate(() => document.querySelector('.modes [aria-pressed=true]').innerText), 'Комментарии к посту');
+  await click('.jump-post');
+  await settle(() => document.querySelector('.conversation-dialog section').scrollTop < 65);
+  await click('.return');
+  await settle(() => document.querySelector('.conversation-dialog section').scrollTop > 65);
+  await evaluate(() => document.querySelector('.modes [data-scope="thread"]').focus());
+  await pressKey('Tab', 9);
+  assert.ok(await evaluate(() => document.activeElement.matches('.modes [data-scope="group"]')));
+  await pressKey('Enter', 13);
+  await settle(() => document.querySelector('.modes [data-scope=group]')?.ariaPressed === 'true');
+  assert.ok(await evaluate(() => document.querySelector('.conversation-dialog section').innerText.includes('читальный зал')));
+  assert.equal(await evaluate(() => !!document.querySelector('.jump-post')), false);
+  await click('.modes [data-scope="thread"]');
+  await settle(() => document.querySelector('.modes [data-scope=thread]')?.ariaPressed === 'true');
+  assert.equal(await evaluate(() => document.querySelectorAll('.conversation-dialog [data-message="70"]').length), 1);
+  assert.equal(await evaluate(() => !!document.querySelector('[data-message="76"]')), false);
+  await click('.conversation-dialog .resize');
+  await settle(() => document.querySelector('.conversation-dialog.expanded')?.checkVisibility());
+  await click('.conversation-dialog .resize');
   await click('dialog:modal .dialog-dismiss');
   await click('[data-match-id="55"] .match-author');
   await click('.author-card .author-matches');
@@ -67,6 +87,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => document.querySelector('dialog:modal .notice')?.textContent.includes('Чат недоступен'));
   await click('dialog:modal .notice .action-primary');
   await settle(() => document.querySelector('#match-details-41:modal')?.innerText.includes('Встреча в библиотеке'));
+  assert.equal(await evaluate(() => document.querySelector('#match-details-41 .match-details h3').textContent.trim()), 'Пост');
   await click('#match-details-41 .dialog-dismiss');
   await badge('3');
   const toggle = '[data-match-id="55"] .match-toggle button:last-child';
@@ -266,6 +287,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
       document.body.dataset.exportResult), format);
   }
   assert.equal(await evaluate(() => document.querySelector('#matches-kind').checkVisibility()), true);
+  assert.equal(await evaluate(() => document.querySelector('#matches-kind option[value="message"]').textContent), 'Сообщения и посты');
   const applyFilters = () => click('.advanced .dialog-footer .action-primary');
   await fill('#matches-kind', 'comment');
   await click('.advanced .dialog-dismiss');
@@ -285,7 +307,7 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await empty();
   await fill('#matches-search', 'запишите');
   await settle(() => !!document.querySelector('[data-match-id="55"]'));
-  await click('.criterion[aria-label*="Комментарий"]');
+  await click('.criterion[aria-label*="Комментарии"]');
   await settle(() => document.querySelectorAll('.criterion').length === 1);
   assert.equal(await evaluate(() => document.querySelector('#matches-search').value), 'запишите');
   await click('.filter-trigger');
@@ -331,8 +353,23 @@ export async function checkMatches({ click, evaluate, settle, waitForPage, resiz
   await settle(() => document.querySelector('.unread-toggle').getAttribute('aria-pressed') === 'true');
   assert.equal(await evaluate(() => !!document.querySelector('.match-state, .advanced [aria-label="Статус"]')), false);
   await settle(() => !!document.querySelector('[data-match-id="22"]'));
+  assert.equal(await evaluate(() => document.querySelector('[data-match-id="22"] .match-kind').textContent.trim()), 'Сообщение в чате');
+  await click('[data-match-id="22"] .match-chat');
+  await settle(() => document.querySelector('.conversation-dialog [aria-current]')?.textContent.includes('Встреча в мае'));
+  assert.equal(await evaluate(() => !!document.querySelector('.conversation-dialog :is(.modes, .jump-post)')), false);
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.conversation-dialog article')]
+    .map(row => row.dataset.message)), ['21', '22', '23']);
+  assert.ok(await evaluate(() => document.querySelector('.conversation-dialog [aria-current] .quote')
+    ?.textContent.includes('Когда встречаемся?')));
+  assert.equal(await evaluate(() => document.querySelector('.conversation-dialog h2').innerText), 'Городской чат');
+  await click('.conversation-dialog [aria-current] .quote');
+  await settle(() => document.activeElement.matches('.conversation-dialog section') &&
+    document.querySelector('[data-message="21"]').getBoundingClientRect().top >= document.activeElement.getBoundingClientRect().top);
+  await click('.conversation-dialog .dialog-dismiss');
   await click('[data-match-id="22"] .match-body');
   await settle(() => document.querySelector('#match-details-22')?.matches(':modal'));
+  assert.equal(await evaluate(() => document.querySelector('#match-details-22 .match-details h3').textContent.trim()), 'Сообщение в чате');
+  assert.equal(await evaluate(() => document.querySelector('#match-details-22 .match-links button').textContent.trim()), 'Открыть сообщение');
   await badge('1');
   await click('#match-details-22 .dialog-dismiss');
   await settle(() => !document.querySelector('dialog:modal'));

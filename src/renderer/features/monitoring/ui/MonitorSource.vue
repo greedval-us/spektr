@@ -16,6 +16,7 @@ const modes: Record<string, string> = {
 };
 const access = computed(() => {
   switch (props.row.accessStatus) {
+    case 'archived': return 'Сессия вышла из чата';
     case 'detached': return 'Нет доступа к чату';
     case 'membership_missing': return 'Участие не подтверждено';
     case 'awaiting_approval': return 'Заявка ждёт одобрения';
@@ -28,7 +29,13 @@ const enabled = computed(() => !access.value && !props.row.paused && props.row.m
 const unavailable = computed(() => props.busy || ['offline', 'no_rules'].includes(props.row.state));
 const reasons = computed(() => Object.entries(props.row.replyReasons ?? {}));
 const status = computed(() => collectionStatus(props.row.collectionState));
-const historyBoundary = computed(() => boundaryInfo(props.row.historyBoundary));
+const historyBoundary = computed(() => props.row.accessStatus === 'archived' ? undefined : boundaryInfo(props.row.historyBoundary));
+// The diagnostic page is fetched once. Replace it when the source changes
+// eligibility or enters/leaves recovery, without resetting it on each poll.
+const diagnosticKey = computed(() => {
+  const row = props.row;
+  return [row.accountName, row.userId, row.chatId, row.accessStatus, row.paused, row.mode === 'off', !!row.recovering].join('/');
+});
 const boundary = computed(() => boundaryInfo(props.row.discussion));
 const warning = computed(() => ['boundary_unresolved', 'stalled', 'catching_up', 'review', 'throttled']
   .includes(props.row.collectionState ?? ''));
@@ -52,7 +59,8 @@ function changeMode(event: Event) {
     </div>
     <div class="source-state">
       <strong :data-state="warning ? 'lagging' : row.collectionState || row.state">{{ status || readingLabel(row.state) || 'Нет данных' }}</strong>
-      <span v-if="row.conflict">Конфликт коллекций</span>
+      <span v-if="row.archivedReplies">В архиве · {{ row.archivedReplies }}</span>
+      <span v-else-if="row.conflict">Конфликт коллекций</span>
       <span v-else-if="row.recovering">На восстановлении · {{ row.recovering }}</span>
       <span v-else-if="row.exhausted">Исчерпаны попытки · {{ row.exhausted }}</span>
       <span v-else-if="row.pending">В очереди · {{ row.pending }}</span>
@@ -86,7 +94,8 @@ function changeMode(event: Event) {
         <strong v-if="row.conflict" class="settings-error">У канала и группы обсуждений разные коллекции. Комментарии исключены.</strong>
         <template v-if="access">
           <strong>{{ access }}</strong>
-          <span v-if="row.accessStatus === 'awaiting_approval'">Проверки приостановлены до вступления. Попытки не расходуются.</span>
+          <span v-if="row.accessStatus === 'archived'">После очистки проверки сохранены в архиве. При повторном вступлении этой сессии сервер возобновит доступные проверки.</span>
+          <span v-else-if="row.accessStatus === 'awaiting_approval'">Проверки приостановлены до вступления. Попытки не расходуются.</span>
           <span v-else-if="row.accessStatus === 'membership_missing'">Чат отсутствует в последнем списке групп. В очереди целей можно повторить вступление.</span>
           <span v-else-if="row.accessStatus === 'detached'">Проверки приостановлены до появления чата в списке групп этой сессии.</span>
           <span v-else>Доступна только история, которую Telegram разрешает читать без вступления.</span>
@@ -100,8 +109,8 @@ function changeMode(event: Event) {
         <label v-if="!access"><input type="checkbox" :checked="!row.ignoreEdits" :disabled="busy"
           @click.prevent="emit('command', row.ignoreEdits ? 'edits_on' : 'edits_off')" /> Проверять правки</label>
         <span v-if="row.paused">Действует пауза в настройках чата</span>
-        <strong v-if="status">{{ status }}</strong>
-        <span>Сообщения · {{ readingLabel(row.state) || 'Нет данных' }}</span>
+        <strong v-if="status && !row.archivedReplies">{{ status }}</strong>
+        <span v-if="!row.archivedReplies">Сообщения · {{ readingLabel(row.state) || 'Нет данных' }}</span>
         <span v-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
         <template v-if="row.discussion">
           <section v-if="boundary" class="boundary-info" aria-label="Граница мониторинга">
@@ -124,8 +133,9 @@ function changeMode(event: Event) {
         <span v-if="row.historyCursor">История · ID {{ row.historyCursor }}</span>
         <span v-if="row.historyLagSeconds != null">Отставание сообщений · {{ discussionLag(row.historyLagSeconds, false) }}</span>
         <span v-if="row.checkedAt">Успешная проверка · {{ healthTime(row.checkedAt) }}</span>
-        <template v-if="row.pending || row.exhausted">
-          <strong>В очереди {{ row.pending }} · Исчерпаны попытки {{ row.exhausted }}</strong>
+        <template v-if="row.pending || row.exhausted || row.archivedReplies">
+          <strong v-if="row.archivedReplies">В архиве · {{ row.archivedReplies }}</strong>
+          <strong v-else>В очереди {{ row.pending }} · Исчерпаны попытки {{ row.exhausted }}</strong>
           <template v-if="reasons.length">
             <span v-if="row.dueReplies">Готовы к проверке · {{ row.dueReplies }}</span>
             <span v-if="row.recovering">На восстановлении · {{ row.recovering }}</span>
@@ -133,7 +143,7 @@ function changeMode(event: Event) {
             <dl class="reply-reasons">
               <div v-for="[reason, count] in reasons" :key="reason"><dt>{{ replyReasonLabel(reason) }}</dt><dd>{{ count }}</dd></div>
             </dl>
-            <ReplyDiagnostics :key="[row.accountName, row.userId, row.chatId].join('/')" :row="row" />
+            <ReplyDiagnostics :key="diagnosticKey" :row="row" />
             <button v-if="enabled && row.exhausted && !row.recovering" type="button"
               class="ui-button action-button action-primary retry-source" :disabled="unavailable || row.state === 'waiting'"
               @click="emit('command', 'retry')">Повторить пропуски ({{ row.exhausted }})</button>
