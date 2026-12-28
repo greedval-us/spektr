@@ -5,7 +5,9 @@ import ActionIcon from '../../../shared/ActionIcon.vue';
 import DetailDialog from '../../../shared/DetailDialog.vue';
 import { readingLabel, healthTime, replyReasonLabel } from '../../../resources/sessionHealth.ts';
 import type { Source } from '../useMonitoring.ts';
-import { boundaryInfo, collectionStatus } from '../collectionStatus.ts';
+import {
+  allowsReplySchedule, archiveCounts, boundaryInfo, collectionStatus, guestReader, rootSummary, scheduledReply,
+} from '../collectionStatus.ts';
 import { discussionLag } from '../discussionLag.ts';
 
 const props = defineProps<{ row: Source; busy: boolean }>();
@@ -22,19 +24,29 @@ const access = computed(() => {
     case 'awaiting_approval': return 'Заявка ждёт одобрения';
     case 'joining': return 'Вступление в процессе';
     case 'failed': return 'Не удалось вступить';
-    default: return props.row.accessStatus ? 'Участие не подтверждено' : '';
+    default:
+      if (props.row.accessStatus) return 'Участие не подтверждено';
+      return guestReader(props.row) ? 'Гостевое чтение' : '';
   }
 });
 const enabled = computed(() => !access.value && !props.row.paused && props.row.mode !== 'off');
+const canSchedule = computed(() => allowsReplySchedule(props.row));
+const nextReply = computed(() => scheduledReply(props.row, { retryAt: props.row.nextReplyAt }));
+const waitingReviews = computed(() => canSchedule.value && !access.value ? props.row.reviewWaitReplies : 0);
 const unavailable = computed(() => props.busy || ['offline', 'no_rules'].includes(props.row.state));
 const reasons = computed(() => Object.entries(props.row.replyReasons ?? {}));
+const archived = computed(() => props.row.accessStatus === 'archived');
+const archives = computed(() => archiveCounts(props.row).filter(([, count]) => count > 0));
+const archiveTotal = computed(() => archives.value.reduce((total, [, count]) => total + count, 0));
+const roots = computed(() => props.row.dependentReplies ? rootSummary(props.row) : undefined);
 const status = computed(() => collectionStatus(props.row.collectionState));
-const historyBoundary = computed(() => props.row.accessStatus === 'archived' ? undefined : boundaryInfo(props.row.historyBoundary));
+const historyBoundary = computed(() => archived.value ? undefined : boundaryInfo(props.row.historyBoundary));
 // The diagnostic page is fetched once. Replace it when the source changes
 // eligibility or enters/leaves recovery, without resetting it on each poll.
 const diagnosticKey = computed(() => {
   const row = props.row;
-  return [row.accountName, row.userId, row.chatId, row.accessStatus, row.paused, row.mode === 'off', !!row.recovering].join('/');
+  return [row.accountName, row.userId, row.chatId, row.accessStatus, guestReader(row), row.paused, row.mode === 'off',
+    canSchedule.value, !!row.recovering, !!row.reviewWaitReplies, !!archiveTotal.value, !!row.exhausted].join('/');
 });
 const boundary = computed(() => boundaryInfo(props.row.discussion));
 const warning = computed(() => ['boundary_unresolved', 'stalled', 'catching_up', 'review', 'throttled']
@@ -59,11 +71,12 @@ function changeMode(event: Event) {
     </div>
     <div class="source-state">
       <strong :data-state="warning ? 'lagging' : row.collectionState || row.state">{{ status || readingLabel(row.state) || 'Нет данных' }}</strong>
-      <span v-if="row.archivedReplies">В архиве · {{ row.archivedReplies }}</span>
-      <span v-else-if="row.conflict">Конфликт коллекций</span>
-      <span v-else-if="row.recovering">На восстановлении · {{ row.recovering }}</span>
+      <span v-if="row.conflict && !archived">Конфликт коллекций</span>
+      <span v-else-if="canSchedule && row.recovering">На восстановлении · {{ row.recovering }}</span>
       <span v-else-if="row.exhausted">Исчерпаны попытки · {{ row.exhausted }}</span>
+      <span v-else-if="waitingReviews">Ждут разовой проверки · {{ waitingReviews }}</span>
       <span v-else-if="row.pending">В очереди · {{ row.pending }}</span>
+      <span v-else-if="archiveTotal">В архиве · {{ archiveTotal }}</span>
       <span v-else-if="row.commentsState && !row.discussion">Комментарии · {{ readingLabel(row.commentsState) }}</span>
       <span v-if="row.historyLagSeconds" class="discussion-lag" data-state="lagging">
         История · {{ discussionLag(row.historyLagSeconds, true) }}
@@ -84,9 +97,9 @@ function changeMode(event: Event) {
     </div>
     <div class="source-actions">
       <button v-if="enabled" class="ui-button tool-icon check-source" data-row-action="check" type="button" :disabled="unavailable"
-        title="Проверить" :aria-label="'Проверить · ' + row.title" @click="emit('command', 'check')"><ActionIcon name="refresh" /></button>
+        title="Проверить" :aria-label="'Проверить · ' + (row.title || row.chatId)" @click="emit('command', 'check')"><ActionIcon name="refresh" /></button>
       <button class="ui-button tool-icon source-options" data-row-action="primary" type="button" title="Сбор и диагностика" aria-haspopup="dialog"
-        :aria-label="'Сбор и диагностика · ' + row.title" @click="visible = true"><ActionIcon name="adjust" /></button>
+        :aria-label="'Сбор и диагностика · ' + (row.title || row.chatId)" @click="visible = true"><ActionIcon name="adjust" /></button>
     </div>
     <DetailDialog v-if="visible" v-model="visible" :title="row.title || row.chatId">
       <div class="source-options-body">
@@ -94,12 +107,11 @@ function changeMode(event: Event) {
         <strong v-if="row.conflict" class="settings-error">У канала и группы обсуждений разные коллекции. Комментарии исключены.</strong>
         <template v-if="access">
           <strong>{{ access }}</strong>
-          <span v-if="row.accessStatus === 'archived'">После очистки проверки сохранены в архиве. При повторном вступлении этой сессии сервер возобновит доступные проверки.</span>
+          <span v-if="archived">После очистки проверки сохранены в архиве. При повторном вступлении этой сессии сервер возобновит доступные проверки.</span>
           <span v-else-if="row.accessStatus === 'awaiting_approval'">Проверки приостановлены до вступления. Попытки не расходуются.</span>
-          <span v-else-if="row.accessStatus === 'membership_missing'">Чат отсутствует в последнем списке групп. В очереди целей можно повторить вступление.</span>
+          <span v-else-if="row.accessStatus === 'membership_missing'">Чат отсутствует в последнем списке групп. В разделе «Сессии Telegram» откройте «Группы и каналы» этой сессии и обновите список «Вступила». Обновление не отправляет заявку.</span>
           <span v-else-if="row.accessStatus === 'detached'">Проверки приостановлены до появления чата в списке групп этой сессии.</span>
           <span v-else>Доступна только история, которую Telegram разрешает читать без вступления.</span>
-          <span v-if="row.exhausted">После подтверждения участия сервер автоматически назначит повторную проверку доступных ответов.</span>
         </template>
         <label v-if="!access">Режим сбора
           <select class="ui-select" :value="row.mode" :disabled="busy" @change="changeMode">
@@ -109,8 +121,8 @@ function changeMode(event: Event) {
         <label v-if="!access"><input type="checkbox" :checked="!row.ignoreEdits" :disabled="busy"
           @click.prevent="emit('command', row.ignoreEdits ? 'edits_on' : 'edits_off')" /> Проверять правки</label>
         <span v-if="row.paused">Действует пауза в настройках чата</span>
-        <strong v-if="status && !row.archivedReplies">{{ status }}</strong>
-        <span v-if="!row.archivedReplies">Сообщения · {{ readingLabel(row.state) || 'Нет данных' }}</span>
+        <strong v-if="status && !archived">{{ status }}</strong>
+        <span v-if="!archived">Сообщения · {{ readingLabel(row.state) || 'Нет данных' }}</span>
         <span v-if="row.commentsState">Комментарии · {{ readingLabel(row.commentsState) }}</span>
         <template v-if="row.discussion">
           <section v-if="boundary" class="boundary-info" aria-label="Граница мониторинга">
@@ -133,20 +145,23 @@ function changeMode(event: Event) {
         <span v-if="row.historyCursor">История · ID {{ row.historyCursor }}</span>
         <span v-if="row.historyLagSeconds != null">Отставание сообщений · {{ discussionLag(row.historyLagSeconds, false) }}</span>
         <span v-if="row.checkedAt">Успешная проверка · {{ healthTime(row.checkedAt) }}</span>
-        <template v-if="row.pending || row.exhausted || row.archivedReplies">
-          <strong v-if="row.archivedReplies">В архиве · {{ row.archivedReplies }}</strong>
-          <strong v-else>В очереди {{ row.pending }} · Исчерпаны попытки {{ row.exhausted }}</strong>
+        <template v-if="row.pending || row.exhausted || archiveTotal">
+          <strong v-if="!archived">В очереди {{ row.pending }} · Исчерпаны попытки {{ row.exhausted }}</strong>
+          <span v-if="waitingReviews">В том числе ждут разовой проверки · {{ waitingReviews }}. Она возможна спустя 24 часа после последней попытки. Вручную повторять не нужно.</span>
+          <span v-if="roots">{{ roots }} Архив исключён.</span>
+          <span v-for="[label, count] in archives" :key="label">{{ label }} · {{ count }}</span>
+          <span v-if="row.protectedReplies || row.beforeJoinReplies">Для архивных записей ручной повтор недоступен.</span>
           <template v-if="reasons.length">
-            <span v-if="row.dueReplies">Готовы к проверке · {{ row.dueReplies }}</span>
-            <span v-if="row.recovering">На восстановлении · {{ row.recovering }}</span>
-            <span v-if="row.nextReplyAt">Ближайший срок повтора · {{ healthTime(row.nextReplyAt) }}</span>
+            <span v-if="canSchedule && row.dueReplies">Готовы к проверке · {{ row.dueReplies }}</span>
+            <span v-if="canSchedule && row.recovering">На восстановлении · {{ row.recovering }}</span>
+            <span v-if="nextReply">Ближайший срок повтора · {{ healthTime(row.nextReplyAt) }}</span>
             <dl class="reply-reasons">
               <div v-for="[reason, count] in reasons" :key="reason"><dt>{{ replyReasonLabel(reason) }}</dt><dd>{{ count }}</dd></div>
             </dl>
-            <ReplyDiagnostics :key="diagnosticKey" :row="row" />
-            <button v-if="enabled && row.exhausted && !row.recovering" type="button"
+            <button v-if="enabled && canSchedule && row.exhausted && !row.recovering" type="button"
               class="ui-button action-button action-primary retry-source" :disabled="unavailable || row.state === 'waiting'"
               @click="emit('command', 'retry')">Повторить пропуски ({{ row.exhausted }})</button>
+            <ReplyDiagnostics :key="diagnosticKey" :row="row" />
           </template>
           <span v-else>Для безопасного повтора обновите сервер.</span>
         </template>
@@ -181,7 +196,7 @@ span, dt { color: var(--muted); }
 .reply-reasons { margin: 0; background: var(--canvas); border-radius: 9px; padding: 6px 9px; }
 .reply-reasons div { display: flex; justify-content: space-between; gap: 10px; }
 dd { margin: 0; font-weight: 600; }
-.retry-source { justify-self: start; }
+.retry-source { justify-self: start; max-width: 100%; white-space: normal; height: auto; }
 @container telegram-panel (width >= 48em) {
   .monitor-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 64px; }
   .source-actions { justify-content: end; }

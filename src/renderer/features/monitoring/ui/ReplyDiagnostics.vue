@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from 'vue';
 import { useCaptureApi } from '../../../api/desktop.ts';
-import { dispositionLabel, queueStateLabel, scheduledReply } from '../collectionStatus.ts';
+import { dispositionLabel, queueStateLabel, reviewTime, scheduledReply } from '../collectionStatus.ts';
 import { checkLabel } from '../../../resources/replyDiagnostics.ts';
 import { healthTime, replyReasonLabel } from '../../../resources/sessionHealth.ts';
 import type { Source } from '../useMonitoring.ts';
@@ -42,15 +42,16 @@ onMounted(() => load());
     <ul v-if="page?.items.length" :key="cursors.length">
       <li v-for="item in page.items" :key="item.messageId">
         <b>Сообщение {{ item.messageId }}{{ item.edited ? ' · правка' : '' }}</b>
-        <span>ID исходного сообщения {{ item.parentId || 'неизвестно' }}
-          <template v-if="item.rootId && item.rootId !== item.parentId"> · Начало ветки ID {{ item.rootId }}</template>
-        </span>
+        <span v-if="item.parentId">ID исходного сообщения {{ item.parentId }}</span>
+        <span v-if="item.rootId && item.rootId !== item.parentId">Начало ветки ID {{ item.rootId }}</span>
+        <small v-if="item.relatedReplies">Проверок с этим исходным сообщением, включая текущую · {{ item.relatedReplies }}</small>
         <span>{{ replyReasonLabel(item.reason) }}</span>
         <small v-if="queueStateLabel(item.queueState)">Очередь · {{ queueStateLabel(item.queueState) }}</small>
         <small v-else-if="dispositionLabel(item.disposition)">Статус · {{ dispositionLabel(item.disposition) }}</small>
         <span>{{ checkLabel(item.stage, item.result) }} <code v-if="item.rpc">{{ item.rpc }}</code></span>
         <small>Попыток {{ item.attempts }}<template v-if="item.checkedAt"> · Проверено {{ healthTime(item.checkedAt) }}</template></small>
         <small v-if="scheduledReply(row, item)">Повтор с {{ healthTime(item.retryAt) }}</small>
+        <small v-else-if="reviewTime(item, row)">Разовая проверка возможна с {{ reviewTime(item, row) }}</small>
       </li>
     </ul>
     <footer v-if="page && (page.hasMore || cursors.length > 1)">

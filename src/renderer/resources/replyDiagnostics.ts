@@ -7,7 +7,7 @@ const stages: Record<string, string> = {
 const results: Record<string, string> = {
   not_readable: 'Нет подтверждённого доступа к чату',
   not_confirmed: 'Проверка не завершена', cached_unverified: 'Контекст из кеша не подтвердил источник ответа',
-  no_header: 'Telegram не передал ID исходного сообщения', wrong_peer: 'Telegram вернул другой чат',
+  no_header: 'Нет подтверждённой связи с исходным сообщением', wrong_peer: 'Telegram вернул другой чат',
   wrong_id: 'ID сообщения в ответе Telegram не совпал', protected: 'Источник ограничивает доступ или сохранение',
   message_missing: 'Telegram не вернул сообщение', parent_missing: 'Telegram не вернул исходное сообщение',
   thread_missing: 'Telegram не вернул начало ветки', origin_unverified: 'Метаданных пересылки недостаточно для привязки',
@@ -19,6 +19,7 @@ const results: Record<string, string> = {
   limited: 'Telegram ограничил частоту запросов', timeout: 'Время ожидания ответа истекло',
   temporary: 'Временный сбой запроса', denied: 'Telegram отказал в доступе',
   failed: 'Ошибка запроса', paused: 'Проверка приостановлена',
+  history_deferred: 'Проверка истории отложена до следующего обхода. Попытка не израсходована',
 };
 
 export function checkLabel(stage: string, result: string) {

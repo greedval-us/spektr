@@ -5,7 +5,7 @@ const states = new Map([
   ['archived', 'В архиве после выхода'], ['live', 'Сбор активен'], ['initializing', 'Первичная проверка'],
   ['catching_up', 'Догрузка истории'], ['boundary_unresolved', 'Начало истории не подтверждено'],
   ['stalled', 'Нет прогресса'], ['throttled', 'Пауза Telegram'],
-  ['review', 'Ответы требуют проверки'], ['retrying', 'Ожидается повтор'],
+  ['review', 'Сообщения требуют проверки'], ['retrying', 'Ожидается повтор'],
   ['unavailable', 'Нет доступа'], ['protected', 'Сохранение запрещено'],
   ['paused', 'Сбор приостановлен'], ['offline', 'Сессия отключена'],
   ['no_rules', 'Нет активных правил'], ['error', 'Ошибка сбора'],
@@ -24,20 +24,55 @@ const reasons = new Map([
 const queueStates = new Map([
   ['active', 'Активная проверка'], ['awaiting_approval', 'Ожидает одобрения заявки'],
   ['unavailable', 'Нет доступа к чату'], ['archived', 'В архиве после выхода'],
+  ['archived_protected', 'В архиве из-за ограничений Telegram'],
+  ['archived_before_join', 'В архиве · до вступления или начала сбора'],
+  ['review_wait', 'Ожидает разовой проверки'],
   ['paused', 'На паузе'], ['exhausted', 'Попытки исчерпаны'],
 ]);
 
 export const queueStateLabel = (key?: string) => queueStates.get(key ?? '');
 
-type Access = Pick<Source, 'accessStatus' | 'paused' | 'mode'>;
+type Archive = Pick<Source, 'archivedReplies' | 'protectedReplies' | 'beforeJoinReplies'>;
+
+// The original field belongs exclusively to departed chats. A 033 server
+// omits the two per-message counters, so only show values it supplied.
+export function archiveCounts({ archivedReplies, protectedReplies, beforeJoinReplies }: Archive) {
+  const counts: [string, number][] = [];
+  if (archivedReplies != null) counts.push(['В архиве после выхода', archivedReplies]);
+  if (protectedReplies != null) counts.push(['В архиве из-за ограничений Telegram', protectedReplies]);
+  if (beforeJoinReplies != null) counts.push(['Архив · до вступления или начала сбора', beforeJoinReplies]);
+  return counts;
+}
+
+export function rootSummary({ missingRoots, dependentReplies }: Pick<Source, 'missingRoots' | 'dependentReplies'>) {
+  if (missingRoots == null || dependentReplies == null) return;
+  return `Разных исходных сообщений без подтверждения · ${missingRoots}. Связанных проверок · ${dependentReplies}.`;
+}
+
+type Access = Pick<Source, 'accessStatus' | 'paused' | 'mode' | 'state'>;
 type Retry = { retryAt: string; queueState?: string | undefined };
+
+// A guest reader may predate the explicit accessStatus field.
+export const guestReader = (source: Access) => source.state === 'visitor';
+
+// Legacy servers can expose raw deadlines and due counts for a suspended source.
+// Only failed and in-progress joins can have a separate guest reading grant.
+export function allowsReplySchedule({ accessStatus, paused, mode, state }: Access) {
+  if (paused || mode === 'off' || ['paused', 'archived', 'protected', 'unavailable'].includes(state)) return false;
+  return !accessStatus || accessStatus === 'failed' || accessStatus === 'joining';
+}
 
 export function scheduledReply(source: Access, item: Retry) {
   if (!item.retryAt || !Number.isFinite(Date.parse(item.retryAt))) return false;
   if (item.queueState && item.queueState !== 'active') return false;
-  // Older servers expose a raw timestamp even when the source is suspended.
-  return !source.paused && source.mode !== 'off' &&
-    !['awaiting_approval', 'membership_missing', 'detached', 'archived'].includes(source.accessStatus ?? '');
+  return allowsReplySchedule(source);
+}
+
+export function reviewTime(item: { queueState?: string | undefined; reviewAfter?: string | undefined }, source: Access) {
+  if (source.accessStatus || guestReader(source) || !allowsReplySchedule(source)) return;
+  if (item.queueState === 'review_wait' && item.reviewAfter && Number.isFinite(Date.parse(item.reviewAfter))) {
+    return healthTime(item.reviewAfter);
+  }
 }
 
 const dispositions = new Map([

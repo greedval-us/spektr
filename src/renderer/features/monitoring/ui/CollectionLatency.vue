@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { healthTime } from '../../../resources/sessionHealth.ts';
+import { archiveCounts, rootSummary } from '../collectionStatus.ts';
 import type { Report } from '../useMonitoring.ts';
 
 const props = defineProps<{ report: Report }>();
@@ -21,8 +22,9 @@ const replyCounts = computed(() => {
     ['Ожидают одобрения заявки', p.awaitingApprovalReplies],
     ['Без доступа к чату', p.unavailableReplies],
     ['На паузе', p.pausedReplies],
-    ['В архиве после выхода', p.archivedReplies],
+    ['Ждут разовой проверки', p.reviewWaitReplies],
     ['Попытки исчерпаны', p.exhaustedReplies],
+    ...archiveCounts(p),
   ] as const;
 });
 const duration = (ms: number) => ms < 1000 ? ms + ' мс' :
@@ -53,14 +55,24 @@ const duration = (ms: number) => ms < 1000 ? ms + ' мс' :
       Сервер собирает комментарии в течение {{ report.performance.commentWindowDays }} суток с момента публикации поста.
       Правки не продлевают этот срок.
     </p>
-    <template v-if="replyCounts.length">
+    <template v-if="replyCounts.length && report.performance">
       <strong>Очередь повторных проверок</strong>
       <dl aria-label="Состояния повторных проверок">
         <template v-for="[label, count] in replyCounts" :key="label">
           <div v-if="count != null"><dt>{{ label }}</dt><dd>{{ count }}</dd></div>
         </template>
       </dl>
-      <p class="field-hint">В просрочку попадают только активные повторы. После выхода при очистке сессии записи остаются в архиве до подтверждённого возвращения.</p>
+      <p v-if="report.performance.membershipMissingReplies != null" class="field-hint">
+        Без доступа из-за неподтверждённого участия · {{ report.performance.membershipMissingReplies }}.
+        <template v-if="report.performance.membershipMissingReplies">Обновите список «Вступила» у нужной сессии.</template>
+      </p>
+      <p v-if="rootSummary(report.performance)" class="field-hint">
+        {{ rootSummary(report.performance) }} Учтены только проверки вне архива, отдельно для каждой сессии и чата.
+      </p>
+      <p class="field-hint">В просрочку попадают только активные повторы.
+        <template v-if="report.performance.reviewWaitReplies">Разовая проверка возможна спустя 24 часа после последней попытки.</template>
+        После выхода из чата доступные проверки возобновятся при подтверждённом возвращении этой сессии.
+      </p>
     </template>
     <p v-if="report.performance?.overdueWithoutMembership" class="field-hint">
       Участие в группе проверяется по последнему снимку сессии. Без подтверждения участия может быть доступно гостевое чтение.
@@ -71,7 +83,7 @@ const duration = (ms: number) => ms < 1000 ? ms + ' мс' :
       <div v-if="report.performance.overdueWithoutMembership != null">
         <dt>Из них без подтверждённого участия</dt><dd>{{ report.performance.overdueWithoutMembership }}</dd>
       </div>
-      <div><dt>Ожидают пересмотра</dt><dd>{{ report.performance.reviews }}</dd></div>
+      <div><dt>Ожидают пересмотра среди активных</dt><dd>{{ report.performance.reviews }}</dd></div>
       <div><dt>Максимальная просрочка</dt><dd>{{ duration(report.performance.oldestSeconds * 1000) }}</dd></div>
     </dl>
   </section>
@@ -83,8 +95,8 @@ const duration = (ms: number) => ms < 1000 ? ms + ' мс' :
 .latency strong:not(:first-child) { padding-top: 8px; border-top: 1px solid var(--line); }
 .latency p, .latency dl, .latency dd { margin: 0; }
 .latency dl { display: grid; gap: 6px 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
-.latency dl > div { display: flex; align-items: baseline; justify-content: space-between;
-  gap: 4px 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.latency dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
+  gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .latency dt { color: var(--muted); overflow-wrap: anywhere; }
 .latency dd { font-weight: 650; font-variant-numeric: tabular-nums; }
 .latency-table { overflow-x: auto; }

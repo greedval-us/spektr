@@ -59,7 +59,7 @@ export const readingLabel = (state?: string) => label(reading, state);
 const replyReasons = new Map([
   ['queued', 'Ожидают первой проверки'], ['paused', 'Пауза или истёк доступ'],
   ['transient', 'Временный сбой'], ['access', 'Нет доступа к чату'],
-  ['missing', 'Сообщение недоступно'], ['before_join', 'До вступления в чат'],
+  ['missing', 'Сообщение недоступно'], ['before_join', 'До вступления в чат или начала сбора'],
   ['unknown', 'Причина не записана'],
   ['root_missing', 'Исходное сообщение не найдено'],
   ['root_restricted', 'Доступ к исходному сообщению ограничен'],
