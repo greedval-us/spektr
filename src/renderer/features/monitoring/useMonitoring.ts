@@ -4,7 +4,7 @@ import type { CaptureApi, Session } from '../../api/types.ts';
 import { useCaptureApi, useSessionsApi } from '../../api/desktop.ts';
 import { createPagePolling } from '../../shared/pagePolling.ts';
 import { readMetrics } from '../../resources/sessionHealth.ts';
-import { deliveryGoal } from './collectionStatus.ts';
+import { deliveryGoal, publicationGoal } from './collectionStatus.ts';
 import { discussionCoverage } from './discussionCoverage.ts';
 
 export type Report = Awaited<ReturnType<CaptureApi['listMonitoring']>>;
@@ -105,6 +105,7 @@ export function useMonitoring() {
       usage.reduce((n, row) => n + (row?.[key] ?? 0), 0).toLocaleString('ru-RU');
     return {
       goal: deliveryGoal(performance),
+      delivery: publicationGoal(performance?.commentDelivery),
       fresh: performance?.freshComments,
       coverage: discussionCoverage(page, online),
       resources: [

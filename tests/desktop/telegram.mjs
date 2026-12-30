@@ -159,7 +159,11 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
           ...(!call.request.offset && { protectedReplies: 4, beforeJoinReplies: 2, reviewWaitReplies: 18,
             cpuPercent: 53, deliveryWidth: 4, onTimeComments: 51, measuredComments: 54,
             freshComments: { count: 51, onTime: 50, p95Ms: 113000, p99Ms: 300001, maximumMs: 300001 },
+            commentDelivery: { count: 50, onTime: 49, activeThreads: 12, maximumMs: 1800001,
+              fromAt: '2026-12-23T10:30:00Z', untilAt: '2026-12-23T11:30:00Z',
+              late5m: { waiting: 1, unchecked: 3, unknown: 2 }, late30m: { unknown: 1 } },
             discussionCoverage: {
+              averageResponseMs: 68, averageCheckIntervalMs: 240000, maximumCheckIntervalMs: 630000, unchecked1800s: 0,
               total: 33, withoutCounters: 15, withoutNotifications: 22, unchecked3m: 12, unchecked5m: 7, unchecked10m: 4, unchecked15m: 0,
               unchecked180s: 11, unchecked210s: 10, unchecked240s: 8, unchecked300s: 6, oldestUncheckedSeconds: 710,
               atRisk: 13, sweepSeconds: 345, capacity: 27, risks: ['overdue', 'queue', 'insufficient_capacity'],
@@ -589,7 +593,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     const legacy = await readLatency();
     assert.equal(await evaluate(() => !!document.querySelector('.discussion-coverage')), false);
     assert.doesNotMatch(await evaluate(() => document.querySelector('#monitor-details').innerText),
-      /цель P95|Свежие комментарии за час|Загрузка CPU сервера|Одновременно на запись/);
+      /цель P95|цель 100%|Свежие комментарии за час|Загрузка CPU сервера|Одновременно на запись/);
     assert.match(legacy, /Просрочено повторов\s+2/);
     assert.doesNotMatch(legacy, /с момента публикации поста|без подтверждённого участия|В архиве после выхода|В архиве недоступных сообщений/);
     pressEscape();
@@ -680,6 +684,8 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     assert.match(coverage, /Запросы проверок\s+23\s+Запросов на проверку\s+2,3\s+Попадания в кеш\s+7/);
     assert.match(coverage, /Все отправленные RPC\s+31\s+Ожидали отправки\s+28/);
     assert.match(coverage, /Среднее ожидание\s+655,3 мс\s+Очередь занята\s+85,6%/);
+    assert.match(coverage, /Среднее время RPC после отправки\s+68 мс/);
+    assert.match(coverage, /Средний интервал проверок\s+240 с\s+Максимальный интервал проверок\s+630 с/);
     assert.match(coverage, /Возможные причины задержки — приостановлена запись в базу/);
     assert.match(latency, /Комментарии · 5 мин\s+6\s+22 с/);
     assert.match(latency, /Комментарии · 1 ч\s+51\s+31 с\s+91 с\s+115 с\s+145 с/);
@@ -688,6 +694,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     assert.match(latency, /Изменение просрочки за 5 мин, проверок\s+-7/);
     assert.match(latency, /До устранения просрочки\s+≈ 1 ч 24 мин/);
     const collection = await evaluate(() => document.querySelector('#monitor-details').innerText);
+    assert.match(collection, /цель 100% за 30 минут\s+98% · 49 из 50/);
+    assert.match(collection, /Активных веток\s+12\s+Максимум\s+1[\s\u00a0]?800,001 с/);
+    assert.match(collection, /Свыше 30 мин · 1\s+Пауза сессии\s+0\s+Без проверки обсуждения\s+0\s+Причина неизвестна\s+1/);
     assert.match(collection, /Комментарии за час · цель P95 ≤ 5 мин/);
     assert.match(collection, /94,4% · 51 из 54 · Ниже цели/);
     assert.match(collection, /Свежие комментарии за час\s+За 5 минут\s+50 из 51\s+P95\s+113 с\s+P99\s+300,001 с\s+Максимум\s+300,001 с/);

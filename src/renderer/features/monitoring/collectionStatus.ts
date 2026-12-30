@@ -3,6 +3,23 @@ import type { Report, Source } from './useMonitoring.ts';
 
 type Delivery = Pick<NonNullable<Report['performance']>, 'measuredComments' | 'onTimeComments'>;
 
+export function publicationGoal(data: NonNullable<Report['performance']>['commentDelivery']) {
+  if (!data || data.onTime > data.count) return;
+  const { count, onTime } = data;
+  const misses = ([['30 мин', data.late30m], ['5 мин', data.late5m]] as const)
+    .flatMap(([period, evidence]) => {
+      if (!evidence) return [];
+      const { waiting, unchecked, unknown } = evidence;
+      const total = waiting + unchecked + unknown;
+      return total ? [{ period, total, waiting, unchecked, unknown }] : [];
+    });
+  return {
+    ...data, misses,
+    share: count ? (Math.floor(onTime * 10000 / count) / 100).toLocaleString('ru-RU') + '%' : '',
+    period: data.fromAt ? healthTime(data.fromAt) + ' – ' + healthTime(data.untilAt) : '',
+  };
+}
+
 // A late backfill belongs in the hourly target but not in the fresh-comment P95.
 // Compare the exact counts and never round a near miss up to the target.
 export function deliveryGoal(performance?: Delivery | null) {
