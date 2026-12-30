@@ -40,6 +40,35 @@ export const healthText = {
   empty: 'Ещё нет данных',
 };
 
+// Repeated pages are nonempty. Cache hits never enter the page denominator.
+// Only show totals for which all participating sessions supplied data.
+export function readMetrics(sessions: readonly Session[]) {
+  const rows: [string, string][] = [];
+  let total = 0, empty = 0, repeated = 0, hits = 0;
+  let pagesKnown = sessions.length > 0, hitsKnown = sessions.length > 0;
+  for (const { rpcActivity: rpc } of sessions) {
+    if (rpc?.cacheHits == null) hitsKnown = false;
+    else hits += rpc.cacheHits;
+    if (rpc?.pageReads == null || rpc.emptyPages == null || rpc.repeatedPages == null ||
+        rpc.emptyPages + rpc.repeatedPages > rpc.pageReads) {
+      pagesKnown = false;
+      continue;
+    }
+    total += rpc.pageReads;
+    empty += rpc.emptyPages;
+    repeated += rpc.repeatedPages;
+  }
+  if (pagesKnown) {
+    const share = (count: number) => count.toLocaleString('ru-RU') + (total
+      ? ' · ' + (100 * count / total).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%' : '');
+    rows.push(['Прочитано страниц', total.toLocaleString('ru-RU')],
+      ['Страницы с изменениями', share(total - empty - repeated)],
+      ['Пустые страницы', share(empty)], ['Повторные страницы', share(repeated)]);
+  }
+  if (hitsKnown) rows.push(['Попадания в кеш', hits.toLocaleString('ru-RU')]);
+  return rows;
+}
+
 const clock = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium' });
 export function healthTime(value: string) {
   const timestamp = Date.parse(value);

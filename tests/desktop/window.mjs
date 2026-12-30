@@ -29,6 +29,11 @@ mock.method(app, 'setLoginItemSettings', options => {
 
 async function checkWindow(window) {
   const { webContents } = window;
+  // A minimized test window can report 0×0 even after the renderer has resized.
+  if (process.platform === 'win32') {
+    window.setMinimizable(false);
+    if (window.isMinimized()) window.restore();
+  }
   webContents.setBackgroundThrottling(false);
   webContents.debugger.attach('1.3');
   await webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });

@@ -48,7 +48,7 @@ async function checkCaptureControls({ click, settle, evaluate, waitForId, readId
   await waitForId('-1002');
 }
 
-export async function checkSessionTargets({ click, settle, evaluate, resizeTo, pressEscape }, targets, detailRequests) {
+export async function checkSessionTargets({ click, settle, evaluate, resizeTo, press, pressEscape }, targets, detailRequests) {
   const row = id => targets.find(target => target.id === id);
   Object.assign(row('2'), { accountName: 'archive', status: 'joined' });
   Object.assign(row('3'), { accountName: 'archive', status: 'assigned' });
@@ -86,6 +86,16 @@ export async function checkSessionTargets({ click, settle, evaluate, resizeTo, p
   assert.match(metrics, /Интервал запросов аккаунта, мс\s+2000 · Восстановление после FloodWait/);
   assert.match(metrics, /Среднее время ответа, мс\s+87/);
   assert.match(metrics, /Объединённые обращения\s+18/);
+  assert.match(metrics, /Свободное время планировщика за минуту\s+0%/);
+  assert.match(metrics, /Ожидание в очереди сессии за час · P90, мс\s+25/);
+  await evaluate(() => document.querySelector('[data-session-row="desktop"] .session-reads summary').focus());
+  await press('Enter', 13);
+  await settle(() => document.querySelector('.session-reads[open]'));
+  const reads = await evaluate(() => document.querySelector('.session-reads').innerText);
+  assert.match(reads, /Страницы с изменениями\s+13 · 65%/);
+  assert.match(reads, /Пустые страницы\s+5 · 25%/);
+  assert.match(reads, /Повторные страницы\s+2 · 10%/);
+  assert.match(reads, /Попадания в кеш\s+13/);
   await click('[data-session-row="desktop"] .session-usage summary');
   assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.session-usage dd')].map(node => node.innerText)),
     ['12', '5', '16', '1', '7', '9', '3', '31', '4', '2']);

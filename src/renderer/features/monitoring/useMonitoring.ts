@@ -3,6 +3,9 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import type { CaptureApi, Session } from '../../api/types.ts';
 import { useCaptureApi, useSessionsApi } from '../../api/desktop.ts';
 import { createPagePolling } from '../../shared/pagePolling.ts';
+import { readMetrics } from '../../resources/sessionHealth.ts';
+import { deliveryGoal } from './collectionStatus.ts';
+import { discussionCoverage } from './discussionCoverage.ts';
 
 export type Report = Awaited<ReturnType<CaptureApi['listMonitoring']>>;
 export type Source = Report['sources'][number];
@@ -92,13 +95,23 @@ export function useMonitoring() {
 
   const metrics = computed(() => {
     const page = report.value;
+    const performance = page?.performance;
     const online = sessions.value.filter(session => session.connected);
     const sum = (key: 'checkedMessages' | 'matchedMessages' | 'sweepRequests') =>
       online.reduce((total, session) => total + BigInt(session[key] || 0), 0n).toLocaleString('ru-RU');
     const usage = online.map(s => s.rpcActivity?.usage).filter(u => u?.messages != null);
+    const budget = online.find(s => s.schedulerUsagePercent != null)?.schedulerUsagePercent;
     const requests = (key: 'messages' | 'live' | 'recovery' | 'background' | 'maintenance' | 'retry' | 'fresh' | 'join') =>
       usage.reduce((n, row) => n + (row?.[key] ?? 0), 0).toLocaleString('ru-RU');
     return {
+      goal: deliveryGoal(performance),
+      fresh: performance?.freshComments,
+      coverage: discussionCoverage(page, online),
+      resources: [
+        performance?.cpuPercent != null && 'Ориентир загрузки CPU при наличии работы — 50–60%.',
+        performance?.deliveryWidth != null && 'Лимит параллельной записи указан в комментариях на один обработчик.',
+      ].filter(Boolean).join(' '),
+      reads: readMetrics(online),
       usageScope: usage.length + ' из ' + online.length,
       requests: usage.length ? [
         ['Свежие сообщения', requests('messages')], ['Входящие события', requests('live')],
@@ -115,6 +128,9 @@ export function useMonitoring() {
         ['Источники', page?.total], ['Отстают', page?.delayed], ['С ошибками', page?.errors],
       ],
       details: [
+        ...(performance?.cpuPercent != null ? [['Загрузка CPU сервера', performance.cpuPercent + '%']] : []),
+        ...(performance?.deliveryWidth != null ? [['Одновременно на запись', performance.deliveryWidth]] : []),
+        ...(budget != null ? [['Использовано лимита RPC за час', budget + '%']] : []),
         ['Проверки сообщений', sum('checkedMessages')], ['С совпадением', sum('matchedMessages')],
         ['Запросы за обход', sum('sweepRequests')], ['В очереди без архива', page?.pending],
         ...(page?.performance?.exhaustedReplies == null ? [['Попытки исчерпаны', page?.exhausted]] : []),

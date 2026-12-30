@@ -1,5 +1,5 @@
-export const duration = (ms: number) => ms < 1000 ? ms + ' мс' :
-  (ms / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' с';
+export const duration = (ms: number, maximumFractionDigits = 2) => ms < 1000 ? ms + ' мс' :
+  (ms / 1000).toLocaleString('ru-RU', { maximumFractionDigits }) + ' с';
 
 export function discussionLag(seconds: number | undefined, behind: boolean) {
   if (seconds == null) return 'Нет замера';

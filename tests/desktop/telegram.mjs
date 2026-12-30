@@ -157,6 +157,19 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
           activeReplies: 540, archivedReplies: call.request.offset ? 71 : 65, awaitingApprovalReplies: 35, unavailableReplies: 6,
           unavailableMessages: call.request.offset ? 0 : 17,
           ...(!call.request.offset && { protectedReplies: 4, beforeJoinReplies: 2, reviewWaitReplies: 18,
+            cpuPercent: 53, deliveryWidth: 4, onTimeComments: 51, measuredComments: 54,
+            freshComments: { count: 51, onTime: 50, p95Ms: 113000, p99Ms: 300001, maximumMs: 300001 },
+            discussionCoverage: {
+              total: 33, withoutCounters: 15, withoutNotifications: 22, unchecked3m: 12, unchecked5m: 7, unchecked10m: 4, unchecked15m: 0,
+              unchecked180s: 11, unchecked210s: 10, unchecked240s: 8, unchecked300s: 6, oldestUncheckedSeconds: 710,
+              atRisk: 13, sweepSeconds: 345, capacity: 27, risks: ['overdue', 'queue', 'insufficient_capacity'],
+              requests5m: 17, checks5m: 6, discussionRequests5m: 14, freshChecks5m: 5,
+              checks: 10, discussionRequests: 23, requestsPerCheck: 2.3, cacheHits: 7, requests: 31, queuedRequests: 28,
+              averageQueueMs: 655.283, queueBusyPercent: 85.624, observedSeconds: 1200,
+            },
+            comments5m: { count: 6, p50Ms: 22000, p90Ms: 42000, p95Ms: 42000, maximumMs: 42000, sampledAt: '2026-12-23T12:42:44Z' },
+            comments24h: { count: 410, p50Ms: 56000, p90Ms: 130000, p95Ms: 177000, maximumMs: 900000, sampledAt: '2026-12-23T12:42:44Z' },
+            delayed5m: 8, delayed15m: 3, delayed30m: 0, backlogDelta: -7, recoverySeconds: 5060,
             missingRoots: 8, dependentReplies: 27, membershipMissingReplies: 3 }),
           pausedReplies: 0, exhaustedReplies: 13, overdueHolds:5, reviews:325, comments:{count:51,p50Ms:31000,p90Ms:91000,p95Ms:115000,
           maximumMs:145000,sampledAt:'2026-12-23T12:42:44Z'}} });
@@ -207,9 +220,12 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
           sessions.unshift({ ...connected, connected: true, acceptsJoins: true, joinedCount: existingChats.length,
             connectionState: 'online', collectionState: 'current', checkedMessages: '137', matchedMessages: '2',
             assignmentReason: 'capacity', nextAssignmentSeconds:340,
+            schedulerUsagePercent: 96, schedulerSparePercent: 0, localQueueP90Ms: 25,
+            freshCommentSeconds: 56, commentLagSeconds: 1600, commentEtaSeconds: 180, recoveringDiscussions: 4,
             requestWait:{count:10,p50Ms:10,p90Ms:30,p95Ms:51,maximumMs:90}, discussionChannels: 33, deferredDiscussions: 17, idleForums: 4, idleDiscussions: 9,
             rpcActivity: { minute: 3, hour: 31, day: 54, averageMs: 87, queued: 1, floodWaits: 0,
               accountGapMs: 2000, recovering: true,
+              pageReads: 20, emptyPages: 5, repeatedPages: 2, cacheHits: 13,
               usage: { interactive: 12, live: 5, fresh: 16, join: 1, messages: 7, recovery: 9, maintenance: 3, background: 31, retry: 4, probes: 2, averageQueueMs: 645, sharedReads: 18 } } });
           call.write({ connected });
           call.end();
@@ -571,6 +587,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
       return evaluate(() => document.querySelector('#monitor-details .latency').innerText);
     };
     const legacy = await readLatency();
+    assert.equal(await evaluate(() => !!document.querySelector('.discussion-coverage')), false);
+    assert.doesNotMatch(await evaluate(() => document.querySelector('#monitor-details').innerText),
+      /цель P95|Свежие комментарии за час|Загрузка CPU сервера|Одновременно на запись/);
     assert.match(legacy, /Просрочено повторов\s+2/);
     assert.doesNotMatch(legacy, /с момента публикации поста|без подтверждённого участия|В архиве после выхода|В архиве недоступных сообщений/);
     pressEscape();
@@ -585,13 +604,22 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     });
     await press('Enter', 13);
     await settle(() => document.activeElement.matches('dialog:modal .dialog-dismiss'));
+    await evaluate(() => document.querySelector('.discussion-coverage summary').focus());
+    await press('Enter', 13);
+    await settle(() => document.querySelector('.discussion-coverage[open]'));
     assert.ok(await evaluate(() => {
       const details = document.querySelector('#monitor-details');
       const content = details.closest('.detail-content');
-      const labels = details.querySelectorAll('.latency p, .latency dt, .latency dd');
+      const labels = details.querySelectorAll('p, dt, dd, .delivery-goal b, .delivery-goal span');
       return content.scrollWidth <= content.clientWidth && labels.length > 0 &&
         [...labels].every(label => label.scrollWidth <= label.clientWidth);
     }), 'Подсказки и показатели сбора должны помещаться по ширине при крупном тексте.');
+    await press('Enter', 13);
+    await settle(() => !document.querySelector('.discussion-coverage[open]'));
+    await evaluate(() => document.querySelector('.latency-table').focus());
+    await press('ArrowRight', 39);
+    await settle(() => document.querySelector('.latency-table').scrollLeft > 0);
+    await evaluate(() => document.querySelector('dialog:modal .dialog-dismiss').focus());
     await press('Tab', 9);
     await press('End', 35);
     await settle(() => {
@@ -639,7 +667,35 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await resizeTo(1100, 740);
     await evaluate(() => document.querySelector('.monitor-toggle').focus());
     const latency = await readLatency();
-    assert.match(latency, /Комментарии\s+51\s+31 с\s+91 с\s+115 с\s+145 с/);
+    await click('.discussion-coverage summary');
+    const coverage = await evaluate(() => document.querySelector('.discussion-coverage').innerText);
+    assert.match(coverage, /Свыше 5 мин · 6 из 33\s+Риск опоздания · 13/);
+    assert.match(coverage, /Свыше 180 с\s+11\s+Свыше 210 с\s+10\s+Свыше 240 с\s+8\s+Свыше 300 с\s+6/);
+    assert.match(coverage, /От 10 мин · 4, от 15 мин · 0/);
+    assert.match(coverage, /Дольше всего без проверки\s+710 с[\s\S]*Полный обход\s+≈ 345 с\s+Обсуждений за 5 минут\s+≈ 27/);
+    assert.match(coverage, /Все отправленные RPC\s+17\s+Запросы проверок\s+14\s+Проверки обсуждений\s+6\s+Проверки свежих\s+5/);
+    assert.match(coverage, /долгое ожидание в очереди сессии, сессии может не хватить времени на обход/);
+    assert.match(coverage, /Без счётчика у поста\s+15\s+Без уведомлений за час\s+22/);
+    assert.match(coverage, /56 с[\s\S]*26 мин 40 с[\s\S]*≈ 3 мин 0 с/);
+    assert.match(coverage, /Запросы проверок\s+23\s+Запросов на проверку\s+2,3\s+Попадания в кеш\s+7/);
+    assert.match(coverage, /Все отправленные RPC\s+31\s+Ожидали отправки\s+28/);
+    assert.match(coverage, /Среднее ожидание\s+655,3 мс\s+Очередь занята\s+85,6%/);
+    assert.match(coverage, /Возможные причины задержки — приостановлена запись в базу/);
+    assert.match(latency, /Комментарии · 5 мин\s+6\s+22 с/);
+    assert.match(latency, /Комментарии · 1 ч\s+51\s+31 с\s+91 с\s+115 с\s+145 с/);
+    assert.match(latency, /Комментарии · 24 ч\s+410\s+56 с/);
+    assert.match(latency, /Свыше 5 мин\s+8\s+Свыше 15 мин\s+3\s+Свыше 30 мин\s+0/);
+    assert.match(latency, /Изменение просрочки за 5 мин, проверок\s+-7/);
+    assert.match(latency, /До устранения просрочки\s+≈ 1 ч 24 мин/);
+    const collection = await evaluate(() => document.querySelector('#monitor-details').innerText);
+    assert.match(collection, /Комментарии за час · цель P95 ≤ 5 мин/);
+    assert.match(collection, /94,4% · 51 из 54 · Ниже цели/);
+    assert.match(collection, /Свежие комментарии за час\s+За 5 минут\s+50 из 51\s+P95\s+113 с\s+P99\s+300,001 с\s+Максимум\s+300,001 с/);
+    assert.match(collection, /Загрузка CPU сервера\s+53%/);
+    assert.match(collection, /Одновременно на запись\s+4/);
+    assert.match(collection, /50–60%\. Лимит параллельной записи/);
+    assert.match(collection, /Использовано лимита RPC за час\s+96%/);
+    assert.match(collection, /Повторные страницы\s+2 · 10%/);
     assert.match(latency, /Ожидают пересмотра среди активных\s+325/);
     assert.match(latency, /в течение 7 суток с момента публикации поста/);
     assert.match(latency, /Просрочено повторов\s+113/);
@@ -670,6 +726,9 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await settle(() => document.querySelectorAll('.monitor-row').length === 1);
     assert.equal(await evaluate(() => document.querySelector('.monitor').innerText.includes('Запись в базу отстаёт')), false);
     const empty = await readLatency();
+    assert.equal(await evaluate(() => !!document.querySelector('.discussion-coverage')), false);
+    assert.equal(await evaluate(() => !!document.querySelector('.delivery-goal')), false);
+    assert.doesNotMatch(empty, /Комментарии · 5 мин|Комментарии · 24 ч|Каналы с задержкой|Изменение просрочки|До устранения просрочки/);
     assert.match(empty, /Из них без подтверждённого участия\s+0/);
     assert.match(empty, /В архиве после выхода\s+71/);
     assert.match(empty, /В архиве недоступных сообщений\s+0/);
@@ -731,7 +790,7 @@ export async function checkTelegram({ click, evaluate, settle, waitForPage, resi
     await settle(() => document.querySelector('[data-session-participation="desktop"]')?.checked === true);
     assert.equal(sessions[0].acceptsJoins, true);
     await resizeTo(360, 600);
-    await checkSessionTargets({ click, settle, evaluate, resizeTo, pressEscape }, targets, detailRequests);
+    await checkSessionTargets({ click, settle, evaluate, resizeTo, press, pressEscape }, targets, detailRequests);
     await checkSessionCleanup({ click, settle, evaluate }, cleanup);
     await checkSessionDelete({ click, settle, evaluate, pressEscape, navigate }, deletions);
     await evaluate(() => {

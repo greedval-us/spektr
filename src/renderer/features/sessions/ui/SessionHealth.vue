@@ -5,12 +5,13 @@ import { assignmentReason } from '../assignmentReason.ts';
 import { discussionLag } from '../../monitoring/discussionLag.ts';
 import { computed, ref } from 'vue';
 import type { Session } from '../../../api/types.ts';
-import { collectionLabel, healthText as text, healthTime } from '../../../resources/sessionHealth.ts';
+import { collectionLabel, healthText as text, healthTime, readMetrics } from '../../../resources/sessionHealth.ts';
 
 const props = defineProps<{ session: Session }>();
 const visible = ref(false);
 const rpc = computed(() => props.session.rpcActivity);
 const usage = computed(() => rpc.value?.usage);
+const reads = computed(() => readMetrics([props.session]));
 const times = computed(() => [
   [text.lastRequest, props.session.lastRequestAt],
   [text.lastMessage, props.session.lastMessageAt],
@@ -75,6 +76,12 @@ const times = computed(() => [
           <div v-if="session.schedulerUsagePercent != null">
             <dt>Все сессии · доля базового лимита за час</dt><dd>{{ session.schedulerUsagePercent }}%</dd>
           </div>
+          <div v-if="session.schedulerSparePercent != null">
+            <dt>Свободное время планировщика за минуту</dt><dd>{{ session.schedulerSparePercent }}%</dd>
+          </div>
+          <div v-if="session.localQueueP90Ms != null">
+            <dt>Ожидание в очереди сессии за час · P90, мс</dt><dd>{{ session.localQueueP90Ms }}</dd>
+          </div>
           <template v-if="rpc">
             <div><dt>{{ text.requests }}</dt><dd>{{ rpc.minute }} / {{ rpc.hour }} / {{ rpc.day }}</dd></div>
             <div><dt>{{ text.queued }}</dt><dd>{{ rpc.queued }}</dd></div>
@@ -92,6 +99,12 @@ const times = computed(() => [
             <div v-if="usage"><dt>{{ text.shared }}</dt><dd>{{ usage.sharedReads }}</dd></div>
           </template>
         </dl>
+        <details name="session-metrics" v-if="reads.length" class="session-reads">
+          <summary>Чтение страниц с момента подключения</summary>
+          <dl class="session-metrics">
+            <div v-for="[label, value] in reads" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+          </dl>
+        </details>
         <details name="session-metrics" v-if="usage" class="session-usage">
           <summary>{{ text.usage }}</summary>
           <dl class="session-metrics">
