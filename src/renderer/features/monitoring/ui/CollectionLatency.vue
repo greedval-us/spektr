@@ -2,18 +2,24 @@
 import { computed } from 'vue';
 import { healthTime } from '../../../resources/sessionHealth.ts';
 import { archiveCounts, rootSummary } from '../collectionStatus.ts';
-import { duration } from '../discussionLag.ts';
+import { discussionLag, duration } from '../discussionLag.ts';
 import type { Report } from '../useMonitoring.ts';
 
 const props = defineProps<{ report: Report }>();
 const rows = computed(() => {
   const { performance: p, writes: w } = props.report;
   const series = [
-    ['Сообщения', p?.messages], ['Комментарии', p?.comments], ['Догрузка свыше часа', p?.history],
+    ['Сообщения', p?.messages], ['Комментарии · 5 мин', p?.comments5m],
+    ['Комментарии · 1 ч', p?.comments], ['Комментарии · 24 ч', p?.comments24h], ['Догрузка свыше часа', p?.history],
     ['Очередь сообщений', w?.captures?.waiting], ['Запись сообщений', w?.captures?.duration],
     ['Очередь повторов', w?.replies?.waiting], ['Запись повторов', w?.replies?.duration],
   ] as const;
   return series.flatMap(([name, sample]) => sample?.count ? [{ name, sample }] : []);
+});
+const thresholds = computed(() => {
+  const p = props.report.performance;
+  return ([['Свыше 5 мин', p?.delayed5m], ['Свыше 15 мин', p?.delayed15m], ['Свыше 30 мин', p?.delayed30m]] as const)
+    .filter(([, count]) => count != null);
 });
 const replyCounts = computed(() => {
   const p = props.report.performance;
@@ -32,8 +38,8 @@ const replyCounts = computed(() => {
 
 <template>
   <section v-if="report.performance || rows.length" class="latency" aria-label="Задержки сбора">
-    <strong>Задержки за последний час</strong>
-    <div v-if="rows.length" class="latency-table">
+    <strong>Задержки сбора</strong>
+    <div v-if="rows.length" class="latency-table" role="region" aria-label="Время по этапам сбора" tabindex="0">
       <table>
         <thead>
           <tr><th>Этап</th><th>Замеров</th><th>P50</th><th>P90</th><th>P95</th><th>Макс.</th><th>Последний</th></tr>
@@ -48,8 +54,16 @@ const replyCounts = computed(() => {
         </tbody>
       </table>
     </div>
-    <p class="field-hint">Задержка от публикации до обнаружения рассчитана по последним 12 000 сохранённых записям.
-      Для P90 девять из десяти замеров укладываются в указанное время. Очередь и запись измеряются по пакетам.</p>
+    <p v-if="rows.length" class="field-hint">Если период не указан, показан последний час.
+      В таблице задержки свыше часа входят только в догрузку. Часовая выборка ограничена последними 12 000 записями.
+      Очередь и запись измеряются по пакетам. В P90 укладываются девять из десяти замеров.</p>
+    <template v-if="thresholds.length">
+      <strong>Каналы с задержкой комментариев</strong>
+      <dl aria-label="Каналы с задержкой комментариев">
+        <div v-for="[label, count] in thresholds" :key="label"><dt>{{ label }}</dt><dd>{{ count }}</dd></div>
+      </dl>
+      <p class="field-hint">Учитывается последний замер за час в каждом канале. Пороги пересекаются.</p>
+    </template>
     <p v-if="report.performance?.commentWindowDays" class="field-hint">
       Сервер собирает комментарии в течение {{ report.performance.commentWindowDays }} суток с момента публикации поста.
       Правки не продлевают этот срок.
@@ -87,7 +101,17 @@ const replyCounts = computed(() => {
       </div>
       <div><dt>Ожидают пересмотра среди активных</dt><dd>{{ report.performance.reviews }}</dd></div>
       <div><dt>Максимальная просрочка</dt><dd>{{ duration(report.performance.oldestSeconds * 1000) }}</dd></div>
+      <div v-if="report.performance.backlogDelta != null">
+        <dt>Изменение просрочки за 5 мин, проверок</dt>
+        <dd>{{ report.performance.backlogDelta > 0 ? '+' : '' }}{{ report.performance.backlogDelta }}</dd>
+      </div>
+      <div v-if="report.performance.recoverySeconds && (report.performance.backlogDelta ?? 0) < 0">
+        <dt>До устранения просрочки</dt><dd>≈ {{ discussionLag(report.performance.recoverySeconds, false) }}</dd>
+      </div>
     </dl>
+    <p v-if="report.performance?.backlogDelta != null" class="field-hint">
+      Изменение учитывает просроченные повторы и проверки границ. Прогноз возможен, пока очередь сокращается.
+    </p>
   </section>
 </template>
 
@@ -102,8 +126,8 @@ const replyCounts = computed(() => {
 .latency dt { color: var(--muted); overflow-wrap: anywhere; }
 .latency dd { font-weight: 650; font-variant-numeric: tabular-nums; }
 .latency-table { overflow-x: auto; }
-table { width: 100%; font-variant-numeric: tabular-nums; margin-block: 8px; font-size: 12px; }
+table { width: 100%; font-variant-numeric: tabular-nums; margin-block: 8px; font-size: calc(.75rem * var(--text-scale)); }
 td, th { text-align: right; padding: 4px; white-space: nowrap; }
-th:first-child { text-align: left; white-space: normal; }
+th:first-child { min-width: 10em; text-align: left; white-space: normal; }
 tbody th { font-weight: normal; }
 </style>

@@ -8,7 +8,9 @@ import { monitoringPageSize as size } from '../../../config/workspace.js';
 import GroupPagination from '../../../shared/GroupPagination.vue';
 import ActivityPanel from './ActivityPanel.vue';
 import { useMonitoring } from '../useMonitoring.ts';
+import { duration } from '../discussionLag.ts';
 import CollectionLatency from './CollectionLatency.vue';
+import DiscussionCoverage from './DiscussionCoverage.vue';
 import MonitorSource from './MonitorSource.vue';
 import UnavailableGroups from './UnavailableGroups.vue';
 
@@ -30,13 +32,46 @@ const registryOpen = ref(false);
         title="Статистика сбора" aria-label="Статистика сбора" @click="expanded = true"><ActionIcon name="chart" /></button>
       <DetailDialog v-if="expanded" v-model="expanded" title="Статистика сбора" wide>
         <div id="monitor-details">
+          <section v-if="metrics.goal" class="delivery-goal" aria-label="Скорость сбора комментариев">
+            <div>
+              <b>Комментарии за час · цель P95 ≤ 5 мин</b>
+              <span v-if="metrics.goal.met == null">Нет замеров за час</span>
+              <span v-else :class="metrics.goal.met ? 'met' : 'below'">
+                {{ metrics.goal.share }} · {{ metrics.goal.counts }} · {{ metrics.goal.met ? 'Цель достигнута' : 'Ниже цели' }}
+              </span>
+            </div>
+            <p class="field-hint">Цель — обнаружить не менее 95% комментариев за 5 минут с публикации. Учтены сохранённые комментарии, обнаруженные за час, включая догрузку истории.</p>
+          </section>
+          <section v-if="metrics.fresh?.count" class="delivery-goal" aria-label="Задержка свежих комментариев">
+            <div>
+              <b>Свежие комментарии за час</b>
+            </div>
+            <dl>
+              <div><dt>За 5 минут</dt><dd>{{ metrics.fresh.onTime }} из {{ metrics.fresh.count }}</dd></div>
+              <div><dt>P95</dt><dd>{{ duration(metrics.fresh.p95Ms, 3) }}</dd></div>
+              <div><dt>P99</dt><dd>{{ duration(metrics.fresh.p99Ms, 3) }}</dd></div>
+              <div><dt>Максимум</dt><dd>{{ duration(metrics.fresh.maximumMs, 3) }}</dd></div>
+            </dl>
+            <p class="field-hint">Только опубликованные и обнаруженные за последний час. P99 — задержка, в которую уложились 99% этих комментариев.</p>
+          </section>
+          <DiscussionCoverage v-if="metrics.coverage" :data="metrics.coverage" />
           <dl>
             <div v-for="[name, value] in metrics.details" :key="name">
               <dt>{{ name }}</dt><dd>{{ value }}</dd>
             </div>
           </dl>
+          <p v-if="metrics.resources" class="field-hint">{{ metrics.resources }} Ограничения Telegram действуют независимо.</p>
           <p class="field-hint">Проверки с момента подключения включают повторы. Запросы — за последний успешный обход. Поиск влияет только на статистику источников.</p>
           <CollectionLatency :report="report" />
+          <template v-if="metrics.reads.length">
+            <strong>Чтение страниц Telegram</strong>
+            <dl aria-label="Чтение страниц Telegram">
+              <div v-for="[name, value] in metrics.reads" :key="name">
+                <dt>{{ name }}</dt><dd>{{ value }}</dd>
+              </div>
+            </dl>
+            <p class="field-hint">Сумма по активным сессиям с момента подключения. Повторная страница совпадает с предыдущей по тому же запросу.</p>
+          </template>
           <template v-if="metrics.requests.length">
             <strong>Запросы по задачам</strong>
             <dl aria-label="Запросы по задачам">

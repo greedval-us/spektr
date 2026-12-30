@@ -1,5 +1,20 @@
 import { healthTime } from '../../resources/sessionHealth.ts';
-import type { Source } from './useMonitoring.ts';
+import type { Report, Source } from './useMonitoring.ts';
+
+type Delivery = Pick<NonNullable<Report['performance']>, 'measuredComments' | 'onTimeComments'>;
+
+// A late backfill belongs in the hourly target but not in the fresh-comment P95.
+// Compare the exact counts and never round a near miss up to the target.
+export function deliveryGoal(performance?: Delivery | null) {
+  const { measuredComments: total, onTimeComments: onTime } = performance ?? {};
+  if (total == null || onTime == null || onTime > total) return;
+  if (!total) return { met: null, share: '', counts: '' };
+  return {
+    met: onTime * 100 >= total * 95,
+    share: (Math.floor(onTime * 1000 / total) / 10).toLocaleString('ru-RU') + '%',
+    counts: onTime.toLocaleString('ru-RU') + ' из ' + total.toLocaleString('ru-RU'),
+  };
+}
 
 const states = new Map([
   ['archived', 'В архиве после выхода'], ['live', 'Сбор активен'], ['initializing', 'Первичная проверка'],
