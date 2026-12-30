@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { discussionCoverage } from '../discussionCoverage.ts';
+import { duration } from '../discussionLag.ts';
 
 defineProps<{ data: NonNullable<ReturnType<typeof discussionCoverage>> }>();
 </script>
@@ -15,6 +16,7 @@ defineProps<{ data: NonNullable<ReturnType<typeof discussionCoverage>> }>();
     <div class="coverage-body">
       <dl aria-label="Время без проверки обсуждения">
         <div v-for="[label, count] in data.ages" :key="label"><dt>{{ label }}</dt><dd>{{ count }}</dd></div>
+        <div v-if="data.unchecked1800s != null"><dt>Свыше 30 мин</dt><dd>{{ data.unchecked1800s }}</dd></div>
       </dl>
       <p class="field-hint">
         Время с проверки свежих комментариев или с начала наблюдения. Пороги пересекаются. Каждый канал учитывается отдельно для каждой сессии.
@@ -54,9 +56,16 @@ defineProps<{ data: NonNullable<ReturnType<typeof discussionCoverage>> }>();
         <div><dt>Ожидали отправки</dt><dd>{{ data.queuedRequests }}</dd></div>
         <div><dt>Среднее ожидание</dt><dd>{{ data.wait }}</dd></div>
         <div><dt>Очередь занята</dt><dd>{{ data.busy }}</dd></div>
+        <div v-if="data.averageResponseMs != null"><dt>Среднее время RPC после отправки</dt>
+          <dd>{{ duration(Math.round(data.averageResponseMs)) }}</dd></div>
+        <div v-if="data.averageCheckIntervalMs != null"><dt>Средний интервал проверок</dt>
+          <dd>{{ duration(Math.round(data.averageCheckIntervalMs)) }}</dd></div>
+        <div v-if="data.maximumCheckIntervalMs != null"><dt>Максимальный интервал проверок</dt>
+          <dd>{{ duration(data.maximumCheckIntervalMs, 3) }}</dd></div>
       </dl>
       <p class="field-hint">
         Одинаковые запросы могут объединяться в один RPC. Очередь занята, пока хотя бы один запрос сессии ждёт отправки. Кеш и очередь учитывают все методы Telegram.
+        <template v-if="data.averageCheckIntervalMs != null"> Интервал измеряется между успешными проверками одного обсуждения в одной сессии.</template>
         <template v-if="data.observed"> Самое короткое наблюдение за сессией — {{ data.observed }}.</template>
       </p>
     </div>

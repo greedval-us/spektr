@@ -32,6 +32,38 @@ const registryOpen = ref(false);
         title="Статистика сбора" aria-label="Статистика сбора" @click="expanded = true"><ActionIcon name="chart" /></button>
       <DetailDialog v-if="expanded" v-model="expanded" title="Статистика сбора" wide>
         <div id="monitor-details">
+          <section v-if="metrics.delivery" class="delivery-goal" aria-label="Срок сбора по времени публикации">
+            <div>
+              <b>Свежие комментарии · цель 100% за 30 минут</b>
+              <span v-if="!metrics.delivery.period">С запуска ещё не прошло 30 минут</span>
+              <span v-else-if="!metrics.delivery.count">Нет сохранённых комментариев</span>
+              <span v-else :class="metrics.delivery.onTime === metrics.delivery.count ? 'met' : 'below'">
+                {{ metrics.delivery.share }} · {{ metrics.delivery.onTime }} из {{ metrics.delivery.count }}
+              </span>
+            </div>
+            <p v-if="metrics.delivery.period" class="field-hint">
+              Публикации за {{ metrics.delivery.period }}{{ metrics.delivery.partial ? ' · неполный час с запуска' : '' }}
+            </p>
+            <dl v-if="metrics.delivery.count">
+              <div><dt>Активных веток</dt><dd>{{ metrics.delivery.activeThreads }}</dd></div>
+              <div><dt>Максимум</dt><dd>{{ duration(metrics.delivery.maximumMs, 3) }}</dd></div>
+              <div><dt>Свыше 30 минут</dt><dd>{{ metrics.delivery.count - metrics.delivery.onTime }}</dd></div>
+            </dl>
+            <p class="field-hint">Учитываются сохранённые комментарии ко всем постам, опубликованные от 90 до 30 минут назад.
+              Поздние поступления меняют результат. Полноту сбора этот показатель не подтверждает.</p>
+            <template v-for="miss in metrics.delivery.misses" :key="miss.period">
+              <b>Свыше {{ miss.period }} · {{ miss.total }}</b>
+              <dl>
+                <div><dt>Пауза сессии</dt><dd>{{ miss.waiting }}</dd></div>
+                <div><dt>Без проверки обсуждения</dt><dd>{{ miss.unchecked }}</dd></div>
+                <div><dt>Причина неизвестна</dt><dd>{{ miss.unknown }}</dd></div>
+              </dl>
+            </template>
+            <p v-if="metrics.delivery.misses.length" class="field-hint">
+              Для каждого срока учитывается пауза на весь срок с публикации или отсутствие успешной проверки группы за это время.
+              Проверка одной ветки не охватывает всю группу.
+            </p>
+          </section>
           <section v-if="metrics.goal" class="delivery-goal" aria-label="Скорость сбора комментариев">
             <div>
               <b>Комментарии за час · цель P95 ≤ 5 мин</b>
